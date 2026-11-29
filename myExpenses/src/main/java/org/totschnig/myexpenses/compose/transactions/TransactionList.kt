@@ -47,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -860,7 +861,7 @@ private fun transactionMenu(
                             MenuEntry(
                                 label = UiText.StringValue("Track Refund / Cancellation"),
                                 command = "TRACK_REFUND",
-                                icon = Icons.Filled.HourglassTop
+                                icon = { rememberVectorPainter(Icons.Filled.HourglassTop) }
                             ) {
                                 onEvent(TransactionEvent.TrackRefund, transaction)
                             }
@@ -870,7 +871,7 @@ private fun transactionMenu(
                             MenuEntry(
                                 label = UiText.StringValue("Settle Refund"),
                                 command = "SETTLE_REFUND",
-                                icon = Icons.Filled.CheckCircle
+                                icon = { rememberVectorPainter(Icons.Filled.CheckCircle) }
                             ) {
                                 onEvent(TransactionEvent.SettleRefund, transaction)
                             }
@@ -879,7 +880,7 @@ private fun transactionMenu(
                             MenuEntry(
                                 label = UiText.StringValue("Stop Tracking Refund"),
                                 command = "CANCEL_REFUND",
-                                icon = Icons.Filled.Cancel
+                                icon = { rememberVectorPainter(Icons.Filled.Cancel) }
                             ) {
                                 onEvent(TransactionEvent.CancelRefundTracking, transaction)
                             }
