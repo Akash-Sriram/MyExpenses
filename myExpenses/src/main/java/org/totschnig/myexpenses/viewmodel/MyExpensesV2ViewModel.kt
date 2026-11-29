@@ -1072,7 +1072,7 @@ open class MyExpensesV2ViewModel(
             if (effectiveData.awaitingRefund) {
                 val refundCv = ContentValues().apply {
                     put(KEY_DEBIT_TX_ID, txId)
-                    put(KEY_EXPECTED_AMOUNT, effectiveData.amount.amountMinor)
+                    put(KEY_EXPECTED_AMOUNT, kotlin.math.abs(effectiveData.amount.amountMinor))
                     put(KEY_STATUS, "PENDING")
                     put(KEY_INITIATED_DATE, System.currentTimeMillis() / 1000)
                     if (resolvedParty?.id != null && resolvedParty.id > 0) put(KEY_PAYEEID, resolvedParty.id)
@@ -1084,6 +1084,16 @@ open class MyExpensesV2ViewModel(
                 } catch (e: Exception) {
                     Timber.w(e, "Refund already tracked for tx $txId")
                 }
+            }
+
+            effectiveData.linkedRefundClaimId?.let { claimId ->
+                val settleCv = ContentValues().apply {
+                    put(KEY_CREDIT_TX_ID, txId)
+                    put(KEY_STATUS, "SETTLED")
+                    put(KEY_SETTLED_DATE, System.currentTimeMillis() / 1000)
+                }
+                val claimUri = ContentUris.withAppendedId(TransactionProvider.REFUND_TRACKER_URI, claimId)
+                contentResolver.update(claimUri, settleCv, null, null)
             }
 
             contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null, 0)
@@ -1185,6 +1195,120 @@ open class MyExpensesV2ViewModel(
             )
             contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null)
             contentResolver.notifyChange(TransactionProvider.REFUND_TRACKER_URI, null)
+        }
+    }
+
+    val transactionToLinkRefund = MutableStateFlow<Transaction2?>(null)
+
+    fun selectTransactionToLinkRefund(tx: Transaction2) {
+        transactionToLinkRefund.value = tx
+    }
+
+    fun clearTransactionToLinkRefund() {
+        transactionToLinkRefund.value = null
+    }
+
+    fun startCreateRefundTransaction(claim: RefundClaim) {
+        viewModelScope.launch(Dispatchers.IO) {
+            var accountId = currentAccount.value?.id ?: 0L
+            if (accountId <= 0L) {
+                contentResolver.query(
+                    ContentUris.withAppendedId(TransactionProvider.TRANSACTIONS_URI, claim.debitTxId),
+                    arrayOf(KEY_ACCOUNTID),
+                    null, null, null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        accountId = cursor.getLong(0)
+                    }
+                }
+            }
+            if (accountId <= 0L) {
+                accountId = accounts.value?.firstOrNull { !it.sealed && !it.isPortfolio }?.id ?: 0L
+            }
+            val account = getAccount(accountId)
+            val currency = account?.currencyUnit ?: currencyContext.homeCurrencyUnit
+
+            _transactionToEdit.value = TransactionEditData(
+                uuid = generateUuid(),
+                amount = Money(currency, kotlin.math.abs(claim.expectedAmount.amountMinor)),
+                accountId = accountId,
+                type = FLAG_INCOME,
+                party = claim.payeeName?.let { DisplayParty(id = claim.payeeId, name = it) },
+                comment = if (!claim.payeeName.isNullOrBlank()) "Refund: ${claim.payeeName}" else "Refund",
+                referenceNumber = claim.referenceNumber,
+                linkedRefundClaimId = claim.id
+            )
+        }
+    }
+
+    fun startCreateRefundTransactionForDebit(debitTxId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            contentResolver.query(
+                TransactionProvider.REFUND_TRACKER_URI,
+                null,
+                "$KEY_DEBIT_TX_ID = ?",
+                arrayOf(debitTxId.toString()),
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val claim = RefundClaim.fromCursor(cursor, currencyContext.homeCurrencyUnit)
+                    startCreateRefundTransaction(claim)
+                }
+            }
+        }
+    }
+
+    fun unlinkRefund(txId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val cv = ContentValues().apply {
+                putNull(KEY_CREDIT_TX_ID)
+                put(KEY_STATUS, "PENDING")
+                putNull(KEY_SETTLED_DATE)
+            }
+            contentResolver.update(
+                TransactionProvider.REFUND_TRACKER_URI,
+                cv,
+                "$KEY_CREDIT_TX_ID = ?",
+                arrayOf(txId.toString())
+            )
+            contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null)
+            contentResolver.notifyChange(TransactionProvider.REFUND_TRACKER_URI, null)
+        }
+    }
+
+    fun reopenRefundTracking(debitTxId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val cv = ContentValues().apply {
+                putNull(KEY_CREDIT_TX_ID)
+                put(KEY_STATUS, "PENDING")
+                putNull(KEY_SETTLED_DATE)
+            }
+            contentResolver.update(
+                TransactionProvider.REFUND_TRACKER_URI,
+                cv,
+                "$KEY_DEBIT_TX_ID = ?",
+                arrayOf(debitTxId.toString())
+            )
+            contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null)
+            contentResolver.notifyChange(TransactionProvider.REFUND_TRACKER_URI, null)
+        }
+    }
+
+    fun getRecentIncomeTransactions(limit: Int = 30): Flow<List<Transaction2>> {
+        return contentResolver.observeQuery(
+            uri = TransactionProvider.TRANSACTIONS_URI,
+            projection = Transaction2.projection(isAggregate = false, grouping = Grouping.NONE, prefHandler = prefHandler),
+            selection = "$KEY_AMOUNT > 0 AND $KEY_STATUS != $STATUS_UNCOMMITTED",
+            selectionArgs = null,
+            sortOrder = "$KEY_DATE DESC LIMIT $limit",
+            notifyForDescendants = true
+        ).mapToList { cursor ->
+            Transaction2.fromCursor(
+                currencyContext = currencyContext,
+                cursor = cursor,
+                grouping = Grouping.NONE,
+                tags = emptyMap()
+            )
         }
     }
 

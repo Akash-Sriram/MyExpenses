@@ -20,12 +20,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -35,6 +39,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +58,7 @@ import org.totschnig.myexpenses.compose.LocalCurrencyFormatter
 import org.totschnig.myexpenses.model.Money
 import org.totschnig.myexpenses.util.formatMoney
 import org.totschnig.myexpenses.viewmodel.data.RefundClaim
+import org.totschnig.myexpenses.viewmodel.data.Transaction2
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -60,8 +67,11 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun PendingRefundsCard(
     claims: List<RefundClaim>,
-    onSettle: (RefundClaim) -> Unit,
+    onRecordRefund: (RefundClaim) -> Unit,
+    onLinkExisting: (RefundClaim, Long) -> Unit,
+    onSettleDirectly: (RefundClaim) -> Unit,
     onCancelTracking: (RefundClaim) -> Unit,
+    recentIncomeTransactions: List<Transaction2> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     if (claims.isEmpty()) return
@@ -69,6 +79,7 @@ fun PendingRefundsCard(
     val currencyFormatter = LocalCurrencyFormatter.current
     var isExpanded by remember { mutableStateOf(false) }
     var claimToSettle by remember { mutableStateOf<RefundClaim?>(null) }
+    var claimToLinkExisting by remember { mutableStateOf<RefundClaim?>(null) }
     var claimToCancel by remember { mutableStateOf<RefundClaim?>(null) }
 
     val totalAmount = remember(claims) {
@@ -238,25 +249,140 @@ fun PendingRefundsCard(
                 )
             },
             title = {
-                Text("Settle Refund Claim")
+                Text("Settle Refund Claim", fontWeight = FontWeight.Bold)
             },
             text = {
-                Text(
-                    "Mark refund of ${currencyFormatter.formatMoney(claim.expectedAmount)} from ${claim.payeeName ?: "Merchant"} as settled and received?"
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onSettle(claim)
-                        claimToSettle = null
-                    }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Mark Settled", fontWeight = FontWeight.Bold)
+                    Text(
+                        "How would you like to settle the refund of ${currencyFormatter.formatMoney(claim.expectedAmount)} from ${claim.payeeName ?: "Merchant"}?",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    FilledTonalButton(
+                        onClick = {
+                            val target = claim
+                            claimToSettle = null
+                            onRecordRefund(target)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = Color(0xFF2E7D32),
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            "Record Refund (+${currencyFormatter.formatMoney(claim.expectedAmount)})",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            val target = claim
+                            claimToSettle = null
+                            claimToLinkExisting = target
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Link Existing Income Transaction")
+                    }
+
+                    TextButton(
+                        onClick = {
+                            val target = claim
+                            claimToSettle = null
+                            onSettleDirectly(target)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Mark Settled (No Transaction)")
+                    }
                 }
             },
+            confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { claimToSettle = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    claimToLinkExisting?.let { claim ->
+        AlertDialog(
+            onDismissRequest = { claimToLinkExisting = null },
+            title = { Text("Select Income Transaction", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (recentIncomeTransactions.isEmpty()) {
+                        Text(
+                            text = "No recent income transactions found to link.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        recentIncomeTransactions.forEach { tx ->
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onLinkExisting(claim, tx.id)
+                                        claimToLinkExisting = null
+                                    },
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = tx.party?.name ?: tx.comment ?: "Income",
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        tx.comment?.takeIf { it.isNotBlank() && it != tx.party?.name }?.let { c ->
+                                            Text(
+                                                text = c,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = currencyFormatter.formatMoney(tx.displayAmount),
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = Color(0xFF2E7D32)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { claimToLinkExisting = null }) {
                     Text("Cancel")
                 }
             }

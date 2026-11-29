@@ -570,7 +570,10 @@ class NewTransactionRenderer(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     transaction.refundStatus?.let { status ->
-                        RefundBadge(status = status)
+                        RefundBadge(
+                            status = status,
+                            isCredit = transaction.displayAmount.amountMinor > 0
+                        )
                     }
                     transaction.eventName?.let { eventName ->
                         EventBadge(name = eventName)
@@ -637,11 +640,15 @@ fun InlineChip(text: String, color: Color?) {
 }
 
 @Composable
-fun RefundBadge(status: String) {
-    val isPending = status == "PENDING"
-    val color = if (isPending) Color(0xFFE65100) else Color(0xFF2E7D32)
-    val text = if (isPending) "⏳ Refund Pending" else "✓ Refunded"
-    InlineChip(text = text, color = color)
+fun RefundBadge(status: String, isCredit: Boolean = false) {
+    if (isCredit) {
+        InlineChip(text = "↩ Refund Received", color = Color(0xFF2E7D32))
+    } else {
+        val isPending = status == "PENDING"
+        val color = if (isPending) Color(0xFFE65100) else Color(0xFF2E7D32)
+        val text = if (isPending) "⏳ Refund Pending" else "✓ Refunded"
+        InlineChip(text = text, color = color)
+    }
 }
 
 @Composable

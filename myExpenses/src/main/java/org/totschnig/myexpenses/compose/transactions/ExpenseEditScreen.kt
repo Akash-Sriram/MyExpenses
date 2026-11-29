@@ -79,6 +79,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.HourglassTop
 import org.totschnig.myexpenses.viewmodel.data.TripEvent
+import org.totschnig.myexpenses.viewmodel.data.RefundClaim
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -262,6 +263,7 @@ fun ExpenseEditScreen(
     accounts: List<Account>,
     availableMethods: List<PaymentMethod> = emptyList(),
     availableTrips: List<TripEvent> = emptyList(),
+    pendingRefunds: List<RefundClaim> = emptyList(),
     quickCategories: List<QuickCategory> = emptyList(),
     allCategories: List<Category> = emptyList(),
     allTags: List<Tag> = emptyList(),
@@ -459,7 +461,11 @@ fun ExpenseEditScreen(
     var awaitingRefund by rememberSaveable {
         mutableStateOf(initialData?.awaitingRefund ?: false)
     }
+    var linkedRefundClaimId by rememberSaveable {
+        mutableStateOf(initialData?.linkedRefundClaimId)
+    }
     var showTripDialog by remember { mutableStateOf(false) }
+    var showRefundLinkDialog by remember { mutableStateOf(false) }
 
     var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
 
@@ -550,6 +556,7 @@ fun ExpenseEditScreen(
             selectedEventId = initialData.eventId
             selectedEventName = initialData.eventName
             awaitingRefund = initialData.awaitingRefund
+            linkedRefundClaimId = initialData.linkedRefundClaimId
             selectedType = when {
                 initialData.isTransfer -> TransactionTypeOption.TRANSFER
                 initialData.type == FLAG_INCOME || initialData.amount.amountMajor.signum() == 1 -> TransactionTypeOption.INCOME
@@ -660,6 +667,7 @@ fun ExpenseEditScreen(
             eventId = selectedEventId,
             eventName = selectedEventName,
             awaitingRefund = awaitingRefund,
+            linkedRefundClaimId = if (selectedType == TransactionTypeOption.INCOME) linkedRefundClaimId else null,
             transferEditData = if (isTransfer) TransferEditData(transferAccountId = transferAccountId) else null
         )
 
@@ -752,6 +760,86 @@ fun ExpenseEditScreen(
             confirmButton = {
                 TextButton(onClick = { showTripDialog = false }) {
                     Text("Close")
+                }
+            }
+        )
+    }
+
+    if (showRefundLinkDialog) {
+        AlertDialog(
+            onDismissRequest = { showRefundLinkDialog = false },
+            title = { Text("Select Pending Refund Claim", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (pendingRefunds.isEmpty()) {
+                        Text(
+                            text = "No pending refund claims found.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        pendingRefunds.forEach { claim ->
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        linkedRefundClaimId = claim.id
+                                        if (payeeText.isBlank()) {
+                                            payeeText = claim.payeeName ?: ""
+                                        }
+                                        if (amount == BigDecimal.ZERO) {
+                                            amount = claim.expectedAmount.amountMajor
+                                        }
+                                        if (comment.isBlank() && !claim.comment.isNullOrBlank()) {
+                                            comment = "Refund: ${claim.comment}"
+                                        }
+                                        showRefundLinkDialog = false
+                                    },
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = claim.payeeName ?: "Merchant",
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        claim.referenceNumber?.takeIf { it.isNotBlank() }?.let { ref ->
+                                            Text(
+                                                text = "Ref: $ref",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = currencyFormatter.formatMoney(claim.expectedAmount),
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = Color(0xFF2E7D32)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showRefundLinkDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
                 }
             }
         )
@@ -1778,6 +1866,64 @@ fun ExpenseEditScreen(
                             ),
                             shape = RoundedCornerShape(10.dp)
                         )
+                    }
+
+                    // Link to Refund Chip (for income)
+                    if (selectedType == TransactionTypeOption.INCOME) {
+                        val activeClaim = remember(linkedRefundClaimId, pendingRefunds) {
+                            pendingRefunds.firstOrNull { it.id == linkedRefundClaimId }
+                        }
+                        if (linkedRefundClaimId != null) {
+                            InputChip(
+                                selected = true,
+                                onClick = { showRefundLinkDialog = true },
+                                label = {
+                                    Text(
+                                        text = "↩ Refund for: ${activeClaim?.payeeName ?: "Original Expense"}",
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                },
+                                trailingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Unlink refund",
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clickable { linkedRefundClaimId = null }
+                                    )
+                                },
+                                colors = InputChipDefaults.inputChipColors(
+                                    selectedContainerColor = Color(0xFFE8F5E9),
+                                    selectedLabelColor = Color(0xFF2E7D32),
+                                    selectedTrailingIconColor = Color(0xFF2E7D32)
+                                ),
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                        } else if (pendingRefunds.isNotEmpty()) {
+                            FilterChip(
+                                selected = false,
+                                onClick = { showRefundLinkDialog = true },
+                                label = {
+                                    Text(
+                                        text = "↩ Link to Pending Refund (${pendingRefunds.size})",
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.HourglassTop,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                        tint = Color(0xFF2E7D32)
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = Color(0xFFF1F8E9),
+                                    labelColor = Color(0xFF2E7D32)
+                                ),
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                        }
                     }
 
                     // Notes / Comment Field

@@ -203,7 +203,11 @@ enum class TransactionEvent {
     AddFilterComment,
     TrackRefund,
     SettleRefund,
-    CancelRefundTracking
+    CancelRefundTracking,
+    RecordRefundIncome,
+    LinkRefundClaim,
+    UnlinkRefund,
+    ReopenRefundTracking
 }
 
 interface TransactionEventHandler {
@@ -869,7 +873,16 @@ private fun transactionMenu(
                     } else if (transaction.refundStatus == "PENDING") {
                         add(
                             MenuEntry(
-                                label = UiText.StringValue("Settle Refund"),
+                                label = UiText.StringValue("Record Refund Income"),
+                                command = "RECORD_REFUND",
+                                icon = { rememberVectorPainter(Icons.Filled.Link) }
+                            ) {
+                                onEvent(TransactionEvent.RecordRefundIncome, transaction)
+                            }
+                        )
+                        add(
+                            MenuEntry(
+                                label = UiText.StringValue("Mark Settled (No Transaction)"),
                                 command = "SETTLE_REFUND",
                                 icon = { rememberVectorPainter(Icons.Filled.CheckCircle) }
                             ) {
@@ -883,6 +896,38 @@ private fun transactionMenu(
                                 icon = { rememberVectorPainter(Icons.Filled.Cancel) }
                             ) {
                                 onEvent(TransactionEvent.CancelRefundTracking, transaction)
+                            }
+                        )
+                    } else if (transaction.refundStatus == "SETTLED") {
+                        add(
+                            MenuEntry(
+                                label = UiText.StringValue("Reopen Refund Tracking"),
+                                command = "REOPEN_REFUND",
+                                icon = { rememberVectorPainter(Icons.Filled.HourglassTop) }
+                            ) {
+                                onEvent(TransactionEvent.ReopenRefundTracking, transaction)
+                            }
+                        )
+                    }
+                } else {
+                    if (transaction.refundStatus == "SETTLED") {
+                        add(
+                            MenuEntry(
+                                label = UiText.StringValue("Unlink Refund"),
+                                command = "UNLINK_REFUND",
+                                icon = { rememberVectorPainter(Icons.Filled.LinkOff) }
+                            ) {
+                                onEvent(TransactionEvent.UnlinkRefund, transaction)
+                            }
+                        )
+                    } else {
+                        add(
+                            MenuEntry(
+                                label = UiText.StringValue("Link as Refund for Claim..."),
+                                command = "LINK_REFUND_CLAIM",
+                                icon = { rememberVectorPainter(Icons.Filled.Link) }
+                            ) {
+                                onEvent(TransactionEvent.LinkRefundClaim, transaction)
                             }
                         )
                     }

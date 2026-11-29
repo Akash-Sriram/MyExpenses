@@ -694,15 +694,23 @@ fun TransactionScreen(
                 )
             }
             val pendingRefunds by viewModel.pendingRefunds.collectAsState(emptyList())
+            val recentIncomes by viewModel.getRecentIncomeTransactions().collectAsState(emptyList())
             if (pendingRefunds.isNotEmpty()) {
                 PendingRefundsCard(
                     claims = pendingRefunds,
-                    onSettle = { claim ->
+                    onRecordRefund = { claim ->
+                        viewModel.startCreateRefundTransaction(claim)
+                    },
+                    onLinkExisting = { claim, creditTxId ->
+                        viewModel.settleRefund(claim.id, creditTxId)
+                    },
+                    onSettleDirectly = { claim ->
                         viewModel.settleRefund(claim.id, 0L)
                     },
                     onCancelTracking = { claim ->
                         viewModel.cancelRefundTracking(claim.id)
-                    }
+                    },
+                    recentIncomeTransactions = recentIncomes
                 )
             }
             if (accountList.size > 1) {

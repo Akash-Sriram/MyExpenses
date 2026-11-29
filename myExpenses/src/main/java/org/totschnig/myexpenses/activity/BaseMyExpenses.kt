@@ -1448,6 +1448,30 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> : LaunchActivity(),
                     debitTxId = transaction.id
                 )
             }
+
+            TransactionEvent.RecordRefundIncome -> {
+                (viewModel as? org.totschnig.myexpenses.viewmodel.MyExpensesV2ViewModel)?.startCreateRefundTransactionForDebit(
+                    debitTxId = transaction.id
+                )
+            }
+
+            TransactionEvent.LinkRefundClaim -> {
+                (viewModel as? org.totschnig.myexpenses.viewmodel.MyExpensesV2ViewModel)?.selectTransactionToLinkRefund(
+                    transaction
+                )
+            }
+
+            TransactionEvent.UnlinkRefund -> {
+                (viewModel as? org.totschnig.myexpenses.viewmodel.MyExpensesV2ViewModel)?.unlinkRefund(
+                    txId = transaction.id
+                )
+            }
+
+            TransactionEvent.ReopenRefundTracking -> {
+                (viewModel as? org.totschnig.myexpenses.viewmodel.MyExpensesV2ViewModel)?.reopenRefundTracking(
+                    debitTxId = transaction.id
+                )
+            }
         }
     }
 

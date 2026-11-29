@@ -327,6 +327,49 @@ open class TransactionDatabase(context: Context, prefHandler: PrefHandler) :
     throw RuntimeException("Database corrupted");
   }
 
+  private fun createCustomFeatureTables(db: SupportSQLiteDatabase) {
+    db.execSQL("""
+      CREATE TABLE IF NOT EXISTS $TABLE_ACCOUNTS_METHODS (
+        $KEY_ACCOUNTID INTEGER NOT NULL REFERENCES $TABLE_ACCOUNTS($KEY_ROWID) ON DELETE CASCADE,
+        $KEY_METHODID INTEGER NOT NULL REFERENCES $TABLE_METHODS($KEY_ROWID) ON DELETE CASCADE,
+        PRIMARY KEY ($KEY_ACCOUNTID, $KEY_METHODID)
+      );
+    """.trimIndent())
+    db.execSQL("""
+      CREATE TABLE IF NOT EXISTS $TABLE_REFUND_TRACKER (
+        $KEY_ROWID INTEGER PRIMARY KEY AUTOINCREMENT,
+        $KEY_DEBIT_TX_ID INTEGER NOT NULL UNIQUE REFERENCES $TABLE_TRANSACTIONS($KEY_ROWID) ON DELETE CASCADE,
+        $KEY_CREDIT_TX_ID INTEGER REFERENCES $TABLE_TRANSACTIONS($KEY_ROWID) ON DELETE SET NULL,
+        $KEY_PAYEEID INTEGER REFERENCES $TABLE_PAYEES($KEY_ROWID),
+        $KEY_EXPECTED_AMOUNT INTEGER NOT NULL,
+        $KEY_STATUS TEXT NOT NULL DEFAULT 'PENDING',
+        $KEY_INITIATED_DATE INTEGER NOT NULL,
+        $KEY_SETTLED_DATE INTEGER,
+        $KEY_REFERENCE_NUMBER TEXT,
+        $KEY_COMMENT TEXT
+      );
+    """.trimIndent())
+    db.execSQL("""
+      CREATE TABLE IF NOT EXISTS $TABLE_EVENTS (
+        $KEY_ROWID INTEGER PRIMARY KEY AUTOINCREMENT,
+        $KEY_LABEL TEXT NOT NULL,
+        $KEY_PURPOSE TEXT,
+        $KEY_START_DATE INTEGER NOT NULL,
+        $KEY_END_DATE INTEGER NOT NULL,
+        $KEY_STATUS TEXT NOT NULL DEFAULT 'ACTIVE',
+        $KEY_BUDGET REAL DEFAULT 0.0,
+        $KEY_COLOR INTEGER DEFAULT 0
+      );
+    """.trimIndent())
+    db.execSQL("""
+      CREATE TABLE IF NOT EXISTS $TABLE_TRANSACTIONS_EVENTS (
+        $KEY_TRANSACTIONID INTEGER NOT NULL REFERENCES $TABLE_TRANSACTIONS($KEY_ROWID) ON DELETE CASCADE,
+        $KEY_EVENT_ID INTEGER NOT NULL REFERENCES $TABLE_EVENTS($KEY_ROWID) ON DELETE CASCADE,
+        PRIMARY KEY ($KEY_TRANSACTIONID, $KEY_EVENT_ID)
+      );
+    """.trimIndent())
+  }
+
   override fun onOpen(db: SupportSQLiteDatabase) {
     super.onOpen(db);
     //since API 16 we could use onConfigure to enable foreign keys
@@ -338,6 +381,7 @@ open class TransactionDatabase(context: Context, prefHandler: PrefHandler) :
     if (!db.isReadOnly) {
       db.execSQL("PRAGMA foreign_keys=ON;");
       db.execSQL("PRAGMA recursive_triggers = ON;");
+      createCustomFeatureTables(db);
       createOrRefreshViews(db);
       db.checkDefaultTransferCategory();
       db.cleanupDuplicatePaymentMethods();
@@ -345,46 +389,6 @@ open class TransactionDatabase(context: Context, prefHandler: PrefHandler) :
       runCatching {
         db.execSQL("ALTER TABLE $TABLE_SUBSCRIPTIONS ADD COLUMN cancel_before_renewal INTEGER DEFAULT 0;")
       }
-      db.execSQL("""
-        CREATE TABLE IF NOT EXISTS $TABLE_ACCOUNTS_METHODS (
-          $KEY_ACCOUNTID INTEGER NOT NULL REFERENCES $TABLE_ACCOUNTS($KEY_ROWID) ON DELETE CASCADE,
-          $KEY_METHODID INTEGER NOT NULL REFERENCES $TABLE_METHODS($KEY_ROWID) ON DELETE CASCADE,
-          PRIMARY KEY ($KEY_ACCOUNTID, $KEY_METHODID)
-        );
-      """.trimIndent())
-      db.execSQL("""
-        CREATE TABLE IF NOT EXISTS $TABLE_REFUND_TRACKER (
-          $KEY_ROWID INTEGER PRIMARY KEY AUTOINCREMENT,
-          $KEY_DEBIT_TX_ID INTEGER NOT NULL UNIQUE REFERENCES $TABLE_TRANSACTIONS($KEY_ROWID) ON DELETE CASCADE,
-          $KEY_CREDIT_TX_ID INTEGER REFERENCES $TABLE_TRANSACTIONS($KEY_ROWID) ON DELETE SET NULL,
-          $KEY_PAYEEID INTEGER REFERENCES $TABLE_PAYEES($KEY_ROWID),
-          $KEY_EXPECTED_AMOUNT INTEGER NOT NULL,
-          $KEY_STATUS TEXT NOT NULL DEFAULT 'PENDING',
-          $KEY_INITIATED_DATE INTEGER NOT NULL,
-          $KEY_SETTLED_DATE INTEGER,
-          $KEY_REFERENCE_NUMBER TEXT,
-          $KEY_COMMENT TEXT
-        );
-      """.trimIndent())
-      db.execSQL("""
-        CREATE TABLE IF NOT EXISTS $TABLE_EVENTS (
-          $KEY_ROWID INTEGER PRIMARY KEY AUTOINCREMENT,
-          $KEY_LABEL TEXT NOT NULL,
-          $KEY_PURPOSE TEXT,
-          $KEY_START_DATE INTEGER NOT NULL,
-          $KEY_END_DATE INTEGER NOT NULL,
-          $KEY_STATUS TEXT NOT NULL DEFAULT 'ACTIVE',
-          $KEY_BUDGET REAL DEFAULT 0.0,
-          $KEY_COLOR INTEGER DEFAULT 0
-        );
-      """.trimIndent())
-      db.execSQL("""
-        CREATE TABLE IF NOT EXISTS $TABLE_TRANSACTIONS_EVENTS (
-          $KEY_TRANSACTIONID INTEGER NOT NULL REFERENCES $TABLE_TRANSACTIONS($KEY_ROWID) ON DELETE CASCADE,
-          $KEY_EVENT_ID INTEGER NOT NULL REFERENCES $TABLE_EVENTS($KEY_ROWID) ON DELETE CASCADE,
-          PRIMARY KEY ($KEY_TRANSACTIONID, $KEY_EVENT_ID)
-        );
-      """.trimIndent())
       db.cleanupPayeePrefixesAndDuplicates()
       db.healLegacyAttachmentUris()
       org.totschnig.myexpenses.util.AttachmentHealHelper.healAllMissingPicturesAsync(context)
@@ -696,6 +700,7 @@ open class TransactionDatabase(context: Context, prefHandler: PrefHandler) :
 
     db.execSQL(PARTY_HIERARCHY_TRIGGER);
 
+    createCustomFeatureTables(db);
     createOrRefreshViews(db);
     //insertTestData(db, accountTypes,1, 500);
 

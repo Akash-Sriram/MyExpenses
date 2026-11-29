@@ -12,6 +12,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.activity.result.contract.ActivityResultContracts
@@ -294,6 +304,7 @@ open class MyExpensesV2 : BaseMyExpenses<MyExpensesV2ViewModel>(),
                                 allPayees = viewModel.getAllPayees(),
                                 availableMethods = viewModel.getAllPaymentMethods(),
                                 availableTrips = viewModel.allTrips.collectAsState(emptyList()).value,
+                                pendingRefunds = viewModel.pendingRefunds.collectAsState(emptyList()).value,
                                 onSave = { savedData ->
                                     viewModel.saveTransaction(savedData)
                                     viewModel.clearTransactionToEdit()
@@ -306,6 +317,80 @@ open class MyExpensesV2 : BaseMyExpenses<MyExpensesV2ViewModel>(),
                                 },
                                 onPayeeSelected = { payeeId ->
                                     viewModel.getAutofillForPayee(payeeId)
+                                }
+                            )
+                        }
+
+                        val transactionToLinkRefund by viewModel.transactionToLinkRefund.collectAsStateWithLifecycle()
+                        transactionToLinkRefund?.let { tx ->
+                            val pendingRefunds by viewModel.pendingRefunds.collectAsState(emptyList())
+                            val currencyFormatter = org.totschnig.myexpenses.compose.LocalCurrencyFormatter.current
+                            AlertDialog(
+                                onDismissRequest = { viewModel.clearTransactionToLinkRefund() },
+                                title = { Text("Link as Refund for Claim", fontWeight = FontWeight.Bold) },
+                                text = {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .verticalScroll(rememberScrollState()),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        if (pendingRefunds.isEmpty()) {
+                                            Text(
+                                                text = "No pending refund claims found to link.",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        } else {
+                                            pendingRefunds.forEach { claim ->
+                                                Surface(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable {
+                                                            viewModel.settleRefund(claim.id, tx.id)
+                                                            viewModel.clearTransactionToLinkRefund()
+                                                        },
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(12.dp),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Text(
+                                                                text = claim.payeeName ?: "Merchant",
+                                                                fontWeight = FontWeight.Bold,
+                                                                style = MaterialTheme.typography.bodyMedium
+                                                            )
+                                                            claim.referenceNumber?.takeIf { it.isNotBlank() }?.let { ref ->
+                                                                Text(
+                                                                    text = "Ref: $ref",
+                                                                    style = MaterialTheme.typography.bodySmall,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                                )
+                                                            }
+                                                        }
+                                                        Text(
+                                                            text = currencyFormatter.formatMoney(claim.expectedAmount),
+                                                            fontWeight = FontWeight.Bold,
+                                                            style = MaterialTheme.typography.bodyLarge,
+                                                            color = Color(0xFF2E7D32)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                confirmButton = {},
+                                dismissButton = {
+                                    TextButton(onClick = { viewModel.clearTransactionToLinkRefund() }) {
+                                        Text(stringResource(android.R.string.cancel))
+                                    }
                                 }
                             )
                         }
