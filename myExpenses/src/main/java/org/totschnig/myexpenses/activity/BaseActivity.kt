@@ -440,6 +440,7 @@ abstract class BaseActivity : AppCompatActivity(), MessageDialogFragment.Message
         if (savedInstanceState != null) {
             downloadPending = savedInstanceState.getString(KEY_DOWNLOAD_PENDING)
             color = savedInstanceState.getInt(KEY_COLOR, 0)
+            tempScanCameraUri = BundleCompat.getParcelable(savedInstanceState, KEY_TEMP_SCAN_CAMERA_URI, Uri::class.java)
         }
         DynamicColors.applyToActivityIfAvailable(
             this,
@@ -546,6 +547,7 @@ abstract class BaseActivity : AppCompatActivity(), MessageDialogFragment.Message
         super.onSaveInstanceState(outState)
         downloadPending?.let { outState.putString(KEY_DOWNLOAD_PENDING, it) }
         outState.putInt(KEY_COLOR, color)
+        tempScanCameraUri?.let { outState.putParcelable(KEY_TEMP_SCAN_CAMERA_URI, it) }
     }
 
     override fun onPostCreate(savedInstanceState: Bundle?) {
@@ -1399,9 +1401,27 @@ abstract class BaseActivity : AppCompatActivity(), MessageDialogFragment.Message
         onEditTransactionResult(result.resultCode == RESULT_OK)
     }
 
+    private var tempScanCameraUri: Uri? = null
+
+    val takeScanCameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { success: Boolean ->
+        val uri = tempScanCameraUri
+        if (success && uri != null) {
+            startEditFromOcrResult(null, uri)
+        } else {
+            tempScanCameraUri = null
+            onScanGalleryCancelled()
+        }
+    }
+
     val pickScanGalleryLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
-            startEditFromOcrResult(null, uri)
+            val localUri = try {
+                PictureDirHelper.copyUriToAppStorage(this, uri)
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to copy gallery scan image")
+                uri
+            }
+            startEditFromOcrResult(null, localUri)
         } else {
             onScanGalleryCancelled()
         }
@@ -1409,12 +1429,44 @@ abstract class BaseActivity : AppCompatActivity(), MessageDialogFragment.Message
 
     open fun onScanGalleryCancelled() {}
 
-    fun showScanReceiptDialog() {
+    fun launchCameraForScan() {
+        try {
+            val app = application as MyApplication
+            val uniqueName = "scan_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}"
+            val uri = PictureDirHelper.getOutputMediaUri(false, app, fileName = uniqueName)
+            tempScanCameraUri = uri
+            takeScanCameraLauncher.launch(uri)
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to launch camera for scan")
+            showSnackBar(e.message ?: "Failed to launch camera")
+        }
+    }
+
+    fun launchGalleryForScan() {
         try {
             pickScanGalleryLauncher.launch("image/*")
         } catch (e: Exception) {
+            Timber.e(e, "Failed to launch gallery for scan")
             showSnackBar(e.message ?: "Failed to open gallery")
         }
+    }
+
+    open fun showScanReceiptDialog() {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.scan_receipt_title)
+            .setItems(
+                arrayOf(
+                    getString(R.string.scan_receipt_camera),
+                    getString(R.string.scan_receipt_gallery)
+                )
+            ) { _, which ->
+                when (which) {
+                    0 -> launchCameraForScan()
+                    1 -> launchGalleryForScan()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     protected val calledFromOnboarding: Boolean
@@ -1733,6 +1785,7 @@ abstract class BaseActivity : AppCompatActivity(), MessageDialogFragment.Message
     companion object {
         private const val KEY_DOWNLOAD_PENDING = "key_download_pending"
         private const val KEY_COLOR = "key_color"
+        private const val KEY_TEMP_SCAN_CAMERA_URI = "key_temp_scan_camera_uri"
         const val DIALOG_TAG_OCR_DISAMBIGUATE = "DISAMBIGUATE"
         const val ASYNC_TAG = "ASYNC_TASK"
         const val PROGRESS_TAG = "PROGRESS"

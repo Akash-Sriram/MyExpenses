@@ -3,16 +3,19 @@ package org.totschnig.myexpenses.util
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
+import android.webkit.MimeTypeMap
 import org.totschnig.myexpenses.MyApplication
 import org.totschnig.myexpenses.util.AppDirHelper.cacheDir
 import org.totschnig.myexpenses.util.AppDirHelper.getContentUriForFile
 import org.totschnig.myexpenses.util.AppDirHelper.getFileProviderAuthority
 import org.totschnig.myexpenses.util.AppDirHelper.isMyExpensesAuthority
 import org.totschnig.myexpenses.util.crashreporting.CrashHandler.Companion.report
+import timber.log.Timber
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 
 object PictureDirHelper {
     fun getOutputMediaFile(
@@ -159,5 +162,45 @@ object PictureDirHelper {
             }
         }
         return file
+    }
+
+    @JvmStatic
+    fun copyUriToAppStorage(context: Context, sourceUri: Uri): Uri {
+        return try {
+            val app = context.applicationContext as MyApplication
+            val contentResolver = context.contentResolver
+            val mimeType = contentResolver.getType(sourceUri)
+            val ext = when {
+                mimeType?.contains("pdf") == true -> "pdf"
+                mimeType?.contains("png") == true -> "png"
+                mimeType?.contains("webp") == true -> "webp"
+                mimeType?.contains("jpeg") == true || mimeType?.contains("jpg") == true -> "jpg"
+                else -> MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType) ?: "jpg"
+            }
+            val prefix = if (ext == "pdf") "doc_" else "receipt_"
+            val uniqueName = "${prefix}${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}"
+            val destUri = getOutputMediaUri(false, app, fileName = uniqueName, extension = ext)
+            contentResolver.openInputStream(sourceUri)?.use { input ->
+                contentResolver.openOutputStream(destUri)?.use { output ->
+                    input.copyTo(output)
+                }
+            }
+            val destFile = try { getFileForUri(context, destUri) } catch (_: Exception) { null }
+            if (destFile != null && destFile.exists() && destFile.length() > 0) {
+                destUri
+            } else {
+                try { destFile?.delete() } catch (_: Exception) {}
+                try {
+                    context.contentResolver.takePersistableUriPermission(sourceUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (_: Exception) {}
+                sourceUri
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to copy file to app storage, using source uri")
+            try {
+                context.contentResolver.takePersistableUriPermission(sourceUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {}
+            sourceUri
+        }
     }
 }

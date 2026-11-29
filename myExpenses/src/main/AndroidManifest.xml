@@ -74,6 +74,11 @@
         android:supportsRtl="true"
         android:theme="@style/MyTheme"
         tools:replace="android:label">
+
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr,ocr_devanagari" />
+
         <activity
             android:name=".activity.DebtOverview"
             android:exported="false"

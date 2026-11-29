@@ -1506,8 +1506,8 @@ open class MyExpensesV2ViewModel(
                         it.movePointRight(currency.fractionDigits).toLong()
                     } ?: 0L
 
-                    // Expenses have negative minor amount in MyExpenses data model
-                    val amount = Money(currency, -amountMinor)
+                    // Expenses have negative minor amount in MyExpenses data model, income is positive
+                    val amount = Money(currency, if (receipt.isExpense) -amountMinor else amountMinor)
 
                     val date = receipt.dateTime ?: java.time.LocalDateTime.now()
                     val valueDate = date.toLocalDate()
@@ -1518,6 +1518,7 @@ open class MyExpensesV2ViewModel(
                         accountId = targetAccount?.id ?: 0L,
                         date = date,
                         valueDate = valueDate,
+                        type = if (receipt.isExpense) FLAG_EXPENSE else FLAG_INCOME,
                         party = party,
                         categoryId = autoFillCategory?.catId,
                         categoryPath = autoFillCategory?.path,
@@ -1526,8 +1527,20 @@ open class MyExpensesV2ViewModel(
                         methodLabel = methodLabel,
                         comment = receipt.comment,
                         referenceNumber = receipt.referenceNumber,
-                        pictureUri = uri
+                        pictureUri = uri,
+                        attachments = listOf(uri)
                     )
+
+                    withContext(Dispatchers.Main) {
+                        val payeeDisplay = receipt.payeeName ?: receipt.recipientName ?: ""
+                        val amountStr = receipt.amount?.toPlainString() ?: ""
+                        val msg = if (amountStr.isNotBlank() && payeeDisplay.isNotBlank()) {
+                            "Scanned: ₹$amountStr to $payeeDisplay"
+                        } else {
+                            "Receipt details detected"
+                        }
+                        android.widget.Toast.makeText(getApplication(), msg, android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 } else {
                     _transactionToEdit.value = TransactionEditData(
                         uuid = generateUuid(),
@@ -1535,8 +1548,12 @@ open class MyExpensesV2ViewModel(
                         accountId = targetAccount?.id ?: 0L,
                         date = java.time.LocalDateTime.now(),
                         valueDate = java.time.LocalDate.now(),
-                        pictureUri = uri
+                        pictureUri = uri,
+                        attachments = listOf(uri)
                     )
+                    withContext(Dispatchers.Main) {
+                        android.widget.Toast.makeText(getApplication(), "Receipt attached. Please enter amount and details.", android.widget.Toast.LENGTH_LONG).show()
+                    }
                 }
             } catch (e: Exception) {
                 Timber.e(e, "Error scanning receipt $uri")
@@ -1549,8 +1566,12 @@ open class MyExpensesV2ViewModel(
                     accountId = curAcc?.id ?: 0L,
                     date = java.time.LocalDateTime.now(),
                     valueDate = java.time.LocalDate.now(),
-                    pictureUri = uri
+                    pictureUri = uri,
+                    attachments = listOf(uri)
                 )
+                withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(getApplication(), "Receipt attached. Please enter details manually.", android.widget.Toast.LENGTH_LONG).show()
+                }
             } finally {
                 _isScanningOcr.value = false
             }

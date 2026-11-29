@@ -268,6 +268,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.reorderable)
+    implementation(libs.text.recognition)
     implementation(libs.text.recognition.devanagari)
     implementation(libs.pdfbox.android)
 
