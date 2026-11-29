@@ -425,6 +425,62 @@ open class TransactionProvider : BaseTransactionProvider() {
         qb = SupportSQLiteQueryBuilder.builder(TABLE_ACCOUNTTYES_METHODS)
       }
 
+      ACCOUNTS_METHODS -> {
+        qb = SupportSQLiteQueryBuilder.builder(TABLE_ACCOUNTS_METHODS)
+      }
+
+      REFUND_TRACKER -> {
+        qb = SupportSQLiteQueryBuilder.builder("$TABLE_REFUND_TRACKER LEFT JOIN $TABLE_PAYEES ON $TABLE_REFUND_TRACKER.$KEY_PAYEEID = $TABLE_PAYEES.$KEY_ROWID")
+        if (proj == null) {
+          proj = arrayOf(
+            "$TABLE_REFUND_TRACKER.$KEY_ROWID AS $KEY_ROWID",
+            KEY_DEBIT_TX_ID,
+            KEY_CREDIT_TX_ID,
+            "$TABLE_REFUND_TRACKER.$KEY_PAYEEID AS $KEY_PAYEEID",
+            "$TABLE_PAYEES.$KEY_PAYEE_NAME AS $KEY_PAYEE_NAME",
+            KEY_EXPECTED_AMOUNT,
+            "$TABLE_REFUND_TRACKER.$KEY_STATUS AS $KEY_STATUS",
+            KEY_INITIATED_DATE,
+            KEY_SETTLED_DATE,
+            "$TABLE_REFUND_TRACKER.$KEY_REFERENCE_NUMBER AS $KEY_REFERENCE_NUMBER",
+            "$TABLE_REFUND_TRACKER.$KEY_COMMENT AS $KEY_COMMENT"
+          )
+        }
+      }
+
+      REFUND_TRACKER_ID -> {
+        qb = SupportSQLiteQueryBuilder.builder("$TABLE_REFUND_TRACKER LEFT JOIN $TABLE_PAYEES ON $TABLE_REFUND_TRACKER.$KEY_PAYEEID = $TABLE_PAYEES.$KEY_ROWID")
+        if (proj == null) {
+          proj = arrayOf(
+            "$TABLE_REFUND_TRACKER.$KEY_ROWID AS $KEY_ROWID",
+            KEY_DEBIT_TX_ID,
+            KEY_CREDIT_TX_ID,
+            "$TABLE_REFUND_TRACKER.$KEY_PAYEEID AS $KEY_PAYEEID",
+            "$TABLE_PAYEES.$KEY_PAYEE_NAME AS $KEY_PAYEE_NAME",
+            KEY_EXPECTED_AMOUNT,
+            "$TABLE_REFUND_TRACKER.$KEY_STATUS AS $KEY_STATUS",
+            KEY_INITIATED_DATE,
+            KEY_SETTLED_DATE,
+            "$TABLE_REFUND_TRACKER.$KEY_REFERENCE_NUMBER AS $KEY_REFERENCE_NUMBER",
+            "$TABLE_REFUND_TRACKER.$KEY_COMMENT AS $KEY_COMMENT"
+          )
+        }
+        additionalWhere.append("$TABLE_REFUND_TRACKER.$KEY_ROWID=").append(uri.lastPathSegment)
+      }
+
+      EVENTS -> {
+        qb = SupportSQLiteQueryBuilder.builder(TABLE_EVENTS)
+      }
+
+      EVENT_ID -> {
+        qb = SupportSQLiteQueryBuilder.builder(TABLE_EVENTS)
+        additionalWhere.append("$KEY_ROWID=").append(uri.lastPathSegment)
+      }
+
+      TRANSACTIONS_EVENTS -> {
+        qb = SupportSQLiteQueryBuilder.builder(TABLE_TRANSACTIONS_EVENTS)
+      }
+
       TEMPLATES -> {
         val instanceId = uri.getQueryParameter(QUERY_PARAMETER_WITH_INSTANCE)
         if (instanceId == null) {
@@ -776,6 +832,26 @@ open class TransactionProvider : BaseTransactionProvider() {
         newUri = ContentUris.withAppendedId(ACCOUNTTYPES_METHODS_URI, id)
       }
 
+      ACCOUNTS_METHODS -> {
+        id = db.insert(TABLE_ACCOUNTS_METHODS, v)
+        newUri = ContentUris.withAppendedId(ACCOUNTS_METHODS_URI, id)
+      }
+
+      REFUND_TRACKER -> {
+        id = db.insert(TABLE_REFUND_TRACKER, v)
+        newUri = ContentUris.withAppendedId(REFUND_TRACKER_URI, id)
+      }
+
+      EVENTS -> {
+        id = db.insert(TABLE_EVENTS, v)
+        newUri = ContentUris.withAppendedId(EVENTS_URI, id)
+      }
+
+      TRANSACTIONS_EVENTS -> {
+        id = db.insert(TABLE_TRANSACTIONS_EVENTS, v)
+        newUri = ContentUris.withAppendedId(TRANSACTIONS_EVENTS_URI, id)
+      }
+
       TEMPLATES -> {
         val tagList = v.getAsString(KEY_TAGLIST)
         v.remove(KEY_TAGLIST)
@@ -992,6 +1068,12 @@ open class TransactionProvider : BaseTransactionProvider() {
       TEMPLATES -> count = db.delete(TABLE_TEMPLATES, where, whereArgs)
       TEMPLATE_ID -> count = db.delete(TABLE_TEMPLATES, "$KEY_ROWID = ${uri.lastPathSegment}${prefixAnd(where)}", whereArgs)
       ACCOUNTTYPES_METHODS -> count = db.delete(TABLE_ACCOUNTTYES_METHODS, where, whereArgs)
+      ACCOUNTS_METHODS -> count = db.delete(TABLE_ACCOUNTS_METHODS, where, whereArgs)
+      REFUND_TRACKER -> count = db.delete(TABLE_REFUND_TRACKER, where, whereArgs)
+      REFUND_TRACKER_ID -> count = db.delete(TABLE_REFUND_TRACKER, "$KEY_ROWID = ${uri.lastPathSegment}${prefixAnd(where)}", whereArgs)
+      EVENTS -> count = db.delete(TABLE_EVENTS, where, whereArgs)
+      EVENT_ID -> count = db.delete(TABLE_EVENTS, "$KEY_ROWID = ${uri.lastPathSegment}${prefixAnd(where)}", whereArgs)
+      TRANSACTIONS_EVENTS -> count = db.delete(TABLE_TRANSACTIONS_EVENTS, where, whereArgs)
       ACCOUNTS -> count = db.delete(TABLE_ACCOUNTS, where, whereArgs)
       ACCOUNT_ID -> count = db.delete(TABLE_ACCOUNTS, "$KEY_ROWID = ${uri.lastPathSegment}${prefixAnd(where)}", whereArgs)
       CATEGORIES -> count = db.delete(TABLE_CATEGORIES, "$KEY_ROWID != $SPLIT_CATID${prefixAnd(where)}", whereArgs)
@@ -1255,6 +1337,10 @@ open class TransactionProvider : BaseTransactionProvider() {
       ATTACHMENTS -> count = db.update(TABLE_ATTACHMENTS, v, where, wArgs)
       ACCOUNT_TYPE_ID -> count = db.update(TABLE_ACCOUNT_TYPES, v, "$KEY_ROWID = $lastPathSegment${prefixAnd(where)}", wArgs)
       ACCOUNT_FLAG_ID -> count = db.update(TABLE_ACCOUNT_FLAGS, v, "$KEY_ROWID = $lastPathSegment${prefixAnd(where)}", wArgs)
+      REFUND_TRACKER -> count = db.update(TABLE_REFUND_TRACKER, v, where, wArgs)
+      REFUND_TRACKER_ID -> count = db.update(TABLE_REFUND_TRACKER, v, "$KEY_ROWID = $lastPathSegment${prefixAnd(where)}", wArgs)
+      EVENTS -> count = db.update(TABLE_EVENTS, v, where, wArgs)
+      EVENT_ID -> count = db.update(TABLE_EVENTS, v, "$KEY_ROWID = $lastPathSegment${prefixAnd(where)}", wArgs)
       else -> throw unknownUri(uri)
     }
 
@@ -1533,6 +1619,18 @@ open class TransactionProvider : BaseTransactionProvider() {
 
     @JvmField
     val ACCOUNTTYPES_METHODS_URI: Uri = Uri.parse("content://$AUTHORITY/accounttypes_methods")
+
+    @JvmField
+    val ACCOUNTS_METHODS_URI: Uri = Uri.parse("content://$AUTHORITY/accounts_methods")
+
+    @JvmField
+    val REFUND_TRACKER_URI: Uri = Uri.parse("content://$AUTHORITY/refund_tracker")
+
+    @JvmField
+    val EVENTS_URI: Uri = Uri.parse("content://$AUTHORITY/events")
+
+    @JvmField
+    val TRANSACTIONS_EVENTS_URI: Uri = Uri.parse("content://$AUTHORITY/transactions_events")
 
     @JvmField
     val SQLITE_SEQUENCE_TRANSACTIONS_URI: Uri = Uri.parse("content://$AUTHORITY/sqlite_sequence/$TABLE_TRANSACTIONS")
@@ -1849,6 +1947,12 @@ open class TransactionProvider : BaseTransactionProvider() {
       addURI(AUTHORITY, "accountTypes/#", ACCOUNT_TYPE_ID)
       addURI(AUTHORITY, "accountFlags", ACCOUNT_FLAGS)
       addURI(AUTHORITY, "accountFlags/#", ACCOUNT_FLAG_ID)
+      addURI(AUTHORITY, "accounts_methods", ACCOUNTS_METHODS)
+      addURI(AUTHORITY, "refund_tracker", REFUND_TRACKER)
+      addURI(AUTHORITY, "refund_tracker/#", REFUND_TRACKER_ID)
+      addURI(AUTHORITY, "events", EVENTS)
+      addURI(AUTHORITY, "events/#", EVENT_ID)
+      addURI(AUTHORITY, "transactions_events", TRANSACTIONS_EVENTS)
     }
 
     fun resumeChangeTrigger(): ContentProviderOperation =

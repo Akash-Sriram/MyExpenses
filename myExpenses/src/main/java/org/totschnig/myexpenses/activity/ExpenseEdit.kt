@@ -7,6 +7,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,6 +112,7 @@ open class ExpenseEdit : ProtectedFragmentActivity() {
                         allTags = viewModel.getAllTags(),
                         allPayees = viewModel.getAllPayees(),
                         availableMethods = viewModel.getAllPaymentMethods(),
+                        availableTrips = viewModel.allTrips.collectAsState(emptyList()).value,
                         onSave = { savedData ->
                             viewModel.saveTransaction(savedData)
                             finish()

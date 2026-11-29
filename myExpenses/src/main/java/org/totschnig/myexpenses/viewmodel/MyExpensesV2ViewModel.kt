@@ -70,11 +70,32 @@ import org.totschnig.myexpenses.provider.KEY_REFERENCE_NUMBER
 import org.totschnig.myexpenses.provider.KEY_IS_NUMBERED
 import org.totschnig.myexpenses.provider.KEY_METHODID
 import org.totschnig.myexpenses.provider.KEY_ACCOUNT_TYPE_LIST
+import org.totschnig.myexpenses.provider.KEY_ACCOUNT_ID_LIST
+import android.content.ContentUris
 import org.totschnig.myexpenses.viewmodel.data.PaymentMethod
+import org.totschnig.myexpenses.viewmodel.data.RefundClaim
+import org.totschnig.myexpenses.viewmodel.data.TripEvent
+import org.totschnig.myexpenses.provider.KEY_DEBIT_TX_ID
+import org.totschnig.myexpenses.provider.KEY_CREDIT_TX_ID
+import org.totschnig.myexpenses.provider.KEY_EXPECTED_AMOUNT
+import org.totschnig.myexpenses.provider.KEY_INITIATED_DATE
+import org.totschnig.myexpenses.provider.KEY_SETTLED_DATE
+import org.totschnig.myexpenses.provider.KEY_EVENT_ID
+import org.totschnig.myexpenses.provider.KEY_TRANSACTIONID
+import org.totschnig.myexpenses.provider.KEY_START_DATE
+import org.totschnig.myexpenses.provider.KEY_END_DATE
+import org.totschnig.myexpenses.provider.KEY_PURPOSE
+import org.totschnig.myexpenses.provider.KEY_STATUS
+import org.totschnig.myexpenses.provider.KEY_LABEL
+import org.totschnig.myexpenses.provider.KEY_BUDGET
+import org.totschnig.myexpenses.provider.KEY_COLOR
 import org.totschnig.myexpenses.provider.TABLE_ACCOUNTS
 import org.totschnig.myexpenses.provider.TABLE_CATEGORIES
 import org.totschnig.myexpenses.provider.TABLE_PAYEES
 import org.totschnig.myexpenses.provider.TABLE_TRANSACTIONS
+import org.totschnig.myexpenses.provider.TABLE_TRANSACTIONS_EVENTS
+import org.totschnig.myexpenses.provider.KEY_ROWID
+import org.totschnig.myexpenses.provider.KEY_DATE
 import org.totschnig.myexpenses.viewmodel.data.BalancePeriod
 import org.totschnig.myexpenses.viewmodel.data.BaseAccount
 import org.totschnig.myexpenses.viewmodel.data.PeriodBalanceSummary
@@ -911,7 +932,7 @@ open class MyExpensesV2ViewModel(
         return try {
             contentResolver.query(
                 TransactionProvider.METHODS_URI,
-                arrayOf(KEY_ROWID, KEY_LABEL, KEY_IS_NUMBERED, KEY_TYPE, KEY_ICON, KEY_ACCOUNT_TYPE_LIST),
+                arrayOf(KEY_ROWID, KEY_LABEL, KEY_IS_NUMBERED, KEY_TYPE, KEY_ICON, KEY_ACCOUNT_TYPE_LIST, KEY_ACCOUNT_ID_LIST),
                 null,
                 null,
                 null
@@ -1028,9 +1049,285 @@ open class MyExpensesV2ViewModel(
                 }
                 createdTx.id
             }
+
+            if (effectiveData.eventId != null && effectiveData.eventId > 0) {
+                contentResolver.delete(
+                    TransactionProvider.TRANSACTIONS_EVENTS_URI,
+                    "$KEY_TRANSACTIONID = ?",
+                    arrayOf(txId.toString())
+                )
+                val eventCv = ContentValues().apply {
+                    put(KEY_TRANSACTIONID, txId)
+                    put(KEY_EVENT_ID, effectiveData.eventId)
+                }
+                contentResolver.insert(TransactionProvider.TRANSACTIONS_EVENTS_URI, eventCv)
+            } else if (data.id != 0L) {
+                contentResolver.delete(
+                    TransactionProvider.TRANSACTIONS_EVENTS_URI,
+                    "$KEY_TRANSACTIONID = ?",
+                    arrayOf(txId.toString())
+                )
+            }
+
+            if (effectiveData.awaitingRefund) {
+                val refundCv = ContentValues().apply {
+                    put(KEY_DEBIT_TX_ID, txId)
+                    put(KEY_EXPECTED_AMOUNT, effectiveData.amount.amountMinor)
+                    put(KEY_STATUS, "PENDING")
+                    put(KEY_INITIATED_DATE, System.currentTimeMillis() / 1000)
+                    if (resolvedParty?.id != null && resolvedParty.id > 0) put(KEY_PAYEEID, resolvedParty.id)
+                    if (effectiveData.referenceNumber != null) put(KEY_REFERENCE_NUMBER, effectiveData.referenceNumber)
+                    if (effectiveData.comment != null) put(KEY_COMMENT, effectiveData.comment)
+                }
+                try {
+                    contentResolver.insert(TransactionProvider.REFUND_TRACKER_URI, refundCv)
+                } catch (e: Exception) {
+                    Timber.w(e, "Refund already tracked for tx $txId")
+                }
+            }
+
             contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null, 0)
             contentResolver.notifyChange(TransactionProvider.ACCOUNTS_URI, null, 0)
             contentResolver.notifyChange(TransactionProvider.CATEGORIES_URI, null, 0)
+            contentResolver.notifyChange(TransactionProvider.REFUND_TRACKER_URI, null, 0)
+            contentResolver.notifyChange(TransactionProvider.EVENTS_URI, null, 0)
+        }
+    }
+
+    val pendingRefunds: StateFlow<List<RefundClaim>> by lazy {
+        contentResolver.observeQuery(
+            uri = TransactionProvider.REFUND_TRACKER_URI,
+            selection = "$KEY_STATUS = ?",
+            selectionArgs = arrayOf("PENDING"),
+            sortOrder = "$KEY_INITIATED_DATE DESC",
+            notifyForDescendants = true
+        )
+            .mapToList { cursor ->
+                RefundClaim.fromCursor(cursor, currencyContext.homeCurrencyUnit)
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyList()
+            )
+    }
+
+    fun trackRefund(
+        debitTxId: Long,
+        expectedAmountMinor: Long,
+        payeeId: Long? = null,
+        ref: String? = null,
+        notes: String? = null
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val cv = ContentValues().apply {
+                put(KEY_DEBIT_TX_ID, debitTxId)
+                put(KEY_EXPECTED_AMOUNT, expectedAmountMinor)
+                put(KEY_STATUS, "PENDING")
+                put(KEY_INITIATED_DATE, System.currentTimeMillis() / 1000)
+                if (payeeId != null && payeeId > 0) put(KEY_PAYEEID, payeeId)
+                if (ref != null) put(KEY_REFERENCE_NUMBER, ref)
+                if (notes != null) put(KEY_COMMENT, notes)
+            }
+            contentResolver.insert(TransactionProvider.REFUND_TRACKER_URI, cv)
+            contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null)
+            contentResolver.notifyChange(TransactionProvider.REFUND_TRACKER_URI, null)
+        }
+    }
+
+    fun settleRefund(claimId: Long, creditTxId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val cv = ContentValues().apply {
+                put(KEY_CREDIT_TX_ID, creditTxId)
+                put(KEY_STATUS, "SETTLED")
+                put(KEY_SETTLED_DATE, System.currentTimeMillis() / 1000)
+            }
+            val uri = ContentUris.withAppendedId(TransactionProvider.REFUND_TRACKER_URI, claimId)
+            contentResolver.update(uri, cv, null, null)
+            contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null)
+            contentResolver.notifyChange(TransactionProvider.REFUND_TRACKER_URI, null)
+        }
+    }
+
+    fun cancelRefundTracking(claimId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val uri = ContentUris.withAppendedId(TransactionProvider.REFUND_TRACKER_URI, claimId)
+            contentResolver.delete(uri, null, null)
+            contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null)
+            contentResolver.notifyChange(TransactionProvider.REFUND_TRACKER_URI, null)
+        }
+    }
+
+    fun settleRefundForDebit(debitTxId: Long, creditTxId: Long = 0L) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val cv = ContentValues().apply {
+                if (creditTxId > 0) put(KEY_CREDIT_TX_ID, creditTxId)
+                put(KEY_STATUS, "SETTLED")
+                put(KEY_SETTLED_DATE, System.currentTimeMillis() / 1000)
+            }
+            contentResolver.update(
+                TransactionProvider.REFUND_TRACKER_URI,
+                cv,
+                "$KEY_DEBIT_TX_ID = ?",
+                arrayOf(debitTxId.toString())
+            )
+            contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null)
+            contentResolver.notifyChange(TransactionProvider.REFUND_TRACKER_URI, null)
+        }
+    }
+
+    fun cancelRefundTrackingForDebit(debitTxId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            contentResolver.delete(
+                TransactionProvider.REFUND_TRACKER_URI,
+                "$KEY_DEBIT_TX_ID = ?",
+                arrayOf(debitTxId.toString())
+            )
+            contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null)
+            contentResolver.notifyChange(TransactionProvider.REFUND_TRACKER_URI, null)
+        }
+    }
+
+    val activeTrips: StateFlow<List<TripEvent>> by lazy {
+        contentResolver.observeQuery(
+            uri = TransactionProvider.EVENTS_URI,
+            selection = "$KEY_STATUS = ?",
+            selectionArgs = arrayOf("ACTIVE"),
+            sortOrder = "$KEY_START_DATE DESC",
+            notifyForDescendants = true
+        )
+            .mapToList { cursor ->
+                TripEvent.fromCursor(cursor)
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyList()
+            )
+    }
+
+    val allTrips: StateFlow<List<TripEvent>> by lazy {
+        contentResolver.observeQuery(
+            uri = TransactionProvider.EVENTS_URI,
+            sortOrder = "$KEY_START_DATE DESC",
+            notifyForDescendants = true
+        )
+            .mapToList { cursor ->
+                TripEvent.fromCursor(cursor)
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyList()
+            )
+    }
+
+    fun createTripEvent(
+        name: String,
+        purpose: String? = null,
+        startDate: Long,
+        endDate: Long,
+        budget: Double = 0.0,
+        color: Int = 0
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val cv = ContentValues().apply {
+                put(KEY_LABEL, name)
+                if (purpose != null) put(KEY_PURPOSE, purpose)
+                put(KEY_START_DATE, startDate)
+                put(KEY_END_DATE, endDate)
+                put(KEY_STATUS, "ACTIVE")
+                put(KEY_BUDGET, budget)
+                put(KEY_COLOR, color)
+            }
+            contentResolver.insert(TransactionProvider.EVENTS_URI, cv)
+            contentResolver.notifyChange(TransactionProvider.EVENTS_URI, null)
+        }
+    }
+
+    fun updateTripEvent(
+        id: Long,
+        name: String,
+        purpose: String? = null,
+        startDate: Long,
+        endDate: Long,
+        status: String = "ACTIVE",
+        budget: Double = 0.0,
+        color: Int = 0
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val cv = ContentValues().apply {
+                put(KEY_LABEL, name)
+                if (purpose != null) put(KEY_PURPOSE, purpose)
+                put(KEY_START_DATE, startDate)
+                put(KEY_END_DATE, endDate)
+                put(KEY_STATUS, status)
+                put(KEY_BUDGET, budget)
+                put(KEY_COLOR, color)
+            }
+            val uri = ContentUris.withAppendedId(TransactionProvider.EVENTS_URI, id)
+            contentResolver.update(uri, cv, null, null)
+            contentResolver.notifyChange(TransactionProvider.EVENTS_URI, null)
+            contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null)
+        }
+    }
+
+    fun deleteTripEvent(id: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val uri = ContentUris.withAppendedId(TransactionProvider.EVENTS_URI, id)
+            contentResolver.delete(uri, null, null)
+            contentResolver.notifyChange(TransactionProvider.EVENTS_URI, null)
+            contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null)
+        }
+    }
+
+    fun linkTransactionToEvent(transactionId: Long, eventId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            contentResolver.delete(
+                TransactionProvider.TRANSACTIONS_EVENTS_URI,
+                "$KEY_TRANSACTIONID = ?",
+                arrayOf(transactionId.toString())
+            )
+            val eventCv = ContentValues().apply {
+                put(KEY_TRANSACTIONID, transactionId)
+                put(KEY_EVENT_ID, eventId)
+            }
+            contentResolver.insert(TransactionProvider.TRANSACTIONS_EVENTS_URI, eventCv)
+            contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null)
+        }
+    }
+
+    fun unlinkTransactionFromEvent(transactionId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            contentResolver.delete(
+                TransactionProvider.TRANSACTIONS_EVENTS_URI,
+                "$KEY_TRANSACTIONID = ?",
+                arrayOf(transactionId.toString())
+            )
+            contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null)
+        }
+    }
+
+    fun getTransactionsForEvent(eventId: Long): Flow<List<Transaction2>> {
+        val uri = TransactionProvider.TRANSACTIONS_URI.buildUpon()
+            .appendQueryParameter(TransactionProvider.QUERY_PARAMETER_EXTENDED, "true")
+            .build()
+        val selection = "$KEY_ROWID IN (SELECT $KEY_TRANSACTIONID FROM $TABLE_TRANSACTIONS_EVENTS WHERE $KEY_EVENT_ID = ?)"
+        val selectionArgs = arrayOf(eventId.toString())
+        return contentResolver.observeQuery(
+            uri = uri,
+            projection = Transaction2.projection(false, Grouping.NONE, prefHandler, true),
+            selection = selection,
+            selectionArgs = selectionArgs,
+            sortOrder = "$KEY_DATE ASC, $KEY_ROWID ASC",
+            notifyForDescendants = true
+        ).mapToList { cursor ->
+            Transaction2.fromCursor(
+                currencyContext = currencyContext,
+                cursor = cursor,
+                tags = emptyMap(),
+                grouping = Grouping.NONE
+            )
         }
     }
 

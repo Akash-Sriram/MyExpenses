@@ -227,23 +227,32 @@ fun SupportSQLiteStatement.bindAllArgsAsStrings(argsList: List<String>) {
 }
 
 fun groupByForPaymentMethodQuery(projection: Array<String>?) =
-    if (projection?.contains(KEY_ACCOUNT_TYPE_LIST) == true) KEY_ROWID else null
+    if (projection?.contains(KEY_ACCOUNT_TYPE_LIST) == true || projection?.contains(KEY_ACCOUNT_ID_LIST) == true) KEY_ROWID else null
 
 fun havingForPaymentMethodQuery(projection: Array<String>?) =
     if (projection?.contains(KEY_ACCOUNT_TYPE_LIST) == true) "$KEY_ACCOUNT_TYPE_LIST is not null" else null
 
-fun tableForPaymentMethodQuery(projection: Array<String>?) =
-    if (projection?.contains(KEY_ACCOUNT_TYPE_LIST) == true)
-        "$TABLE_METHODS left join $TABLE_ACCOUNTTYES_METHODS on $KEY_METHODID = $KEY_ROWID"
-    else
-        TABLE_METHODS
+fun tableForPaymentMethodQuery(projection: Array<String>?): String {
+    val needsAccountTypes = projection?.contains(KEY_ACCOUNT_TYPE_LIST) == true
+    val needsAccountIds = projection?.contains(KEY_ACCOUNT_ID_LIST) == true
+    return when {
+        needsAccountTypes && needsAccountIds ->
+            "$TABLE_METHODS left join $TABLE_ACCOUNTTYES_METHODS on $TABLE_ACCOUNTTYES_METHODS.$KEY_METHODID = $TABLE_METHODS.$KEY_ROWID left join $TABLE_ACCOUNTS_METHODS on $TABLE_ACCOUNTS_METHODS.$KEY_METHODID = $TABLE_METHODS.$KEY_ROWID"
+        needsAccountTypes ->
+            "$TABLE_METHODS left join $TABLE_ACCOUNTTYES_METHODS on $TABLE_ACCOUNTTYES_METHODS.$KEY_METHODID = $TABLE_METHODS.$KEY_ROWID"
+        needsAccountIds ->
+            "$TABLE_METHODS left join $TABLE_ACCOUNTS_METHODS on $TABLE_ACCOUNTS_METHODS.$KEY_METHODID = $TABLE_METHODS.$KEY_ROWID"
+        else -> TABLE_METHODS
+    }
+}
 
 fun mapPaymentMethodProjection(projection: Array<String>, ctx: Context) =
     projection.map { column ->
         when (column) {
             KEY_LABEL -> "${localizedLabelForPaymentMethod(ctx, column)} AS $column"
             KEY_TYPE -> "$TABLE_METHODS.$column"
-            KEY_ACCOUNT_TYPE_LIST -> "group_concat($TABLE_ACCOUNTTYES_METHODS.$KEY_TYPE) AS $column"
+            KEY_ACCOUNT_TYPE_LIST -> "group_concat(DISTINCT $TABLE_ACCOUNTTYES_METHODS.$KEY_TYPE) AS $column"
+            KEY_ACCOUNT_ID_LIST -> "group_concat(DISTINCT $TABLE_ACCOUNTS_METHODS.$KEY_ACCOUNTID) AS $column"
             else -> column
         }
     }.toTypedArray()

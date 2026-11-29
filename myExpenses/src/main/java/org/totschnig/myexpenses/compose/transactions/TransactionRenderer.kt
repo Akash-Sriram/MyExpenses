@@ -564,10 +564,17 @@ class NewTransactionRenderer(
             secondaryInfo.first.takeIf { it.isNotEmpty() }?.let { info ->
                 TextWithInlineContent(text = info, icons = secondaryInfo.second)
             }
-            if (transaction.tagList.isNotEmpty()) {
+            if (transaction.tagList.isNotEmpty() || transaction.refundStatus != null || transaction.eventName != null) {
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
+                    transaction.refundStatus?.let { status ->
+                        RefundBadge(status = status)
+                    }
+                    transaction.eventName?.let { eventName ->
+                        EventBadge(name = eventName)
+                    }
                     transaction.tagList.forEach { (_, label, color) ->
                         InlineChip(text = label, color = color?.let { Color(it) })
                     }
@@ -627,6 +634,19 @@ fun InlineChip(text: String, color: Color?) {
             .padding(bottom = 2.dp),
         style = MaterialTheme.typography.bodySmall
     )
+}
+
+@Composable
+fun RefundBadge(status: String) {
+    val isPending = status == "PENDING"
+    val color = if (isPending) Color(0xFFE65100) else Color(0xFF2E7D32)
+    val text = if (isPending) "⏳ Refund Pending" else "✓ Refunded"
+    InlineChip(text = text, color = color)
+}
+
+@Composable
+fun EventBadge(name: String) {
+    InlineChip(text = "📍 $name", color = Color(0xFF0288D1))
 }
 
 @Preview

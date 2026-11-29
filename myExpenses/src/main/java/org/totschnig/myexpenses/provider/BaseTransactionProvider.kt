@@ -347,6 +347,10 @@ abstract class BaseTransactionProvider : ContentProvider() {
 
             KEY_CURRENCY -> "$table.$KEY_CURRENCY AS $KEY_CURRENCY"
             KEY_ACCOUNTID -> "$table.$KEY_ACCOUNTID AS $KEY_ACCOUNTID"
+            KEY_REFUND_STATUS -> "(SELECT $KEY_STATUS FROM $TABLE_REFUND_TRACKER WHERE $KEY_DEBIT_TX_ID = $table.$KEY_ROWID OR $KEY_CREDIT_TX_ID = $table.$KEY_ROWID LIMIT 1) AS $it"
+            KEY_REFUND_AMOUNT -> "(SELECT $KEY_EXPECTED_AMOUNT FROM $TABLE_REFUND_TRACKER WHERE $KEY_DEBIT_TX_ID = $table.$KEY_ROWID OR $KEY_CREDIT_TX_ID = $table.$KEY_ROWID LIMIT 1) AS $it"
+            KEY_EVENT_ID -> "(SELECT te.$KEY_EVENT_ID FROM $TABLE_TRANSACTIONS_EVENTS te WHERE te.$KEY_TRANSACTIONID = $table.$KEY_ROWID LIMIT 1) AS $it"
+            KEY_EVENT_NAME -> "(SELECT e.$KEY_LABEL FROM $TABLE_EVENTS e JOIN $TABLE_TRANSACTIONS_EVENTS te ON e.$KEY_ROWID = te.$KEY_EVENT_ID WHERE te.$KEY_TRANSACTIONID = $table.$KEY_ROWID LIMIT 1) AS $it"
             else -> it
         }
     }?.toTypedArray()
@@ -558,6 +562,12 @@ abstract class BaseTransactionProvider : ContentProvider() {
         protected const val ACCOUNT_FLAGS = 84
         protected const val ACCOUNT_FLAG_ID = 85
         protected const val LATEST_PRICES = 86
+        protected const val ACCOUNTS_METHODS = 87
+        protected const val REFUND_TRACKER = 88
+        protected const val REFUND_TRACKER_ID = 89
+        protected const val EVENTS = 90
+        protected const val EVENT_ID = 91
+        protected const val TRANSACTIONS_EVENTS = 92
 
         const val CTE_TABLE_NAME_FULL_ACCOUNTS = "full_accounts"
 

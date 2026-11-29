@@ -94,7 +94,10 @@ data class TransactionEditData(
     val planInstanceId: Long? = null,
     val type: Byte = FLAG_NEUTRAL,
     val pictureUri: Uri? = null,
-    val attachments: List<Uri> = emptyList()
+    val attachments: List<Uri> = emptyList(),
+    val eventId: Long? = null,
+    val eventName: String? = null,
+    val awaitingRefund: Boolean = false
 ) : Parcelable {
     @IgnoredOnParcel
     val allAttachments: List<Uri>

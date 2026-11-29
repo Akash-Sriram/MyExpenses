@@ -20,8 +20,16 @@ import org.totschnig.myexpenses.provider.KEY_MAPPED_TEMPLATES
 import org.totschnig.myexpenses.provider.KEY_MAPPED_TRANSACTIONS
 import org.totschnig.myexpenses.provider.KEY_PREDEFINED_METHOD_NAME
 import org.totschnig.myexpenses.provider.KEY_ROWID
-import org.totschnig.myexpenses.provider.KEY_TYPE
+import org.totschnig.myexpenses.provider.KEY_CURRENCY
+import org.totschnig.myexpenses.provider.KEY_SEALED
 import org.totschnig.myexpenses.provider.TransactionProvider
+
+data class UserAccountItem(
+    val id: Long,
+    val label: String,
+    val type: String?,
+    val currency: String
+)
 
 data class DisplayPaymentMethod(
     val id: Long,
@@ -35,6 +43,22 @@ data class DisplayPaymentMethod(
 )
 
 class MethodViewModel(application: Application) : ContentResolvingAndroidViewModel(application) {
+
+    val userAccounts: Flow<List<UserAccountItem>> =
+        contentResolver.observeQuery(
+            TransactionProvider.ACCOUNTS_URI,
+            arrayOf(KEY_ROWID, KEY_LABEL, KEY_TYPE, KEY_CURRENCY),
+            "$KEY_SEALED = 0",
+            null,
+            "$KEY_LABEL ASC"
+        ).mapToList { cursor ->
+            UserAccountItem(
+                id = cursor.getLong(cursor.getColumnIndexOrThrow(KEY_ROWID)),
+                label = cursor.getString(cursor.getColumnIndexOrThrow(KEY_LABEL)),
+                type = cursor.getStringOrNull(cursor.getColumnIndex(KEY_TYPE)),
+                currency = cursor.getString(cursor.getColumnIndexOrThrow(KEY_CURRENCY))
+            )
+        }
 
     val methodsCursor: Flow<Cursor?>
         get() = contentResolver.observeQuery(TransactionProvider.METHODS_URI).map { it.run() }

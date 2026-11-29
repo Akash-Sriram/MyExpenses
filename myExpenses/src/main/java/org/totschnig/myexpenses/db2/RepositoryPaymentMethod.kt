@@ -7,6 +7,7 @@ import android.database.DatabaseUtils
 import androidx.core.database.getStringOrNull
 import org.totschnig.myexpenses.model.PreDefinedPaymentMethod
 import org.totschnig.myexpenses.model2.PaymentMethod
+import org.totschnig.myexpenses.provider.KEY_ACCOUNTID
 import org.totschnig.myexpenses.provider.KEY_ICON
 import org.totschnig.myexpenses.provider.KEY_IS_NUMBERED
 import org.totschnig.myexpenses.provider.KEY_LABEL
@@ -19,6 +20,7 @@ import org.totschnig.myexpenses.provider.KEY_TYPE
 import org.totschnig.myexpenses.provider.TABLE_METHODS
 import org.totschnig.myexpenses.provider.TABLE_TEMPLATES
 import org.totschnig.myexpenses.provider.TABLE_TRANSACTIONS
+import org.totschnig.myexpenses.provider.TransactionProvider.Companion.ACCOUNTS_METHODS_URI
 import org.totschnig.myexpenses.provider.TransactionProvider.Companion.ACCOUNTTYPES_METHODS_URI
 import org.totschnig.myexpenses.provider.TransactionProvider.Companion.METHODS_URI
 import org.totschnig.myexpenses.provider.getBoolean
@@ -70,9 +72,18 @@ fun Repository.loadPaymentMethod(context: Context, id: Long): PaymentMethod {
         "$KEY_METHODID = ?",
         arrayOf(id.toString()),
         null
-    )!!.useAndMapToList { cursor ->
+    )?.useAndMapToList { cursor ->
         cursor.getLong(0)
-    }
+    } ?: emptyList()
+    val accountIds = contentResolver.query(
+        ACCOUNTS_METHODS_URI,
+        arrayOf(KEY_ACCOUNTID),
+        "$KEY_METHODID = ?",
+        arrayOf(id.toString()),
+        null
+    )?.useAndMapToList { cursor ->
+        cursor.getLong(0)
+    } ?: emptyList()
     return contentResolver.query(
         instanceUri(id),
         basePaymentMethodProjection(context),
@@ -88,9 +99,9 @@ fun Repository.loadPaymentMethod(context: Context, id: Long): PaymentMethod {
             it.getInt(2),
             it.getBoolean(3),
             it.getEnumOrNull<PreDefinedPaymentMethod>(4),
-            accountTypes
+            accountTypes,
+            accountIds
         )
-
     }
 }
 
@@ -114,6 +125,9 @@ fun Repository.createPaymentMethod(context: Context?, method: PaymentMethod): Pa
     if (method.accountTypes.isNotEmpty()) {
         setMethodAccountTypes(id, method.accountTypes)
     }
+    if (method.accountIds.isNotEmpty()) {
+        setMethodAccounts(id, method.accountIds)
+    }
     return method.copy(id = id)
 }
 
@@ -127,6 +141,7 @@ fun Repository.updatePaymentMethod(context: Context, method: PaymentMethod) {
         null
     )
     setMethodAccountTypes(method.id, method.accountTypes)
+    setMethodAccounts(method.id, method.accountIds)
 }
 
 private fun Repository.setMethodAccountTypes(id: Long, accountTypes: List<Long>) {
@@ -141,6 +156,21 @@ private fun Repository.setMethodAccountTypes(id: Long, accountTypes: List<Long>)
     for (accountType in accountTypes) {
         initialValues.put(KEY_TYPE, accountType)
         contentResolver.insert(ACCOUNTTYPES_METHODS_URI, initialValues)
+    }
+}
+
+private fun Repository.setMethodAccounts(id: Long, accountIds: List<Long>) {
+    contentResolver.delete(
+        ACCOUNTS_METHODS_URI,
+        "$KEY_METHODID = ?",
+        arrayOf(id.toString())
+    )
+    val initialValues = ContentValues().apply {
+        put(KEY_METHODID, id)
+    }
+    for (accountId in accountIds) {
+        initialValues.put(KEY_ACCOUNTID, accountId)
+        contentResolver.insert(ACCOUNTS_METHODS_URI, initialValues)
     }
 }
 
@@ -164,6 +194,11 @@ fun Repository.writePaymentMethod(label: String, accountTypeId: Long): Long {
 fun Repository.deleteMethod(id: Long) {
     contentResolver.delete(
         ACCOUNTTYPES_METHODS_URI,
+        "$KEY_METHODID = ?",
+        arrayOf(id.toString())
+    )
+    contentResolver.delete(
+        ACCOUNTS_METHODS_URI,
         "$KEY_METHODID = ?",
         arrayOf(id.toString())
     )

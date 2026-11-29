@@ -76,6 +76,9 @@ import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Payment
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.HourglassTop
+import org.totschnig.myexpenses.viewmodel.data.TripEvent
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -258,6 +261,7 @@ fun ExpenseEditScreen(
     initialData: TransactionEditData?,
     accounts: List<Account>,
     availableMethods: List<PaymentMethod> = emptyList(),
+    availableTrips: List<TripEvent> = emptyList(),
     quickCategories: List<QuickCategory> = emptyList(),
     allCategories: List<Category> = emptyList(),
     allTags: List<Tag> = emptyList(),
@@ -446,6 +450,17 @@ fun ExpenseEditScreen(
         mutableStateOf(initialData?.pictureUri ?: initialData?.allAttachments?.firstOrNull())
     }
 
+    var selectedEventId by rememberSaveable {
+        mutableStateOf(initialData?.eventId)
+    }
+    var selectedEventName by rememberSaveable {
+        mutableStateOf(initialData?.eventName)
+    }
+    var awaitingRefund by rememberSaveable {
+        mutableStateOf(initialData?.awaitingRefund ?: false)
+    }
+    var showTripDialog by remember { mutableStateOf(false) }
+
     var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
 
     val galleryLauncher = rememberLauncherForActivityResult(
@@ -532,10 +547,23 @@ fun ExpenseEditScreen(
             referenceNumber = initialData.referenceNumber ?: ""
             attachments = initialData.allAttachments
             pictureUri = initialData.pictureUri ?: initialData.allAttachments.firstOrNull()
+            selectedEventId = initialData.eventId
+            selectedEventName = initialData.eventName
+            awaitingRefund = initialData.awaitingRefund
             selectedType = when {
                 initialData.isTransfer -> TransactionTypeOption.TRANSFER
                 initialData.type == FLAG_INCOME || initialData.amount.amountMajor.signum() == 1 -> TransactionTypeOption.INCOME
                 else -> TransactionTypeOption.EXPENSE
+            }
+        }
+    }
+
+    LaunchedEffect(availableTrips) {
+        if (initialData == null && selectedEventId == null) {
+            val activeTrip = availableTrips.firstOrNull { it.status == "ACTIVE" }
+            if (activeTrip != null) {
+                selectedEventId = activeTrip.id
+                selectedEventName = activeTrip.name
             }
         }
     }
@@ -629,6 +657,9 @@ fun ExpenseEditScreen(
             referenceNumber = referenceNumber.takeIf { it.isNotBlank() },
             pictureUri = attachments.firstOrNull(),
             attachments = attachments,
+            eventId = selectedEventId,
+            eventName = selectedEventName,
+            awaitingRefund = awaitingRefund,
             transferEditData = if (isTransfer) TransferEditData(transferAccountId = transferAccountId) else null
         )
 
@@ -658,6 +689,69 @@ fun ExpenseEditScreen(
             dismissButton = {
                 TextButton(onClick = { showDiscardDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showTripDialog) {
+        AlertDialog(
+            onDismissRequest = { showTripDialog = false },
+            title = { Text("Link to Trip / Event", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (availableTrips.isEmpty()) {
+                        Text(
+                            text = "No trips configured yet. Create a trip from 'More Features & Tools -> Trips & Events'.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        availableTrips.forEach { trip ->
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        selectedEventId = trip.id
+                                        selectedEventName = trip.name
+                                        showTripDialog = false
+                                    },
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (trip.id == selectedEventId) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+                                ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column {
+                                        Text(trip.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                        if (!trip.purpose.isNullOrBlank()) {
+                                            Text(trip.purpose, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    if (trip.status == "ACTIVE") {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = Color(0xFFE8F5E9)
+                                        ) {
+                                            Text("ACTIVE", color = Color(0xFF2E7D32), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTripDialog = false }) {
+                    Text("Close")
                 }
             }
         )
@@ -1450,7 +1544,15 @@ fun ExpenseEditScreen(
                     // Payment Method (if methods available and not transfer)
                     val filteredMethods = remember(availableMethods, selectedAccount, selectedType) {
                         availableMethods.filter { method ->
-                            val matchesAccount = selectedAccount == null || method.accountTypes.isEmpty() || method.accountTypes.contains(selectedAccount.type.id)
+                            val matchesAccount = selectedAccount == null || (
+                                if (method.accountIds.isNotEmpty()) {
+                                    method.accountIds.contains(selectedAccount.id)
+                                } else if (method.accountTypes.isNotEmpty()) {
+                                    method.accountTypes.contains(selectedAccount.type.id)
+                                } else {
+                                    true
+                                }
+                            )
                             val matchesType = when (selectedType) {
                                 TransactionTypeOption.EXPENSE -> method.type <= 0
                                 TransactionTypeOption.INCOME -> method.type >= 0
@@ -1607,6 +1709,75 @@ fun ExpenseEditScreen(
                                 shape = RoundedCornerShape(10.dp)
                             )
                         }
+                    }
+
+                    // Dedicated Trip / Event Section
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Trip / Event",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (selectedEventId != null) {
+                                InputChip(
+                                    selected = true,
+                                    onClick = {
+                                        selectedEventId = null
+                                        selectedEventName = null
+                                    },
+                                    label = { Text("📍 ${selectedEventName ?: "Trip"}", style = MaterialTheme.typography.labelSmall) },
+                                    trailingIcon = {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "Unlink trip",
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    },
+                                    colors = InputChipDefaults.inputChipColors(
+                                        selectedContainerColor = Color(0xFFE1F5FE),
+                                        selectedLabelColor = Color(0xFF0277BD)
+                                    ),
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                            } else {
+                                InputChip(
+                                    selected = false,
+                                    onClick = { showTripDialog = true },
+                                    label = { Text("Link to Trip / Event", style = MaterialTheme.typography.labelSmall) },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color(0xFF0288D1))
+                                    },
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Awaiting Refund Chip (for expenses)
+                    if (selectedType == TransactionTypeOption.EXPENSE) {
+                        FilterChip(
+                            selected = awaitingRefund,
+                            onClick = { awaitingRefund = !awaitingRefund },
+                            label = { Text("⏳ Awaiting Refund / Cancellation", style = MaterialTheme.typography.labelSmall) },
+                            leadingIcon = {
+                                if (awaitingRefund) {
+                                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                                } else {
+                                    Icon(Icons.Default.HourglassTop, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color(0xFFE65100))
+                                }
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFFFFF3E0),
+                                selectedLabelColor = Color(0xFFE65100),
+                                selectedLeadingIconColor = Color(0xFFE65100)
+                            ),
+                            shape = RoundedCornerShape(10.dp)
+                        )
                     }
 
                     // Notes / Comment Field

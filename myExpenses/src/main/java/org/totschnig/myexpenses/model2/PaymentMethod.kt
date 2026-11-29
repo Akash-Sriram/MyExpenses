@@ -21,11 +21,16 @@ data class PaymentMethod(
     @PaymentMethodType val type: Int = PAYMENT_METHOD_NEUTRAL,
     val isNumbered: Boolean = false,
     val preDefinedPaymentMethod: PreDefinedPaymentMethod? = null,
-    val accountTypes: List<Long>
+    val accountTypes: List<Long> = emptyList(),
+    val accountIds: List<Long> = emptyList()
 )  {
 
     fun isValidForAccountType(accountType: AccountType) =
-        accountTypes.contains(accountType.id)
+        accountTypes.isEmpty() || accountTypes.contains(accountType.id)
+
+    fun isValidForAccount(accountId: Long, accountTypeId: Long) =
+        (accountIds.isEmpty() || accountIds.contains(accountId)) &&
+        (accountTypes.isEmpty() || accountTypes.contains(accountTypeId))
 
     fun label(context: Context) = preDefinedPaymentMethod?.let { context.getString(it.resId) } ?: label
 }

@@ -67,6 +67,8 @@ import org.totschnig.myexpenses.model2.PAYMENT_METHOD_EXPENSE
 import org.totschnig.myexpenses.model2.PAYMENT_METHOD_INCOME
 import org.totschnig.myexpenses.model2.PAYMENT_METHOD_NEUTRAL
 
+import org.totschnig.myexpenses.viewmodel.UserAccountItem
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MethodEditScreen(
@@ -77,7 +79,9 @@ fun MethodEditScreen(
     initialIcon: String?,
     allAccountTypes: List<AccountType>,
     initialSelectedAccountTypes: List<Long>,
-    onSave: (label: String, type: Int, isNumbered: Boolean, icon: String?, selectedAccountTypes: List<Long>) -> Unit,
+    allUserAccounts: List<UserAccountItem> = emptyList(),
+    initialSelectedAccountIds: List<Long> = emptyList(),
+    onSave: (label: String, type: Int, isNumbered: Boolean, icon: String?, selectedAccountTypes: List<Long>, selectedAccountIds: List<Long>) -> Unit,
     onClose: () -> Unit
 ) {
     var label by remember { mutableStateOf(initialLabel) }
@@ -85,6 +89,7 @@ fun MethodEditScreen(
     var isNumbered by remember { mutableStateOf(initialIsNumbered) }
     var selectedIcon by remember { mutableStateOf(initialIcon) }
     val selectedAccountTypes = remember { mutableStateListOf<Long>().apply { addAll(initialSelectedAccountTypes) } }
+    val selectedAccountIds = remember { mutableStateListOf<Long>().apply { addAll(initialSelectedAccountIds) } }
     val context = androidx.compose.ui.platform.LocalContext.current
     var hasError by remember { mutableStateOf(false) }
 
@@ -141,7 +146,8 @@ fun MethodEditScreen(
                                 selectedType,
                                 isNumbered,
                                 selectedIcon,
-                                selectedAccountTypes.toList()
+                                selectedAccountTypes.toList(),
+                                selectedAccountIds.toList()
                             )
                         }
                     }) {
@@ -410,39 +416,52 @@ fun MethodEditScreen(
                 }
             }
 
-            // Applicable Account Types
-            if (allAccountTypes.isNotEmpty()) {
+            // Applicable User Accounts (Direct Control)
+            if (allUserAccounts.isNotEmpty()) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        Text(
-                            text = "Allowed Account Types",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (selectedAccountTypes.isEmpty()) "Available on all account types"
-                            else "Only shown for selected account types",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Linked Accounts",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (selectedAccountIds.isEmpty()) "Available on all accounts"
+                                    else "Only shown for ${selectedAccountIds.size} selected account(s)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (selectedAccountIds.isNotEmpty()) {
+                                TextButton(onClick = { selectedAccountIds.clear() }) {
+                                    Text("Clear All", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
                         Spacer(Modifier.height(10.dp))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            allAccountTypes.forEach { accountType ->
-                                val isChecked = selectedAccountTypes.contains(accountType.id)
+                            allUserAccounts.forEach { acc ->
+                                val isChecked = selectedAccountIds.contains(acc.id)
                                 FilterChip(
                                     selected = isChecked,
                                     onClick = {
-                                        if (isChecked) selectedAccountTypes.remove(accountType.id)
-                                        else selectedAccountTypes.add(accountType.id)
+                                        if (isChecked) selectedAccountIds.remove(acc.id)
+                                        else selectedAccountIds.add(acc.id)
                                     },
-                                    label = { Text(accountType.title(context)) },
+                                    label = { Text(acc.label) },
                                     leadingIcon = if (isChecked) {
                                         { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
                                     } else null

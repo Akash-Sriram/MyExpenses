@@ -58,6 +58,10 @@ import org.totschnig.myexpenses.provider.KEY_TYPE
 import org.totschnig.myexpenses.provider.KEY_VALUE_DATE
 import org.totschnig.myexpenses.provider.KEY_WEEK
 import org.totschnig.myexpenses.provider.KEY_YEAR
+import org.totschnig.myexpenses.provider.KEY_REFUND_STATUS
+import org.totschnig.myexpenses.provider.KEY_REFUND_AMOUNT
+import org.totschnig.myexpenses.provider.KEY_EVENT_ID
+import org.totschnig.myexpenses.provider.KEY_EVENT_NAME
 import org.totschnig.myexpenses.provider.SPLIT_CATID
 import org.totschnig.myexpenses.provider.STATUS_ARCHIVE
 import org.totschnig.myexpenses.provider.STATUS_NONE
@@ -128,7 +132,11 @@ data class Transaction2(
     val type: Byte = FLAG_NEUTRAL,
     val isSameCurrency: Boolean = true,
     val isPortfolio: Boolean = false,
-    val headerId: Int = 0
+    val headerId: Int = 0,
+    val refundStatus: String? = null,
+    val refundAmount: Long? = null,
+    val eventId: Long? = null,
+    val eventName: String? = null
 ) : Parcelable {
 
     val isSplit: Boolean
@@ -221,7 +229,11 @@ data class Transaction2(
                 "$week AS $KEY_WEEK",
                 "$DAY AS $KEY_DAY",
                 KEY_ICON,
-                "${effectiveTypeExpression(typeWithFallBack(prefHandler))} AS $KEY_TYPE"
+                "${effectiveTypeExpression(typeWithFallBack(prefHandler))} AS $KEY_TYPE",
+                KEY_REFUND_STATUS,
+                KEY_REFUND_AMOUNT,
+                KEY_EVENT_ID,
+                KEY_EVENT_NAME
             ).let {
                 if (extended) it + listOf(
                     KEY_TRANSFER_PEER_PARENT,
@@ -311,6 +323,10 @@ data class Transaction2(
                     Money(currencyContext[currency], originalAmountRaw)
                 },
                 isPortfolio = cursor.getBooleanIfExists(KEY_IS_PORTFOLIO) ?: false,
+                refundStatus = cursor.getStringIfExists(KEY_REFUND_STATUS),
+                refundAmount = cursor.getLongIfExists(KEY_REFUND_AMOUNT),
+                eventId = cursor.getLongIfExists(KEY_EVENT_ID),
+                eventName = cursor.getStringIfExists(KEY_EVENT_NAME),
             ).let {
                 it.copy(headerId = grouping.calculateGroupId(it))
             }

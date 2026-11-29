@@ -35,8 +35,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Place
+import org.totschnig.myexpenses.compose.events.TripsScreen
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -279,6 +280,7 @@ fun MainScreenAdaptive(
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     var showBottomSheet by remember { mutableStateOf(false) }
+    var showTripsScreen by rememberSaveable { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val calculatedLayoutType = NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptiveInfo)
@@ -678,9 +680,38 @@ fun MainScreenAdaptive(
                     }
                 )
 
+                Text(
+                    text = "Trips & Events",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp)
+                )
+                ListItem(
+                    modifier = Modifier.clickable {
+                        showBottomSheet = false
+                        showTripsScreen = true
+                    },
+                    headlineContent = { Text("Trips & Events") },
+                    supportingContent = { Text("Vacation passbook statements, pre-trip costs, and event tracking") },
+                    leadingContent = {
+                        Icon(
+                            Icons.Default.Place,
+                            contentDescription = null,
+                            tint = Color(0xFF0288D1)
+                        )
+                    }
+                )
+
                 renderSection("Tools & System", system)
             }
         }
+    }
+
+    if (showTripsScreen) {
+        TripsScreen(
+            viewModel = viewModel,
+            onDismiss = { showTripsScreen = false }
+        )
     }
 }
 

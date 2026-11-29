@@ -8,6 +8,10 @@ const val TABLE_SYNC_STATE: String = "_sync_state"
 const val TABLE_CATEGORIES: String = "categories"
 const val TABLE_METHODS: String = "paymentmethods"
 const val TABLE_ACCOUNTTYES_METHODS: String = "accounttype_paymentmethod"
+const val TABLE_ACCOUNTS_METHODS: String = "account_paymentmethod"
+const val TABLE_REFUND_TRACKER: String = "refund_tracker"
+const val TABLE_EVENTS: String = "events"
+const val TABLE_TRANSACTIONS_EVENTS: String = "transactions_events"
 const val TABLE_TEMPLATES: String = "templates"
 const val TABLE_PAYEES: String = "payee"
 const val TABLE_CURRENCIES: String = "currency"
@@ -267,6 +271,20 @@ const val KEY_UNITS_PER_DAY: String = "units_per_day"
  * mapped to account types will be returned
  */
 const val KEY_ACCOUNT_TYPE_LIST: String = "account_type_list"
+const val KEY_ACCOUNT_ID_LIST: String = "account_id_list"
+
+const val KEY_DEBIT_TX_ID: String = "debit_tx_id"
+const val KEY_CREDIT_TX_ID: String = "credit_tx_id"
+const val KEY_EXPECTED_AMOUNT: String = "expected_amount"
+const val KEY_INITIATED_DATE: String = "initiated_date"
+const val KEY_SETTLED_DATE: String = "settled_date"
+const val KEY_REFUND_STATUS: String = "refund_status"
+const val KEY_REFUND_AMOUNT: String = "refund_amount"
+const val KEY_EVENT_ID: String = "event_id"
+const val KEY_EVENT_NAME: String = "event_name"
+const val KEY_START_DATE: String = "start_date"
+const val KEY_END_DATE: String = "end_date"
+const val KEY_PURPOSE: String = "purpose"
 
 /**
  * Used for both saving goal and credit limit on accounts

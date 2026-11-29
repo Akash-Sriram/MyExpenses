@@ -21,7 +21,10 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallSplit
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Loupe
@@ -196,7 +199,10 @@ enum class TransactionEvent {
     AddFilterAmount,
     AddFilterMethod,
     AddFilterTag,
-    AddFilterComment
+    AddFilterComment,
+    TrackRefund,
+    SettleRefund,
+    CancelRefundTracking
 }
 
 interface TransactionEventHandler {
@@ -843,6 +849,41 @@ private fun transactionMenu(
                             ) {
                                 onEvent(TransactionEvent.TransformToTransfer, transaction)
                             })
+                    }
+                }
+            }
+            if (!transaction.isTrade && !transaction.isTransfer) {
+                val isExpense = transaction.displayAmount.amountMinor < 0
+                if (isExpense) {
+                    if (transaction.refundStatus == null) {
+                        add(
+                            MenuEntry(
+                                label = UiText.StringValue("Track Refund / Cancellation"),
+                                command = "TRACK_REFUND",
+                                icon = Icons.Filled.HourglassTop
+                            ) {
+                                onEvent(TransactionEvent.TrackRefund, transaction)
+                            }
+                        )
+                    } else if (transaction.refundStatus == "PENDING") {
+                        add(
+                            MenuEntry(
+                                label = UiText.StringValue("Settle Refund"),
+                                command = "SETTLE_REFUND",
+                                icon = Icons.Filled.CheckCircle
+                            ) {
+                                onEvent(TransactionEvent.SettleRefund, transaction)
+                            }
+                        )
+                        add(
+                            MenuEntry(
+                                label = UiText.StringValue("Stop Tracking Refund"),
+                                command = "CANCEL_REFUND",
+                                icon = Icons.Filled.Cancel
+                            ) {
+                                onEvent(TransactionEvent.CancelRefundTracking, transaction)
+                            }
+                        )
                     }
                 }
             }

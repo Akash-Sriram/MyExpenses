@@ -2,6 +2,7 @@ package org.totschnig.myexpenses.viewmodel.data
 
 import android.database.Cursor
 import androidx.core.database.getStringOrNull
+import org.totschnig.myexpenses.provider.KEY_ACCOUNT_ID_LIST
 import org.totschnig.myexpenses.provider.KEY_ACCOUNT_TYPE_LIST
 import org.totschnig.myexpenses.provider.KEY_ICON
 import org.totschnig.myexpenses.provider.KEY_IS_NUMBERED
@@ -18,6 +19,7 @@ data class PaymentMethod(
     val isNumbered: Boolean,
     val type: Int = 0,
     val accountTypes: List<Long> = emptyList(),
+    val accountIds: List<Long> = emptyList(),
     val icon: String? = null
 ) {
     override fun toString(): String {
@@ -35,12 +37,20 @@ data class PaymentMethod(
             } else {
                 emptyList()
             }
+            val accountIdsCol = cursor.getColumnIndex(KEY_ACCOUNT_ID_LIST)
+            val accountIds = if (accountIdsCol >= 0 && !cursor.isNull(accountIdsCol)) {
+                cursor.getString(accountIdsCol).split(",")
+                    .mapNotNull { it.trim().toLongOrNull() }
+            } else {
+                emptyList()
+            }
             return PaymentMethod(
                 id = cursor.getLong(KEY_ROWID),
                 label = cursor.getString(KEY_LABEL),
                 isNumbered = cursor.getBoolean(KEY_IS_NUMBERED),
                 type = if (typeCol >= 0) cursor.getInt(typeCol) else 0,
                 accountTypes = accountTypes,
+                accountIds = accountIds,
                 icon = if (iconCol >= 0) cursor.getStringOrNull(iconCol) else null
             )
         }

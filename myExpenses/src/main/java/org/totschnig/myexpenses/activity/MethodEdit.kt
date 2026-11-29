@@ -39,6 +39,8 @@ class MethodEdit : ProtectedFragmentActivity() {
             AppTheme {
                 val accountTypes by viewModel.accountTypes
                     .collectAsStateWithLifecycle()
+                val userAccounts by viewModel.userAccounts
+                    .collectAsStateWithLifecycle(emptyList())
 
                 var loadedMethod by remember { mutableStateOf<PaymentMethod?>(null) }
                 var isLoading by remember { mutableStateOf(rowId != 0L) }
@@ -63,7 +65,9 @@ class MethodEdit : ProtectedFragmentActivity() {
                         initialIcon = loadedMethod?.icon,
                         allAccountTypes = accountTypes,
                         initialSelectedAccountTypes = loadedMethod?.accountTypes ?: emptyList(),
-                        onSave = { label, type, isNumbered, icon, selectedAccountTypes ->
+                        allUserAccounts = userAccounts,
+                        initialSelectedAccountIds = loadedMethod?.accountIds ?: emptyList(),
+                        onSave = { label, type, isNumbered, icon, selectedAccountTypes, selectedAccountIds ->
                             lifecycleScope.launch {
                                 viewModel.saveMethod(
                                     PaymentMethod(
@@ -73,6 +77,7 @@ class MethodEdit : ProtectedFragmentActivity() {
                                         type = type,
                                         isNumbered = isNumbered,
                                         accountTypes = selectedAccountTypes,
+                                        accountIds = selectedAccountIds,
                                         preDefinedPaymentMethod = loadedMethod?.preDefinedPaymentMethod
                                     )
                                 )

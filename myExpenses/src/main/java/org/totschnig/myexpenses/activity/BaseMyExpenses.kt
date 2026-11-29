@@ -1425,6 +1425,29 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> : LaunchActivity(),
             TransactionEvent.AddFilterComment -> addFilterCriterion(
                 CommentCriterion(transaction.comment)
             )
+
+            TransactionEvent.TrackRefund -> {
+                val amountMinor = kotlin.math.abs(transaction.displayAmount.amountMinor)
+                (viewModel as? org.totschnig.myexpenses.viewmodel.MyExpensesV2ViewModel)?.trackRefund(
+                    debitTxId = transaction.id,
+                    expectedAmountMinor = amountMinor,
+                    payeeId = transaction.party?.id,
+                    notes = transaction.comment
+                )
+            }
+
+            TransactionEvent.SettleRefund -> {
+                (viewModel as? org.totschnig.myexpenses.viewmodel.MyExpensesV2ViewModel)?.settleRefundForDebit(
+                    debitTxId = transaction.id,
+                    creditTxId = 0L
+                )
+            }
+
+            TransactionEvent.CancelRefundTracking -> {
+                (viewModel as? org.totschnig.myexpenses.viewmodel.MyExpensesV2ViewModel)?.cancelRefundTrackingForDebit(
+                    debitTxId = transaction.id
+                )
+            }
         }
     }
 

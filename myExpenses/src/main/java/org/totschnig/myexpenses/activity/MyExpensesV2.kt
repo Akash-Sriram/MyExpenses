@@ -293,6 +293,7 @@ open class MyExpensesV2 : BaseMyExpenses<MyExpensesV2ViewModel>(),
                                 allTags = viewModel.getAllTags(),
                                 allPayees = viewModel.getAllPayees(),
                                 availableMethods = viewModel.getAllPaymentMethods(),
+                                availableTrips = viewModel.allTrips.collectAsState(emptyList()).value,
                                 onSave = { savedData ->
                                     viewModel.saveTransaction(savedData)
                                     viewModel.clearTransactionToEdit()

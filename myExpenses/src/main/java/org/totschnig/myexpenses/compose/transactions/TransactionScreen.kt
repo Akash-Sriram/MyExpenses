@@ -693,6 +693,18 @@ fun TransactionScreen(
                         }
                 )
             }
+            val pendingRefunds by viewModel.pendingRefunds.collectAsState(emptyList())
+            if (pendingRefunds.isNotEmpty()) {
+                PendingRefundsCard(
+                    claims = pendingRefunds,
+                    onSettle = { claim ->
+                        viewModel.settleRefund(claim.id, 0L)
+                    },
+                    onCancelTracking = { claim ->
+                        viewModel.cancelRefundTracking(claim.id)
+                    }
+                )
+            }
             if (accountList.size > 1) {
                 HorizontalPager(
                     modifier = Modifier
