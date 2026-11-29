@@ -1453,21 +1453,7 @@ abstract class BaseActivity : AppCompatActivity(), MessageDialogFragment.Message
     }
 
     open fun showScanReceiptDialog() {
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.scan_receipt_title)
-            .setItems(
-                arrayOf(
-                    getString(R.string.scan_receipt_camera),
-                    getString(R.string.scan_receipt_gallery)
-                )
-            ) { _, which ->
-                when (which) {
-                    0 -> launchCameraForScan()
-                    1 -> launchGalleryForScan()
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        launchGalleryForScan()
     }
 
     protected val calledFromOnboarding: Boolean
