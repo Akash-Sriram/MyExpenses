@@ -694,7 +694,7 @@ fun TransactionScreen(
                 )
             }
             val pendingRefunds by viewModel.pendingRefunds.collectAsState(emptyList())
-            val recentIncomes by viewModel.getRecentIncomeTransactions().collectAsState(emptyList())
+            val recentIncomes by viewModel.recentIncomeTransactions.collectAsState()
             if (pendingRefunds.isNotEmpty()) {
                 PendingRefundsCard(
                     claims = pendingRefunds,

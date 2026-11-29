@@ -1,6 +1,7 @@
 package org.totschnig.myexpenses.viewmodel
 
 import android.app.Application
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
@@ -1293,13 +1294,24 @@ open class MyExpensesV2ViewModel(
         }
     }
 
+    val recentIncomeTransactions: StateFlow<List<Transaction2>> by lazy {
+        getRecentIncomeTransactions(30).stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+    }
+
     fun getRecentIncomeTransactions(limit: Int = 30): Flow<List<Transaction2>> {
+        val uri = TransactionProvider.TRANSACTIONS_URI.buildUpon()
+            .appendQueryParameter(ContentResolver.QUERY_ARG_LIMIT, limit.toString())
+            .build()
         return contentResolver.observeQuery(
-            uri = TransactionProvider.TRANSACTIONS_URI,
+            uri = uri,
             projection = Transaction2.projection(isAggregate = false, grouping = Grouping.NONE, prefHandler = prefHandler),
             selection = "$KEY_AMOUNT > 0 AND $KEY_STATUS != $STATUS_UNCOMMITTED",
             selectionArgs = null,
-            sortOrder = "$KEY_DATE DESC LIMIT $limit",
+            sortOrder = "$KEY_DATE DESC",
             notifyForDescendants = true
         ).mapToList { cursor ->
             Transaction2.fromCursor(
@@ -1308,7 +1320,7 @@ open class MyExpensesV2ViewModel(
                 grouping = Grouping.NONE,
                 tags = emptyMap()
             )
-        }
+        }.map { it.take(limit) }
     }
 
     val activeTrips: StateFlow<List<TripEvent>> by lazy {
