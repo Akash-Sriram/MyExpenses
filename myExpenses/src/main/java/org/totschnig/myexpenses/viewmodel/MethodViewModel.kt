@@ -20,6 +20,7 @@ import org.totschnig.myexpenses.provider.KEY_MAPPED_TEMPLATES
 import org.totschnig.myexpenses.provider.KEY_MAPPED_TRANSACTIONS
 import org.totschnig.myexpenses.provider.KEY_PREDEFINED_METHOD_NAME
 import org.totschnig.myexpenses.provider.KEY_ROWID
+import org.totschnig.myexpenses.provider.KEY_TYPE
 import org.totschnig.myexpenses.provider.KEY_CURRENCY
 import org.totschnig.myexpenses.provider.KEY_SEALED
 import org.totschnig.myexpenses.provider.TransactionProvider

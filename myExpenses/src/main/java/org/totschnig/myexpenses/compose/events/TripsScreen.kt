@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.totschnig.myexpenses.compose.LocalCurrencyFormatter
 import org.totschnig.myexpenses.model.Money
 import org.totschnig.myexpenses.util.formatMoney
 import org.totschnig.myexpenses.viewmodel.MyExpensesV2ViewModel
@@ -391,6 +392,7 @@ fun TripStatementView(
     modifier: Modifier = Modifier
 ) {
     val transactions by viewModel.getTransactionsForEvent(trip.id).collectAsState(emptyList())
+    val currencyFormatter = LocalCurrencyFormatter.current
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val startStr = remember(trip.startDate) {
@@ -511,7 +513,7 @@ fun TripStatementView(
                             Column {
                                 Text("Total Trip Spend", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
-                                    text = totalSpentMoney?.let { formatMoney(it) } ?: "₹0.00",
+                                    text = totalSpentMoney?.let { currencyFormatter.formatMoney(it) } ?: "₹0.00",
                                     style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
@@ -665,6 +667,7 @@ fun PassbookRow(
     onUnlink: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val currencyFormatter = LocalCurrencyFormatter.current
     val timeStr = remember(transaction._date) {
         val dt = LocalDateTime.ofInstant(Instant.ofEpochSecond(transaction._date), ZoneId.systemDefault())
         dt.format(DateTimeFormatter.ofPattern("h:mm a"))
@@ -721,7 +724,7 @@ fun PassbookRow(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = formatMoney(transaction.displayAmount),
+                    text = currencyFormatter.formatMoney(transaction.displayAmount),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (transaction.displayAmount.amountMinor > 0) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurface

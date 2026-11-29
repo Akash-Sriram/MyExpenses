@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.totschnig.myexpenses.compose.LocalCurrencyFormatter
 import org.totschnig.myexpenses.model.Money
 import org.totschnig.myexpenses.util.formatMoney
 import org.totschnig.myexpenses.viewmodel.data.RefundClaim
@@ -65,6 +66,7 @@ fun PendingRefundsCard(
 ) {
     if (claims.isEmpty()) return
 
+    val currencyFormatter = LocalCurrencyFormatter.current
     var isExpanded by remember { mutableStateOf(false) }
     var claimToSettle by remember { mutableStateOf<RefundClaim?>(null) }
     var claimToCancel by remember { mutableStateOf<RefundClaim?>(null) }
@@ -121,7 +123,7 @@ fun PendingRefundsCard(
                             color = Color(0xFFE65100)
                         )
                         Text(
-                            text = "Total Expected: ${formatMoney(totalAmount)}",
+                            text = "Total Expected: ${currencyFormatter.formatMoney(totalAmount)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFF5D4037)
                         )
@@ -184,7 +186,7 @@ fun PendingRefundsCard(
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = formatMoney(claim.expectedAmount),
+                                    text = currencyFormatter.formatMoney(claim.expectedAmount),
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = Color(0xFFD84315),
@@ -240,7 +242,7 @@ fun PendingRefundsCard(
             },
             text = {
                 Text(
-                    "Mark refund of ${formatMoney(claim.expectedAmount)} from ${claim.payeeName ?: "Merchant"} as settled and received?"
+                    "Mark refund of ${currencyFormatter.formatMoney(claim.expectedAmount)} from ${claim.payeeName ?: "Merchant"} as settled and received?"
                 )
             },
             confirmButton = {
@@ -267,7 +269,7 @@ fun PendingRefundsCard(
             title = { Text("Stop Tracking Refund?") },
             text = {
                 Text(
-                    "Do you want to stop tracking the pending refund of ${formatMoney(claim.expectedAmount)} from ${claim.payeeName ?: "Merchant"}?"
+                    "Do you want to stop tracking the pending refund of ${currencyFormatter.formatMoney(claim.expectedAmount)} from ${claim.payeeName ?: "Merchant"}?"
                 )
             },
             confirmButton = {

@@ -141,6 +141,21 @@ data class MenuEntry(
         } else null, tint, contentDescription, action
     )
 
+    constructor(
+        label: UiText,
+        command: String? = null,
+        icon: ImageVector? = null,
+        tint: Color? = null,
+        contentDescription: String? = null,
+        action: () -> Unit,
+    ) : this(
+        label,
+        command,
+        if (icon != null) {
+            @Composable { rememberVectorPainter(image = icon) }
+        } else null, tint, contentDescription, action
+    )
+
     companion object {
         fun delete(command: String, action: () -> Unit) = MenuEntry(
             label = R.string.menu_delete,

@@ -282,8 +282,6 @@ const val KEY_REFUND_STATUS: String = "refund_status"
 const val KEY_REFUND_AMOUNT: String = "refund_amount"
 const val KEY_EVENT_ID: String = "event_id"
 const val KEY_EVENT_NAME: String = "event_name"
-const val KEY_START_DATE: String = "start_date"
-const val KEY_END_DATE: String = "end_date"
 const val KEY_PURPOSE: String = "purpose"
 
 /**
