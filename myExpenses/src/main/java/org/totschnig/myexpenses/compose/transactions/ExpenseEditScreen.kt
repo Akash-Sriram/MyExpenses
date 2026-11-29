@@ -80,6 +80,7 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.HourglassTop
 import org.totschnig.myexpenses.viewmodel.data.TripEvent
 import org.totschnig.myexpenses.viewmodel.data.RefundClaim
+import org.totschnig.myexpenses.util.formatMoney
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -795,8 +796,8 @@ fun ExpenseEditScreen(
                                         if (amount == BigDecimal.ZERO) {
                                             amount = claim.expectedAmount.amountMajor
                                         }
-                                        if (comment.isBlank() && !claim.comment.isNullOrBlank()) {
-                                            comment = "Refund: ${claim.comment}"
+                                        if (comment.isBlank() && !claim.notes.isNullOrBlank()) {
+                                            comment = "Refund: ${claim.notes}"
                                         }
                                         showRefundLinkDialog = false
                                     },

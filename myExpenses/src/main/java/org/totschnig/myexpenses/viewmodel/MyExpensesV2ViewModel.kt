@@ -1210,23 +1210,21 @@ open class MyExpensesV2ViewModel(
 
     fun startCreateRefundTransaction(claim: RefundClaim) {
         viewModelScope.launch(Dispatchers.IO) {
-            var accountId = currentAccount.value?.id ?: 0L
-            if (accountId <= 0L) {
-                contentResolver.query(
-                    ContentUris.withAppendedId(TransactionProvider.TRANSACTIONS_URI, claim.debitTxId),
-                    arrayOf(KEY_ACCOUNTID),
-                    null, null, null
-                )?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        accountId = cursor.getLong(0)
-                    }
+            var accountId = 0L
+            contentResolver.query(
+                ContentUris.withAppendedId(TransactionProvider.TRANSACTIONS_URI, claim.debitTxId),
+                arrayOf(KEY_ACCOUNTID),
+                null, null, null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    accountId = cursor.getLong(0)
                 }
             }
+            val allAccounts = accountDataV2.value?.getOrNull()?.filter { !it.isPortfolio && !it.sealed } ?: emptyList()
             if (accountId <= 0L) {
-                accountId = accounts.value?.firstOrNull { !it.sealed && !it.isPortfolio }?.id ?: 0L
+                accountId = allAccounts.firstOrNull()?.id ?: 0L
             }
-            val account = getAccount(accountId)
-            val currency = account?.currencyUnit ?: currencyContext.homeCurrencyUnit
+            val currency = allAccounts.find { it.id == accountId }?.currencyUnit ?: currencyContext.homeCurrencyUnit
 
             _transactionToEdit.value = TransactionEditData(
                 uuid = generateUuid(),
