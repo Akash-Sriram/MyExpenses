@@ -824,9 +824,100 @@ open class MyExpensesV2ViewModel(
                     repoTx.transferPeer?.id?.let { repository.loadAttachments(it) } ?: emptyList()
                 }
                 val picUri = attachments.firstOrNull()
+
+                // Query Trip / Event
+                var eventId: Long? = null
+                var eventName: String? = null
+                contentResolver.query(
+                    TransactionProvider.TRANSACTIONS_EVENTS_URI,
+                    arrayOf(KEY_EVENT_ID),
+                    "$KEY_TRANSACTIONID = ?",
+                    arrayOf(transactionId.toString()),
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        eventId = cursor.getLong(0)
+                    }
+                }
+                if (eventId != null && eventId!! > 0) {
+                    contentResolver.query(
+                        TransactionProvider.EVENTS_URI,
+                        arrayOf(KEY_LABEL),
+                        "$KEY_ROWID = ?",
+                        arrayOf(eventId.toString()),
+                        null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            eventName = cursor.getString(0)
+                        }
+                    }
+                }
+
+                // Query Refund Claim for this transaction
+                var awaitingRefund = false
+                var linkedRefundClaimId: Long? = null
+                var refundStatus: String? = null
+                var refundAmount: Long? = null
+                var linkedClaimPayeeName: String? = null
+
+                // 1. Is this a debit transaction tracked for refund?
+                contentResolver.query(
+                    TransactionProvider.REFUND_TRACKER_URI,
+                    null,
+                    "$KEY_DEBIT_TX_ID = ?",
+                    arrayOf(transactionId.toString()),
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        awaitingRefund = true
+                        refundStatus = cursor.getString(cursor.getColumnIndexOrThrow(KEY_STATUS))
+                        refundAmount = cursor.getLong(cursor.getColumnIndexOrThrow(KEY_EXPECTED_AMOUNT))
+                        linkedRefundClaimId = cursor.getLong(cursor.getColumnIndexOrThrow(KEY_ROWID))
+                    }
+                }
+
+                // 2. Is this a credit transaction linked as a refund?
+                if (!awaitingRefund) {
+                    contentResolver.query(
+                        TransactionProvider.REFUND_TRACKER_URI,
+                        null,
+                        "$KEY_CREDIT_TX_ID = ?",
+                        arrayOf(transactionId.toString()),
+                        null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            linkedRefundClaimId = cursor.getLong(cursor.getColumnIndexOrThrow(KEY_ROWID))
+                            refundStatus = cursor.getString(cursor.getColumnIndexOrThrow(KEY_STATUS))
+                            refundAmount = cursor.getLong(cursor.getColumnIndexOrThrow(KEY_EXPECTED_AMOUNT))
+                            val payeeIdIdx = cursor.getColumnIndex(KEY_PAYEEID)
+                            val payeeId = if (payeeIdIdx != -1 && !cursor.isNull(payeeIdIdx)) cursor.getLong(payeeIdIdx) else null
+                            if (payeeId != null && payeeId > 0) {
+                                contentResolver.query(
+                                    TransactionProvider.PAYEES_URI,
+                                    arrayOf(KEY_PAYEE_NAME),
+                                    "$KEY_ROWID = ?",
+                                    arrayOf(payeeId.toString()),
+                                    null
+                                )?.use { payeeCursor ->
+                                    if (payeeCursor.moveToFirst()) {
+                                        linkedClaimPayeeName = payeeCursor.getString(0)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 _transactionToEdit.value = editData.copy(
                     pictureUri = picUri,
-                    attachments = attachments
+                    attachments = attachments,
+                    eventId = eventId,
+                    eventName = eventName,
+                    awaitingRefund = awaitingRefund,
+                    linkedRefundClaimId = linkedRefundClaimId,
+                    refundStatus = refundStatus,
+                    refundAmount = refundAmount,
+                    linkedClaimPayeeName = linkedClaimPayeeName
                 )
             } catch (e: Exception) {
                 Timber.e(e, "Failed to load transaction $transactionId for edit")
@@ -1075,7 +1166,7 @@ open class MyExpensesV2ViewModel(
                 val refundCv = ContentValues().apply {
                     put(KEY_DEBIT_TX_ID, txId)
                     put(KEY_EXPECTED_AMOUNT, kotlin.math.abs(effectiveData.amount.amountMinor))
-                    put(KEY_STATUS, "PENDING")
+                    put(KEY_STATUS, effectiveData.refundStatus ?: "PENDING")
                     put(KEY_INITIATED_DATE, System.currentTimeMillis() / 1000)
                     if (resolvedParty?.id != null && resolvedParty.id > 0) put(KEY_PAYEEID, resolvedParty.id)
                     if (effectiveData.referenceNumber != null) put(KEY_REFERENCE_NUMBER, effectiveData.referenceNumber)
@@ -1084,18 +1175,48 @@ open class MyExpensesV2ViewModel(
                 try {
                     contentResolver.insert(TransactionProvider.REFUND_TRACKER_URI, refundCv)
                 } catch (e: Exception) {
-                    Timber.w(e, "Refund already tracked for tx $txId")
+                    Timber.w(e, "Refund already tracked for tx $txId, updating")
+                    val updateCv = ContentValues().apply {
+                        put(KEY_EXPECTED_AMOUNT, kotlin.math.abs(effectiveData.amount.amountMinor))
+                        if (resolvedParty?.id != null && resolvedParty.id > 0) put(KEY_PAYEEID, resolvedParty.id)
+                        if (effectiveData.referenceNumber != null) put(KEY_REFERENCE_NUMBER, effectiveData.referenceNumber)
+                        if (effectiveData.comment != null) put(KEY_COMMENT, effectiveData.comment)
+                    }
+                    contentResolver.update(
+                        TransactionProvider.REFUND_TRACKER_URI,
+                        updateCv,
+                        "$KEY_DEBIT_TX_ID = ?",
+                        arrayOf(txId.toString())
+                    )
                 }
+            } else if (data.id != 0L) {
+                contentResolver.delete(
+                    TransactionProvider.REFUND_TRACKER_URI,
+                    "$KEY_DEBIT_TX_ID = ?",
+                    arrayOf(txId.toString())
+                )
             }
 
-            effectiveData.linkedRefundClaimId?.let { claimId ->
+            if (effectiveData.linkedRefundClaimId != null) {
                 val settleCv = ContentValues().apply {
                     put(KEY_CREDIT_TX_ID, txId)
                     put(KEY_STATUS, "SETTLED")
                     put(KEY_SETTLED_DATE, System.currentTimeMillis() / 1000)
                 }
-                val claimUri = ContentUris.withAppendedId(TransactionProvider.REFUND_TRACKER_URI, claimId)
+                val claimUri = ContentUris.withAppendedId(TransactionProvider.REFUND_TRACKER_URI, effectiveData.linkedRefundClaimId!!)
                 contentResolver.update(claimUri, settleCv, null, null)
+            } else if (data.id != 0L) {
+                val unlinkCv = ContentValues().apply {
+                    putNull(KEY_CREDIT_TX_ID)
+                    put(KEY_STATUS, "PENDING")
+                    putNull(KEY_SETTLED_DATE)
+                }
+                contentResolver.update(
+                    TransactionProvider.REFUND_TRACKER_URI,
+                    unlinkCv,
+                    "$KEY_CREDIT_TX_ID = ?",
+                    arrayOf(txId.toString())
+                )
             }
 
             contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null, 0)
@@ -1236,7 +1357,9 @@ open class MyExpensesV2ViewModel(
                 party = claim.payeeName?.let { DisplayParty(id = claim.payeeId, name = it) },
                 comment = if (!claim.payeeName.isNullOrBlank()) "Refund: ${claim.payeeName}" else "Refund",
                 referenceNumber = claim.referenceNumber,
-                linkedRefundClaimId = claim.id
+                linkedRefundClaimId = claim.id,
+                linkedClaimPayeeName = claim.payeeName,
+                refundAmount = claim.expectedAmount.amountMinor
             )
         }
     }

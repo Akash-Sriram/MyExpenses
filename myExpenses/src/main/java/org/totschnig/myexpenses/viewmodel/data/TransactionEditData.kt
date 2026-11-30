@@ -98,7 +98,10 @@ data class TransactionEditData(
     val eventId: Long? = null,
     val eventName: String? = null,
     val awaitingRefund: Boolean = false,
-    val linkedRefundClaimId: Long? = null
+    val linkedRefundClaimId: Long? = null,
+    val refundStatus: String? = null,
+    val refundAmount: Long? = null,
+    val linkedClaimPayeeName: String? = null
 ) : Parcelable {
     @IgnoredOnParcel
     val allAttachments: List<Uri>

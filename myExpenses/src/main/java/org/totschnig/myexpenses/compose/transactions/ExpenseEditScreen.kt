@@ -471,6 +471,15 @@ fun ExpenseEditScreen(
     var linkedRefundClaimId by rememberSaveable {
         mutableStateOf(initialData?.linkedRefundClaimId)
     }
+    var refundStatus by rememberSaveable {
+        mutableStateOf(initialData?.refundStatus)
+    }
+    var refundAmount by rememberSaveable {
+        mutableStateOf(initialData?.refundAmount)
+    }
+    var linkedClaimPayeeName by rememberSaveable {
+        mutableStateOf(initialData?.linkedClaimPayeeName)
+    }
     var showTripDialog by remember { mutableStateOf(false) }
     var showRefundLinkDialog by remember { mutableStateOf(false) }
 
@@ -564,6 +573,9 @@ fun ExpenseEditScreen(
             selectedEventName = initialData.eventName
             awaitingRefund = initialData.awaitingRefund
             linkedRefundClaimId = initialData.linkedRefundClaimId
+            refundStatus = initialData.refundStatus
+            refundAmount = initialData.refundAmount
+            linkedClaimPayeeName = initialData.linkedClaimPayeeName
             selectedType = when {
                 initialData.isTransfer -> TransactionTypeOption.TRANSFER
                 initialData.type == FLAG_INCOME || initialData.amount.amountMajor.signum() == 1 -> TransactionTypeOption.INCOME
@@ -675,6 +687,9 @@ fun ExpenseEditScreen(
             eventName = selectedEventName,
             awaitingRefund = awaitingRefund,
             linkedRefundClaimId = if (selectedType == TransactionTypeOption.INCOME) linkedRefundClaimId else null,
+            refundStatus = refundStatus,
+            refundAmount = refundAmount,
+            linkedClaimPayeeName = linkedClaimPayeeName,
             transferEditData = if (isTransfer) TransferEditData(transferAccountId = transferAccountId) else null
         )
 
@@ -796,11 +811,14 @@ fun ExpenseEditScreen(
                                     .fillMaxWidth()
                                     .clickable {
                                         linkedRefundClaimId = claim.id
+                                        linkedClaimPayeeName = claim.payeeName
+                                        refundAmount = claim.expectedAmount.amountMinor
                                         if (payeeText.isBlank()) {
                                             payeeText = claim.payeeName ?: ""
                                         }
                                         if (amount == BigDecimal.ZERO) {
                                             amount = claim.expectedAmount.amountMajor
+                                            amountText = claim.expectedAmount.amountMajor.stripTrailingZeros().toPlainString()
                                         }
                                         if (comment.isBlank() && !claim.notes.isNullOrBlank()) {
                                             comment = "Refund: ${claim.notes}"
@@ -1571,27 +1589,12 @@ fun ExpenseEditScreen(
                             }
                         }
                     }
-                }
-            }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-            // 3. Card 2: Additional Details (Date/Time, Method, Receipt, Reference #, Tags, Notes)
-            OutlinedCard(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.outlinedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Date & Time Row
+                    // Timing & Payment Grid: Date & Time in a compact side-by-side row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
                             modifier = Modifier
@@ -1600,18 +1603,15 @@ fun ExpenseEditScreen(
                                 .background(MaterialTheme.colorScheme.surface)
                                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
                                 .clickable { showDatePicker = true }
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.DateRange, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text(stringResource(R.string.date), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(
-                                    text = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                                )
-                            }
+                            Icon(Icons.Default.DateRange, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                            )
                         }
 
                         Row(
@@ -1621,22 +1621,19 @@ fun ExpenseEditScreen(
                                 .background(MaterialTheme.colorScheme.surface)
                                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
                                 .clickable { showTimePicker = true }
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text(stringResource(R.string.time), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(
-                                    text = time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                                )
-                            }
+                            Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                            )
                         }
                     }
 
-                    // Payment Method (if methods available and not transfer)
+                    // Payment Method & Reference # in a compact row
                     val filteredMethods = remember(availableMethods, selectedAccount, selectedType) {
                         availableMethods.filter { method ->
                             val matchesAccount = selectedAccount == null || (
@@ -1657,10 +1654,14 @@ fun ExpenseEditScreen(
                         }
                     }
 
-                    if (availableMethods.isNotEmpty() && selectedType != TransactionTypeOption.TRANSFER) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         val currentMethod = availableMethods.find { it.id == selectedMethodId }
                         val methodLabel = currentMethod?.label ?: stringResource(R.string.method)
-                        Box {
+                        Box(modifier = Modifier.weight(1f)) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1668,17 +1669,19 @@ fun ExpenseEditScreen(
                                     .background(MaterialTheme.colorScheme.surface)
                                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
                                     .clickable { showMethodMenu = true }
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .padding(horizontal = 10.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Payment, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Column {
-                                        Text(stringResource(R.string.method), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(methodLabel, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
-                                    }
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f, fill = false)) {
+                                    Icon(Icons.Default.Payment, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = methodLabel,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                                 Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -1735,81 +1738,27 @@ fun ExpenseEditScreen(
                                 )
                             }
                         }
-                    }
 
-                    // Receipt / Attachment Section
-                    AttachmentSection(
-                        attachments = attachments,
-                        onAttachCamera = launchCamera,
-                        onAttachGallery = launchGallery,
-                        onAttachDocument = launchDocument,
-                        onRemove = { removedUri ->
-                            attachments = attachments - removedUri
-                            pictureUri = attachments.firstOrNull()
-                        }
-                    )
-
-                    // Reference Number / UTR Field
-                    if (selectedType != TransactionTypeOption.TRANSFER) {
-                        OutlinedTextField(
-                            value = referenceNumber,
-                            onValueChange = { referenceNumber = it },
-                            label = { Text("Reference / UTR #") },
-                            leadingIcon = {
-                                Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp))
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-                    }
-
-                    // Tags Section
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = stringResource(R.string.tags),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            selectedTags.forEach { tag ->
-                                InputChip(
-                                    selected = true,
-                                    onClick = {
-                                        selectedTags = selectedTags.filter { it.id != tag.id }
-                                    },
-                                    label = { Text(tag.label, style = MaterialTheme.typography.labelSmall) },
-                                    trailingIcon = {
-                                        Icon(
-                                            Icons.Default.Close,
-                                            contentDescription = "Remove tag",
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                            }
-
-                            InputChip(
-                                selected = false,
-                                onClick = { showTagSheet = true },
-                                label = { Text(stringResource(R.string.tags), style = MaterialTheme.typography.labelSmall) },
+                        // Reference Number / UTR Field
+                        if (selectedType != TransactionTypeOption.TRANSFER) {
+                            OutlinedTextField(
+                                value = referenceNumber,
+                                onValueChange = { referenceNumber = it },
+                                placeholder = { Text("Ref / UTR #", style = MaterialTheme.typography.bodySmall) },
                                 leadingIcon = {
-                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp))
                                 },
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f),
+                                singleLine = true
                             )
                         }
                     }
 
-                    // Dedicated Trip / Event Section
+                    // Tracking & Tags in a unified FlowRow
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "Trip / Event",
+                            text = "Tracking & Tags",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1818,6 +1767,7 @@ fun ExpenseEditScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+                            // Trip / Event Chip
                             if (selectedEventId != null) {
                                 InputChip(
                                     selected = true,
@@ -1843,91 +1793,162 @@ fun ExpenseEditScreen(
                                 InputChip(
                                     selected = false,
                                     onClick = { showTripDialog = true },
-                                    label = { Text("Link to Trip / Event", style = MaterialTheme.typography.labelSmall) },
+                                    label = { Text("📍 Link Trip", style = MaterialTheme.typography.labelSmall) },
                                     leadingIcon = {
                                         Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color(0xFF0288D1))
                                     },
                                     shape = RoundedCornerShape(10.dp)
                                 )
                             }
-                        }
-                    }
 
-                    // Awaiting Refund Chip (for expenses)
-                    if (selectedType == TransactionTypeOption.EXPENSE) {
-                        FilterChip(
-                            selected = awaitingRefund,
-                            onClick = { awaitingRefund = !awaitingRefund },
-                            label = { Text("⏳ Awaiting Refund / Cancellation", style = MaterialTheme.typography.labelSmall) },
-                            leadingIcon = {
+                            // Refund Status Chip (for expenses)
+                            if (selectedType == TransactionTypeOption.EXPENSE) {
+                                val isSettled = refundStatus == "SETTLED"
+                                val displayMinor = refundAmount?.takeIf { it > 0 }
+                                    ?: amount.movePointRight(selectedAccount?.currency?.fractionDigits ?: 2).toLong()
+                                val formattedRefundAmt = if (displayMinor > 0) {
+                                    " (${currencyFormatter.formatMoney(Money(selectedAccount?.currencyUnit ?: currencyContext.homeCurrencyUnit, displayMinor))})"
+                                } else ""
+
                                 if (awaitingRefund) {
-                                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    InputChip(
+                                        selected = true,
+                                        onClick = {
+                                            awaitingRefund = false
+                                            refundStatus = null
+                                            refundAmount = null
+                                        },
+                                        label = {
+                                            Text(
+                                                text = if (isSettled) "✓ Refund Settled$formattedRefundAmt" else "⏳ Awaiting Refund$formattedRefundAmt",
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        },
+                                        trailingIcon = {
+                                            Icon(
+                                                Icons.Default.Close,
+                                                contentDescription = "Cancel refund tracking",
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        },
+                                        colors = InputChipDefaults.inputChipColors(
+                                            selectedContainerColor = if (isSettled) Color(0xFFE8F5E9) else Color(0xFFFFF3E0),
+                                            selectedLabelColor = if (isSettled) Color(0xFF2E7D32) else Color(0xFFE65100),
+                                            selectedTrailingIconColor = if (isSettled) Color(0xFF2E7D32) else Color(0xFFE65100)
+                                        ),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
                                 } else {
-                                    Icon(Icons.Default.HourglassTop, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color(0xFFE65100))
+                                    FilterChip(
+                                        selected = false,
+                                        onClick = { awaitingRefund = true },
+                                        label = { Text("⏳ Track Refund", style = MaterialTheme.typography.labelSmall) },
+                                        leadingIcon = {
+                                            Icon(Icons.Default.HourglassTop, contentDescription = null, modifier = Modifier.size(12.dp), tint = Color(0xFFE65100))
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            containerColor = MaterialTheme.colorScheme.surface,
+                                            labelColor = Color(0xFFE65100)
+                                        ),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
                                 }
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFFFFF3E0),
-                                selectedLabelColor = Color(0xFFE65100),
-                                selectedLeadingIconColor = Color(0xFFE65100)
-                            ),
-                            shape = RoundedCornerShape(10.dp)
-                        )
-                    }
+                            }
 
-                    // Link to Refund Chip (for income)
-                    if (selectedType == TransactionTypeOption.INCOME) {
-                        val activeClaim = remember(linkedRefundClaimId, pendingRefunds) {
-                            pendingRefunds.firstOrNull { it.id == linkedRefundClaimId }
-                        }
-                        if (linkedRefundClaimId != null) {
+                            // Refund Link Chip (for income)
+                            if (selectedType == TransactionTypeOption.INCOME) {
+                                val activeClaim = remember(linkedRefundClaimId, pendingRefunds) {
+                                    pendingRefunds.firstOrNull { it.id == linkedRefundClaimId }
+                                }
+                                val payeeName = linkedClaimPayeeName ?: activeClaim?.payeeName ?: "Expense"
+                                val displayMinor = refundAmount ?: activeClaim?.expectedAmount?.amountMinor
+                                val formattedRefundAmt = if (displayMinor != null && displayMinor > 0) {
+                                    " (${currencyFormatter.formatMoney(Money(selectedAccount?.currencyUnit ?: currencyContext.homeCurrencyUnit, displayMinor))})"
+                                } else ""
+
+                                if (linkedRefundClaimId != null) {
+                                    InputChip(
+                                        selected = true,
+                                        onClick = { showRefundLinkDialog = true },
+                                        label = {
+                                            Text(
+                                                text = "↩ Refund for: $payeeName$formattedRefundAmt",
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        },
+                                        trailingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = "Unlink refund",
+                                                modifier = Modifier
+                                                    .size(12.dp)
+                                                    .clickable {
+                                                        linkedRefundClaimId = null
+                                                        linkedClaimPayeeName = null
+                                                        refundAmount = null
+                                                    }
+                                            )
+                                        },
+                                        colors = InputChipDefaults.inputChipColors(
+                                            selectedContainerColor = Color(0xFFE8F5E9),
+                                            selectedLabelColor = Color(0xFF2E7D32),
+                                            selectedTrailingIconColor = Color(0xFF2E7D32)
+                                        ),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                } else if (pendingRefunds.isNotEmpty()) {
+                                    FilterChip(
+                                        selected = false,
+                                        onClick = { showRefundLinkDialog = true },
+                                        label = {
+                                            Text(
+                                                text = "↩ Link to Refund (${pendingRefunds.size})",
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.HourglassTop,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(12.dp),
+                                                tint = Color(0xFF2E7D32)
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            containerColor = Color(0xFFF1F8E9),
+                                            labelColor = Color(0xFF2E7D32)
+                                        ),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                }
+                            }
+
+                            // Tags Chips
+                            selectedTags.forEach { tag ->
+                                InputChip(
+                                    selected = true,
+                                    onClick = {
+                                        selectedTags = selectedTags.filter { it.id != tag.id }
+                                    },
+                                    label = { Text("#${tag.label}", style = MaterialTheme.typography.labelSmall) },
+                                    trailingIcon = {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "Remove tag",
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                            }
+
                             InputChip(
-                                selected = true,
-                                onClick = { showRefundLinkDialog = true },
-                                label = {
-                                    Text(
-                                        text = "↩ Refund for: ${activeClaim?.payeeName ?: "Original Expense"}",
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                },
-                                trailingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Unlink refund",
-                                        modifier = Modifier
-                                            .size(14.dp)
-                                            .clickable { linkedRefundClaimId = null }
-                                    )
-                                },
-                                colors = InputChipDefaults.inputChipColors(
-                                    selectedContainerColor = Color(0xFFE8F5E9),
-                                    selectedLabelColor = Color(0xFF2E7D32),
-                                    selectedTrailingIconColor = Color(0xFF2E7D32)
-                                ),
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                        } else if (pendingRefunds.isNotEmpty()) {
-                            FilterChip(
                                 selected = false,
-                                onClick = { showRefundLinkDialog = true },
-                                label = {
-                                    Text(
-                                        text = "↩ Link to Pending Refund (${pendingRefunds.size})",
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                },
+                                onClick = { showTagSheet = true },
+                                label = { Text("+ Tag", style = MaterialTheme.typography.labelSmall) },
                                 leadingIcon = {
-                                    Icon(
-                                        Icons.Default.HourglassTop,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
-                                        tint = Color(0xFF2E7D32)
-                                    )
+                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(12.dp))
                                 },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = Color(0xFFF1F8E9),
-                                    labelColor = Color(0xFF2E7D32)
-                                ),
                                 shape = RoundedCornerShape(10.dp)
                             )
                         }
@@ -1945,6 +1966,18 @@ fun ExpenseEditScreen(
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 1,
                         maxLines = 3
+                    )
+
+                    // Receipt / Attachment Section
+                    AttachmentSection(
+                        attachments = attachments,
+                        onAttachCamera = launchCamera,
+                        onAttachGallery = launchGallery,
+                        onAttachDocument = launchDocument,
+                        onRemove = { removedUri ->
+                            attachments = attachments - removedUri
+                            pictureUri = attachments.firstOrNull()
+                        }
                     )
                 }
             }
