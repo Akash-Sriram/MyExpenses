@@ -301,6 +301,7 @@ fun ExpenseEditScreen(
 
     val selectedAccount = accounts.find { it.id == selectedAccountId } ?: accounts.firstOrNull()
     val transferAccount = accounts.find { it.id == transferAccountId } ?: accounts.getOrNull(1)
+    val currentCurrency = selectedAccount?.currency ?: CurrencyUnit("INR", "₹", 2)
 
     // Amount & Calculator
     val initialAmountMajor = initialData?.amount?.amountMajor?.abs() ?: BigDecimal.ZERO
@@ -1807,7 +1808,7 @@ fun ExpenseEditScreen(
                                 val displayMinor = refundAmount?.takeIf { it > 0 }
                                     ?: amount.movePointRight(selectedAccount?.currency?.fractionDigits ?: 2).toLong()
                                 val formattedRefundAmt = if (displayMinor > 0) {
-                                    " (${currencyFormatter.formatMoney(Money(selectedAccount?.currencyUnit ?: currencyContext.homeCurrencyUnit, displayMinor))})"
+                                    " (${currencyFormatter.formatMoney(Money(currentCurrency, displayMinor))})"
                                 } else ""
 
                                 if (awaitingRefund) {
@@ -1863,7 +1864,7 @@ fun ExpenseEditScreen(
                                 val payeeName = linkedClaimPayeeName ?: activeClaim?.payeeName ?: "Expense"
                                 val displayMinor = refundAmount ?: activeClaim?.expectedAmount?.amountMinor
                                 val formattedRefundAmt = if (displayMinor != null && displayMinor > 0) {
-                                    " (${currencyFormatter.formatMoney(Money(selectedAccount?.currencyUnit ?: currencyContext.homeCurrencyUnit, displayMinor))})"
+                                    " (${currencyFormatter.formatMoney(Money(currentCurrency, displayMinor))})"
                                 } else ""
 
                                 if (linkedRefundClaimId != null) {
