@@ -31,8 +31,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.input.ImeAction
@@ -403,7 +406,6 @@ fun ExpenseEditScreen(
     var upiId by rememberSaveable {
         mutableStateOf(initialData?.party?.iban ?: "")
     }
-    var showUpiFieldManual by rememberSaveable { mutableStateOf(false) }
     var payeeMenuExpanded by remember { mutableStateOf(false) }
 
     val filteredPayees = remember(payeeText, allPayees) {
@@ -483,6 +485,7 @@ fun ExpenseEditScreen(
     }
     var showTripDialog by remember { mutableStateOf(false) }
     var showRefundLinkDialog by remember { mutableStateOf(false) }
+    var showAttachmentSourceDialog by rememberSaveable { mutableStateOf(false) }
 
     var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
 
@@ -945,165 +948,185 @@ fun ExpenseEditScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
 
-            // 1. Transaction Type Toggle
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                TransactionTypeOption.entries.forEachIndexed { index, option ->
-                    SegmentedButton(
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = TransactionTypeOption.entries.size),
-                        onClick = {
-                            if (selectedType != option) {
-                                selectedType = option
-                                if (selectedCategoryId != null && (option == TransactionTypeOption.EXPENSE || option == TransactionTypeOption.INCOME)) {
-                                    val targetFlag = if (option == TransactionTypeOption.INCOME) FLAG_INCOME else FLAG_EXPENSE
-                                    val currentCat = allCategories.flatMap { it.flatten() }.find { it.id == selectedCategoryId }
-                                    if (currentCat != null && currentCat.typeFlags != targetFlag && currentCat.typeFlags != FLAG_NEUTRAL) {
-                                        selectedCategoryId = null
-                                        selectedCategoryPath = null
-                                        selectedCategoryIcon = null
-                                    }
-                                }
-                            }
-                        },
-                        selected = selectedType == option,
-                        colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = when (option) {
-                                TransactionTypeOption.EXPENSE -> colors.expense.copy(alpha = 0.15f)
-                                TransactionTypeOption.INCOME -> colors.income.copy(alpha = 0.15f)
-                                TransactionTypeOption.TRANSFER -> colors.transfer.copy(alpha = 0.15f)
-                            },
-                            activeContentColor = when (option) {
-                                TransactionTypeOption.EXPENSE -> colors.expense
-                                TransactionTypeOption.INCOME -> colors.income
-                                TransactionTypeOption.TRANSFER -> colors.transfer
-                            }
-                        )
-                    ) {
-                        Text(
-                            text = when (option) {
-                                TransactionTypeOption.EXPENSE -> stringResource(R.string.expense)
-                                TransactionTypeOption.INCOME -> stringResource(R.string.income)
-                                TransactionTypeOption.TRANSFER -> stringResource(R.string.transfer)
-                            },
-                            fontWeight = if (selectedType == option) FontWeight.Bold else FontWeight.Normal
-                        )
-                    }
-                }
+            // ==========================================
+            // 1. HERO AMOUNT SECTION (Dynamic Semantic Card)
+            // ==========================================
+            val heroBgColor = when (selectedType) {
+                TransactionTypeOption.INCOME -> Color(0xFFE8F5E9)   // soft emerald
+                TransactionTypeOption.EXPENSE -> Color(0xFFFFF3E0)  // soft warm terracotta
+                TransactionTypeOption.TRANSFER -> Color(0xFFE3F2FD) // soft cobalt
+            }
+            val heroAccentColor = when (selectedType) {
+                TransactionTypeOption.INCOME -> Color(0xFF2E7D32)
+                TransactionTypeOption.EXPENSE -> Color(0xFFE65100)
+                TransactionTypeOption.TRANSFER -> Color(0xFF1565C0)
             }
 
-            // 2. Card 1: Primary Details (Amount, Keypad, Account, Payee, Category)
-            OutlinedCard(
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.outlinedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
-                ),
-                modifier = Modifier.fillMaxWidth()
+                color = heroBgColor,
+                border = BorderStroke(1.dp, heroAccentColor.copy(alpha = 0.25f))
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Amount Field - Default System Number Pad Keyboard with Calculator Tool
-                    OutlinedTextField(
-                        value = amountText,
-                        onValueChange = { input ->
-                            val normalized = input.replace(',', '.')
-                            if (normalized.any { it in "+-×÷/*" }) {
-                                amountText = input
-                                val calculated = CalculatorEngine.calculate(normalized)
-                                if (calculated != null && calculated >= BigDecimal.ZERO) {
-                                    amount = calculated
-                                }
-                            } else {
-                                val isValidNumberOrPrefix = normalized.isEmpty() ||
-                                        normalized.matches(Regex("""^\d*\.?\d*$"""))
-                                if (isValidNumberOrPrefix) {
-                                    amountText = input
-                                    amount = normalized.toBigDecimalOrNull() ?: BigDecimal.ZERO
-                                }
-                            }
-                        },
-                        label = { Text(stringResource(R.string.amount)) },
-                        placeholder = { Text("0.00") },
-                        leadingIcon = {
-                            Text(
-                                text = selectedAccount?.currency?.symbol ?: "₹",
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    color = when (selectedType) {
-                                        TransactionTypeOption.EXPENSE -> colors.expense
-                                        TransactionTypeOption.INCOME -> colors.income
-                                        TransactionTypeOption.TRANSFER -> colors.transfer
-                                    },
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                modifier = Modifier.padding(start = 12.dp, end = 4.dp)
-                            )
-                        },
-                        trailingIcon = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(end = 4.dp)
-                            ) {
-                                if (amountText.isNotEmpty()) {
-                                    IconButton(
-                                        onClick = {
-                                            amountText = ""
-                                            amount = BigDecimal.ZERO
-                                        },
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Clear,
-                                            contentDescription = "Clear amount",
-                                            modifier = Modifier.size(18.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                IconButton(
-                                    onClick = { showCalculator = !showCalculator },
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .then(
-                                            if (showCalculator) Modifier.background(
-                                                MaterialTheme.colorScheme.primaryContainer,
-                                                shape = CircleShape
-                                            ) else Modifier
-                                        )
-                                ) {
-                                    Icon(
-                                        Icons.Default.Calculate,
-                                        contentDescription = "Calculator / Sum Numbers",
-                                        modifier = Modifier.size(20.dp),
-                                        tint = if (showCalculator) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        },
-                        textStyle = MaterialTheme.typography.headlineSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Decimal,
-                            imeAction = ImeAction.Next
-                        ),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                    // Type Segmented Toggle inside Hero Card
+                    SingleChoiceSegmentedButtonRow(
                         modifier = Modifier.fillMaxWidth()
-                    )
+                    ) {
+                        TransactionTypeOption.entries.forEachIndexed { index, option ->
+                            SegmentedButton(
+                                shape = SegmentedButtonDefaults.itemShape(index = index, count = TransactionTypeOption.entries.size),
+                                onClick = {
+                                    if (selectedType != option) {
+                                        selectedType = option
+                                        if (selectedCategoryId != null && (option == TransactionTypeOption.EXPENSE || option == TransactionTypeOption.INCOME)) {
+                                            val targetFlag = if (option == TransactionTypeOption.INCOME) FLAG_INCOME else FLAG_EXPENSE
+                                            val currentCat = allCategories.flatMap { it.flatten() }.find { it.id == selectedCategoryId }
+                                            if (currentCat != null && currentCat.typeFlags != targetFlag && currentCat.typeFlags != FLAG_NEUTRAL) {
+                                                selectedCategoryId = null
+                                                selectedCategoryPath = null
+                                                selectedCategoryIcon = null
+                                            }
+                                        }
+                                    }
+                                },
+                                selected = selectedType == option,
+                                colors = SegmentedButtonDefaults.colors(
+                                    activeContainerColor = when (option) {
+                                        TransactionTypeOption.EXPENSE -> Color(0xFFFFCCBC)
+                                        TransactionTypeOption.INCOME -> Color(0xFFC8E6C9)
+                                        TransactionTypeOption.TRANSFER -> Color(0xFFBBDEFB)
+                                    },
+                                    activeContentColor = when (option) {
+                                        TransactionTypeOption.EXPENSE -> Color(0xFFD84315)
+                                        TransactionTypeOption.INCOME -> Color(0xFF2E7D32)
+                                        TransactionTypeOption.TRANSFER -> Color(0xFF1565C0)
+                                    },
+                                    inactiveContainerColor = Color.Transparent
+                                ),
+                                modifier = Modifier.height(34.dp)
+                            ) {
+                                Text(
+                                    text = when (option) {
+                                        TransactionTypeOption.EXPENSE -> stringResource(R.string.expense)
+                                        TransactionTypeOption.INCOME -> stringResource(R.string.income)
+                                        TransactionTypeOption.TRANSFER -> stringResource(R.string.transfer)
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selectedType == option) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
 
+                    // Amount Display & Input Row
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = selectedAccount?.currency?.symbol ?: "₹",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                color = heroAccentColor,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (amountText.isEmpty()) {
+                                Text(
+                                    text = "0.00",
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        color = heroAccentColor.copy(alpha = 0.4f),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                )
+                            }
+                            BasicTextField(
+                                value = amountText,
+                                onValueChange = { input ->
+                                    val normalized = input.replace(',', '.')
+                                    if (normalized.any { it in "+-×÷/*" }) {
+                                        amountText = input
+                                        val calculated = CalculatorEngine.calculate(normalized)
+                                        if (calculated != null && calculated >= BigDecimal.ZERO) {
+                                            amount = calculated
+                                        }
+                                    } else {
+                                        val isValidNumberOrPrefix = normalized.isEmpty() ||
+                                                normalized.matches(Regex("""^\d*\.?\d*$"""))
+                                        if (isValidNumberOrPrefix) {
+                                            amountText = input
+                                            amount = normalized.toBigDecimalOrNull() ?: BigDecimal.ZERO
+                                        }
+                                    }
+                                },
+                                textStyle = MaterialTheme.typography.headlineMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                ),
+                                cursorBrush = SolidColor(heroAccentColor),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Decimal,
+                                    imeAction = ImeAction.Next
+                                ),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        if (amountText.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    amountText = ""
+                                    amount = BigDecimal.ZERO
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Clear,
+                                    contentDescription = "Clear amount",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { showCalculator = !showCalculator },
+                            modifier = Modifier
+                                .size(32.dp)
+                                .then(
+                                    if (showCalculator) Modifier.background(
+                                        heroAccentColor.copy(alpha = 0.2f),
+                                        shape = CircleShape
+                                    ) else Modifier
+                                )
+                        ) {
+                            Icon(
+                                Icons.Default.Calculate,
+                                contentDescription = "Calculator",
+                                modifier = Modifier.size(20.dp),
+                                tint = if (showCalculator) heroAccentColor else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Calculator Keypad Drawer
                     AnimatedVisibility(
                         visible = showCalculator,
                         enter = fadeIn() + expandVertically(),
                         exit = fadeOut() + shrinkVertically()
                     ) {
                         Column(modifier = Modifier.padding(top = 4.dp)) {
-                            HorizontalDivider(modifier = Modifier.padding(bottom = 8.dp))
+                            HorizontalDivider(modifier = Modifier.padding(bottom = 6.dp), color = heroAccentColor.copy(alpha = 0.2f))
                             CalculatorKeypad(
                                 initialAmount = amount,
                                 onAmountChanged = { liveAmount ->
@@ -1121,43 +1144,68 @@ fun ExpenseEditScreen(
                             )
                         }
                     }
+                }
+            }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            // ==========================================
+            // 2. CORE DETAILS INSET GROUP CARD
+            // ==========================================
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
 
                     // Account Row
-                    Box {
+                    Box(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surface)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable { showAccountMenu = true }
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(selectedAccount?.color ?: android.graphics.Color.GRAY).copy(alpha = 0.2f)),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(12.dp)
+                                        .size(14.dp)
                                         .clip(CircleShape)
                                         .background(Color(selectedAccount?.color ?: android.graphics.Color.GRAY))
                                 )
-                                Spacer(Modifier.width(8.dp))
-                                Column {
-                                    Text(
-                                        text = if (selectedType == TransactionTypeOption.TRANSFER) stringResource(R.string.transfer_from_account) else stringResource(R.string.account),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        text = selectedAccount?.label ?: stringResource(R.string.account),
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                                    )
-                                }
                             }
-                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (selectedType == TransactionTypeOption.TRANSFER) stringResource(R.string.transfer_from_account) else stringResource(R.string.account),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = selectedAccount?.label ?: stringResource(R.string.account),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Icon(
+                                Icons.Default.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
 
                         DropdownMenu(
@@ -1192,123 +1240,164 @@ fun ExpenseEditScreen(
 
                     // Target Account for Transfers
                     if (selectedType == TransactionTypeOption.TRANSFER) {
-                        Column {
-                            Box {
-                                Row(
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { showTransferAccountMenu = true }
+                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.surface)
-                                        .border(
-                                            1.dp,
-                                            if (isSelfTransfer) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                                            RoundedCornerShape(12.dp)
-                                        )
-                                        .clickable { showTransferAccountMenu = true }
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(transferAccount?.color ?: android.graphics.Color.GRAY).copy(alpha = 0.2f)),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(12.dp)
-                                                .clip(CircleShape)
-                                                .background(Color(transferAccount?.color ?: android.graphics.Color.GRAY))
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Column {
-                                            Text(
-                                                text = stringResource(R.string.transfer_to_account),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            Text(
-                                                text = transferAccount?.label ?: stringResource(R.string.account),
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                                            )
-                                        }
-                                    }
-                                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(transferAccount?.color ?: android.graphics.Color.GRAY))
+                                    )
                                 }
-
-                                DropdownMenu(
-                                    expanded = showTransferAccountMenu,
-                                    onDismissRequest = { showTransferAccountMenu = false }
-                                ) {
-                                    accounts.filter { it.id != selectedAccountId }.forEach { account ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(10.dp)
-                                                            .clip(CircleShape)
-                                                            .background(Color(account.color))
-                                                    )
-                                                    Spacer(Modifier.width(8.dp))
-                                                    Text(account.label)
-                                                }
-                                            },
-                                            onClick = {
-                                                transferAccountId = account.id
-                                                showTransferAccountMenu = false
-                                            }
-                                        )
-                                    }
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.transfer_to_account),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = transferAccount?.label ?: stringResource(R.string.account),
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = if (isSelfTransfer) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                                    )
                                 }
-                            }
-                            if (isSelfTransfer) {
-                                Text(
-                                    text = "Transfer source and destination accounts must be different",
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                                Icon(
+                                    Icons.Default.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
+
+                            DropdownMenu(
+                                expanded = showTransferAccountMenu,
+                                onDismissRequest = { showTransferAccountMenu = false }
+                            ) {
+                                accounts.filter { it.id != selectedAccountId }.forEach { account ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(10.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color(account.color))
+                                                )
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(account.label)
+                                            }
+                                        },
+                                        onClick = {
+                                            transferAccountId = account.id
+                                            showTransferAccountMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        if (isSelfTransfer) {
+                            Text(
+                                text = "Transfer source and destination accounts must be different",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                            )
                         }
                     }
 
-                    // Payee / Payer Field with Autocomplete
+                    // Payee & Category Fields (Expense & Income)
                     if (selectedType != TransactionTypeOption.TRANSFER) {
-                        ExposedDropdownMenuBox(
-                            expanded = payeeMenuExpanded && filteredPayees.isNotEmpty(),
-                            onExpandedChange = { payeeMenuExpanded = it },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            OutlinedTextField(
-                                value = payeeText,
-                                onValueChange = {
-                                    payeeText = it
-                                    payeeMenuExpanded = it.isNotBlank()
-                                },
-                                label = {
-                                    Text(
-                                        if (selectedType == TransactionTypeOption.INCOME) stringResource(R.string.payer)
-                                        else stringResource(R.string.payee)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        // Payee Row with inline BasicTextField and Autocomplete Dropdown
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.Person,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.primary
                                     )
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(20.dp))
-                                },
-                                trailingIcon = {
-                                    if (payeeText.isNotBlank()) {
-                                        IconButton(onClick = {
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (selectedType == TransactionTypeOption.INCOME) stringResource(R.string.payer) else stringResource(R.string.payee),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                        if (payeeText.isEmpty()) {
+                                            Text(
+                                                text = if (selectedType == TransactionTypeOption.INCOME) "Who paid you?" else "Who did you pay?",
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                                )
+                                            )
+                                        }
+                                        BasicTextField(
+                                            value = payeeText,
+                                            onValueChange = {
+                                                payeeText = it
+                                                payeeMenuExpanded = it.isNotBlank()
+                                            },
+                                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            ),
+                                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                }
+                                if (payeeText.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = {
                                             payeeText = ""
                                             payeeMenuExpanded = false
-                                        }) {
-                                            Icon(Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(18.dp))
-                                        }
+                                        },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Clear,
+                                            contentDescription = "Clear payee",
+                                            modifier = Modifier.size(16.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, enabled = true)
-                                    .fillMaxWidth(),
-                                singleLine = true
-                            )
+                                }
+                            }
 
-                            ExposedDropdownMenu(
+                            // Autocomplete Dropdown
+                            DropdownMenu(
                                 expanded = payeeMenuExpanded && filteredPayees.isNotEmpty(),
                                 onDismissRequest = { payeeMenuExpanded = false },
                                 modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -1384,153 +1473,72 @@ fun ExpenseEditScreen(
                             }
                         }
 
-                        // UPI ID / VPA Field
-                        val isUpiMethod = availableMethods.find { it.id == selectedMethodId }?.label?.contains("UPI", ignoreCase = true) == true
-                        if (isUpiMethod || upiId.isNotBlank() || showUpiFieldManual) {
-                            OutlinedTextField(
-                                value = upiId,
-                                onValueChange = { upiId = it },
-                                label = { Text("UPI ID / VPA") },
-                                leadingIcon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_upi_rupee),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                },
-                                trailingIcon = {
-                                    if (upiId.isNotBlank()) {
-                                        IconButton(onClick = { upiId = "" }) {
-                                            Icon(Icons.Default.Clear, contentDescription = "Clear UPI ID", modifier = Modifier.size(18.dp))
-                                        }
-                                    }
-                                },
-                                placeholder = { Text("e.g. merchant@upi or number@bank") },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true
-                            )
-                        } else if (payeeText.isNotBlank()) {
+                        // Category Row
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp, horizontal = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { openCategoryPicker() }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                AssistChip(
-                                    onClick = { showUpiFieldManual = true },
-                                    label = { Text("Add UPI ID / VPA", style = MaterialTheme.typography.labelSmall) },
-                                    leadingIcon = {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_upi_rupee),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(14.dp),
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(8.dp)
+                                CategoryIconBadge(
+                                    icon = selectedCategoryIcon,
+                                    color = null,
+                                    type = if (selectedType == TransactionTypeOption.INCOME) FLAG_INCOME else FLAG_EXPENSE,
+                                    size = 32.dp
                                 )
-                            }
-                        }
-
-                        // Category Selection & Carousel
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            // 1. Selected Category Banner or "Select Category..." Action Card
-                            if (selectedCategoryId != null && selectedCategoryPath != null) {
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { openCategoryPicker() },
-                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        CategoryIconBadge(
-                                            icon = selectedCategoryIcon,
-                                            color = null,
-                                            type = if (selectedType == TransactionTypeOption.INCOME) FLAG_INCOME else FLAG_EXPENSE,
-                                            size = 32.dp
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = stringResource(R.string.category),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            Text(
-                                                text = selectedCategoryPath!!.replace(" : ", " > "),
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = {
-                                                selectedCategoryId = null
-                                                selectedCategoryPath = null
-                                                selectedCategoryIcon = null
-                                            },
-                                            modifier = Modifier.size(28.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Close,
-                                                contentDescription = "Clear category",
-                                                modifier = Modifier.size(16.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.category),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = selectedCategoryPath?.replace(" : ", " > ") ?: "Select Category...",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (selectedCategoryId != null) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (selectedCategoryId != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                            } else {
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { openCategoryPicker() },
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                if (selectedCategoryId != null) {
+                                    IconButton(
+                                        onClick = {
+                                            selectedCategoryId = null
+                                            selectedCategoryPath = null
+                                            selectedCategoryIcon = null
+                                        },
+                                        modifier = Modifier.size(28.dp)
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(32.dp)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Category,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(
-                                            text = "Select Category...",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.weight(1f)
-                                        )
                                         Icon(
-                                            Icons.Default.Search,
-                                            contentDescription = "Browse categories",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
+                                            Icons.Default.Close,
+                                            contentDescription = "Clear category",
+                                            modifier = Modifier.size(16.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
+                                } else {
+                                    Icon(
+                                        Icons.Default.Search,
+                                        contentDescription = "Browse categories",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                             }
 
-                            // 2. Quick Category Carousel
+                            // Quick Category Carousel (compact chips)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1553,24 +1561,25 @@ fun ExpenseEditScreen(
                                                 selectedCategoryIcon = cat.icon
                                             }
                                         },
-                                        label = { Text(cat.label, style = MaterialTheme.typography.labelMedium) },
+                                        label = { Text(cat.label, style = MaterialTheme.typography.labelSmall) },
                                         leadingIcon = {
                                             if (!cat.icon.isNullOrBlank()) {
                                                 org.totschnig.myexpenses.compose.Icon(
                                                     icon = cat.icon,
                                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else (cat.color?.let { Color(it) } ?: MaterialTheme.colorScheme.onSurfaceVariant),
-                                                    size = 14.sp,
-                                                    modifier = Modifier.size(16.dp)
+                                                    size = 12.sp,
+                                                    modifier = Modifier.size(14.dp)
                                                 )
                                             } else {
                                                 Icon(
                                                     Icons.Default.Category,
                                                     contentDescription = null,
-                                                    modifier = Modifier.size(14.dp)
+                                                    modifier = Modifier.size(12.dp)
                                                 )
                                             }
                                         },
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.height(28.dp),
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -1581,60 +1590,117 @@ fun ExpenseEditScreen(
                                 InputChip(
                                     selected = false,
                                     onClick = { openCategoryPicker() },
-                                    label = { Text("All Categories...", style = MaterialTheme.typography.labelMedium) },
+                                    label = { Text("All...", style = MaterialTheme.typography.labelSmall) },
                                     leadingIcon = {
-                                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(12.dp))
                                     },
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.height(28.dp)
                                 )
                             }
                         }
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                    // Timing & Payment Grid: Date & Time in a compact side-by-side row
+                    // Timing: Date & Time in compact side-by-side capsule pills
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
+                        Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surface)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-                                .clickable { showDatePicker = true }
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.DateRange, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                            Icon(
+                                Icons.Default.DateRange,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
-
+                        Spacer(Modifier.width(10.dp))
                         Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surface)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-                                .clickable { showTimePicker = true }
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                            )
+                            // Date Capsule Pill
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1.2f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { showDatePicker = true },
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        text = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+
+                            // Time Capsule Pill
+                            Surface(
+                                modifier = Modifier
+                                    .weight(0.8f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { showTimePicker = true },
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.Schedule,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
                         }
                     }
+                }
+            }
 
-                    // Payment Method & Reference # in a compact row
+            // ==========================================
+            // 3. METADATA & TRACKING INSET GROUP CARD
+            // ==========================================
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+
+                    // Payment Method Row
                     val filteredMethods = remember(availableMethods, selectedAccount, selectedType) {
                         availableMethods.filter { method ->
                             val matchesAccount = selectedAccount == null || (
@@ -1654,110 +1720,250 @@ fun ExpenseEditScreen(
                             matchesAccount && matchesType
                         }
                     }
+                    val currentMethod = availableMethods.find { it.id == selectedMethodId }
+                    val methodLabel = currentMethod?.label ?: stringResource(R.string.none)
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val currentMethod = availableMethods.find { it.id == selectedMethodId }
-                        val methodLabel = currentMethod?.label ?: stringResource(R.string.method)
-                        Box(modifier = Modifier.weight(1f)) {
-                            Row(
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showMethodMenu = true }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.surface)
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-                                    .clickable { showMethodMenu = true }
-                                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f, fill = false)) {
-                                    Icon(Icons.Default.Payment, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = methodLabel,
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-
-                            DropdownMenu(
-                                expanded = showMethodMenu,
-                                onDismissRequest = { showMethodMenu = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.none)) },
-                                    onClick = {
-                                        selectedMethodId = null
-                                        showMethodMenu = false
-                                    }
-                                )
-                                filteredMethods.forEach { method ->
-                                    DropdownMenuItem(
-                                        text = { Text(method.label) },
-                                        onClick = {
-                                            selectedMethodId = method.id
-                                            showMethodMenu = false
-                                        }
-                                    )
-                                }
-                                if (currentMethod != null && filteredMethods.none { it.id == currentMethod.id }) {
-                                    DropdownMenuItem(
-                                        text = { Text("${currentMethod.label} (${stringResource(R.string.unmapped)})") },
-                                        onClick = {
-                                            selectedMethodId = currentMethod.id
-                                            showMethodMenu = false
-                                        }
-                                    )
-                                }
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                                DropdownMenuItem(
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Default.Settings,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    },
-                                    text = {
-                                        Text(
-                                            stringResource(R.string.pref_manage_methods_title),
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-                                        )
-                                    },
-                                    onClick = {
-                                        showMethodMenu = false
-                                        context.startActivity(Intent(context, org.totschnig.myexpenses.activity.ManageMethods::class.java))
-                                    }
+                                Icon(
+                                    Icons.Default.Payment,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.method),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = methodLabel,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Icon(
+                                Icons.Default.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
 
-                        // Reference Number / UTR Field
-                        if (selectedType != TransactionTypeOption.TRANSFER) {
-                            OutlinedTextField(
-                                value = referenceNumber,
-                                onValueChange = { referenceNumber = it },
-                                placeholder = { Text("Ref / UTR #", style = MaterialTheme.typography.bodySmall) },
+                        DropdownMenu(
+                            expanded = showMethodMenu,
+                            onDismissRequest = { showMethodMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.none)) },
+                                onClick = {
+                                    selectedMethodId = null
+                                    showMethodMenu = false
+                                }
+                            )
+                            filteredMethods.forEach { method ->
+                                DropdownMenuItem(
+                                    text = { Text(method.label) },
+                                    onClick = {
+                                        selectedMethodId = method.id
+                                        showMethodMenu = false
+                                    }
+                                )
+                            }
+                            if (currentMethod != null && filteredMethods.none { it.id == currentMethod.id }) {
+                                DropdownMenuItem(
+                                    text = { Text("${currentMethod.label} (${stringResource(R.string.unmapped)})") },
+                                    onClick = {
+                                        selectedMethodId = currentMethod.id
+                                        showMethodMenu = false
+                                    }
+                                )
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            DropdownMenuItem(
                                 leadingIcon = {
-                                    Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(
+                                        Icons.Default.Settings,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
                                 },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f),
-                                singleLine = true
+                                text = {
+                                    Text(
+                                        stringResource(R.string.pref_manage_methods_title),
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                                    )
+                                },
+                                onClick = {
+                                    showMethodMenu = false
+                                    context.startActivity(Intent(context, org.totschnig.myexpenses.activity.ManageMethods::class.java))
+                                }
                             )
                         }
                     }
 
-                    // Tracking & Tags in a unified FlowRow
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // UPI ID / VPA Dedicated Row
+                    if (selectedType != TransactionTypeOption.TRANSFER) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF00796B).copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_upi_rupee),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = Color(0xFF00796B)
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "UPI ID / VPA",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    if (upiId.isEmpty()) {
+                                        Text(
+                                            text = "e.g. username@okhdfcbank",
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                            )
+                                        )
+                                    }
+                                    BasicTextField(
+                                        value = upiId,
+                                        onValueChange = { upiId = it },
+                                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        ),
+                                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                            if (upiId.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { upiId = "" },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Clear,
+                                        contentDescription = "Clear UPI ID",
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Reference Number / UTR Dedicated Row
+                    if (selectedType != TransactionTypeOption.TRANSFER) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF5D4037).copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ReceiptLong,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = Color(0xFF5D4037)
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Ref / UTR Number",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    if (referenceNumber.isEmpty()) {
+                                        Text(
+                                            text = "e.g. 432890123891",
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                            )
+                                        )
+                                    }
+                                    BasicTextField(
+                                        value = referenceNumber,
+                                        onValueChange = { referenceNumber = it },
+                                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        ),
+                                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                            if (referenceNumber.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { referenceNumber = "" },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Clear,
+                                        contentDescription = "Clear reference number",
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Tracking & Tags Row
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp, horizontal = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         Text(
                             text = "Tracking & Tags",
                             style = MaterialTheme.typography.labelSmall,
@@ -1788,7 +1994,8 @@ fun ExpenseEditScreen(
                                         selectedContainerColor = Color(0xFFE1F5FE),
                                         selectedLabelColor = Color(0xFF0277BD)
                                     ),
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.height(28.dp)
                                 )
                             } else {
                                 InputChip(
@@ -1796,9 +2003,10 @@ fun ExpenseEditScreen(
                                     onClick = { showTripDialog = true },
                                     label = { Text("📍 Link Trip", style = MaterialTheme.typography.labelSmall) },
                                     leadingIcon = {
-                                        Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color(0xFF0288D1))
+                                        Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(12.dp), tint = Color(0xFF0288D1))
                                     },
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.height(28.dp)
                                 )
                             }
 
@@ -1837,7 +2045,8 @@ fun ExpenseEditScreen(
                                             selectedLabelColor = if (isSettled) Color(0xFF2E7D32) else Color(0xFFE65100),
                                             selectedTrailingIconColor = if (isSettled) Color(0xFF2E7D32) else Color(0xFFE65100)
                                         ),
-                                        shape = RoundedCornerShape(10.dp)
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.height(28.dp)
                                     )
                                 } else {
                                     FilterChip(
@@ -1851,7 +2060,8 @@ fun ExpenseEditScreen(
                                             containerColor = MaterialTheme.colorScheme.surface,
                                             labelColor = Color(0xFFE65100)
                                         ),
-                                        shape = RoundedCornerShape(10.dp)
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.height(28.dp)
                                     )
                                 }
                             }
@@ -1895,7 +2105,8 @@ fun ExpenseEditScreen(
                                             selectedLabelColor = Color(0xFF2E7D32),
                                             selectedTrailingIconColor = Color(0xFF2E7D32)
                                         ),
-                                        shape = RoundedCornerShape(10.dp)
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.height(28.dp)
                                     )
                                 } else if (pendingRefunds.isNotEmpty()) {
                                     FilterChip(
@@ -1919,7 +2130,8 @@ fun ExpenseEditScreen(
                                             containerColor = Color(0xFFF1F8E9),
                                             labelColor = Color(0xFF2E7D32)
                                         ),
-                                        shape = RoundedCornerShape(10.dp)
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.height(28.dp)
                                     )
                                 }
                             }
@@ -1939,7 +2151,8 @@ fun ExpenseEditScreen(
                                             modifier = Modifier.size(12.dp)
                                         )
                                     },
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.height(28.dp)
                                 )
                             }
 
@@ -1950,42 +2163,221 @@ fun ExpenseEditScreen(
                                 leadingIcon = {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(12.dp))
                                 },
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.height(28.dp)
                             )
                         }
                     }
 
-                    // Notes / Comment Field
-                    OutlinedTextField(
-                        value = comment,
-                        onValueChange = { comment = it },
-                        label = { Text(stringResource(R.string.notes)) },
-                        leadingIcon = {
-                            Icon(Icons.AutoMirrored.Filled.Notes, contentDescription = null, modifier = Modifier.size(18.dp))
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 1,
-                        maxLines = 3
-                    )
-
-                    // Receipt / Attachment Section
-                    AttachmentSection(
-                        attachments = attachments,
-                        onAttachCamera = launchCamera,
-                        onAttachGallery = launchGallery,
-                        onAttachDocument = launchDocument,
-                        onRemove = { removedUri ->
-                            attachments = attachments - removedUri
-                            pictureUri = attachments.firstOrNull()
+                    // Notes / Comment Row
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.Notes,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                    )
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.notes),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Box(modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                                if (comment.isEmpty()) {
+                                    Text(
+                                        text = "Add note or description...",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                        )
+                                    )
+                                }
+                                BasicTextField(
+                                    value = comment,
+                                    onValueChange = { comment = it },
+                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    minLines = 1,
+                                    maxLines = 3,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                        if (comment.isNotEmpty()) {
+                            IconButton(
+                                onClick = { comment = "" },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Clear,
+                                    contentDescription = "Clear notes",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    // Attachments Row (Square Strip)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp, horizontal = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Attachments",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        AttachmentSquareStrip(
+                            attachments = attachments,
+                            onAddAttachment = { showAttachmentSourceDialog = true },
+                            onRemove = { removedUri ->
+                                attachments = attachments - removedUri
+                                pictureUri = attachments.firstOrNull()
+                            }
+                        )
+                    }
                 }
             }
 
             Spacer(Modifier.height(8.dp))
         }
     }
+
+    // Attachment Source Modal Bottom Sheet
+    if (showAttachmentSourceDialog) {
+        ModalBottomSheet(
+            onDismissRequest = { showAttachmentSourceDialog = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Add Attachment",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            showAttachmentSourceDialog = false
+                            launchCamera()
+                        }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_menu_camera),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Text(
+                            text = "Take Photo",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                        Text(
+                            text = "Use device camera to snap receipt",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            showAttachmentSourceDialog = false
+                            launchGallery()
+                        }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Image,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Text(
+                            text = "Choose from Gallery",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                        Text(
+                            text = "Select photos from your gallery",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            showAttachmentSourceDialog = false
+                            launchDocument()
+                        }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Description,
+                        contentDescription = null,
+                        tint = Color(0xFFD32F2F),
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Text(
+                            text = "PDF / Document",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                        Text(
+                            text = "Select PDF bills, statements or files",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
 
     // DatePicker Dialog
     if (showDatePicker) {
@@ -2604,283 +2996,180 @@ private fun CategoryTreeNodeRow(
 }
 
 @Composable
-fun AttachmentSection(
+fun AttachmentSquareStrip(
     attachments: List<Uri>,
-    onAttachCamera: () -> Unit,
-    onAttachGallery: () -> Unit,
-    onAttachDocument: () -> Unit,
+    onAddAttachment: () -> Unit,
     onRemove: (Uri) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        if (attachments.isNotEmpty()) {
-            attachments.forEach { uri ->
-                val normalizedUri = remember(uri) {
-                    try {
-                        org.totschnig.myexpenses.util.AppDirHelper.ensureContentUri(uri, context)
-                    } catch (_: Exception) {
-                        uri
-                    }
+        attachments.forEach { uri ->
+            val normalizedUri = remember(uri) {
+                try {
+                    org.totschnig.myexpenses.util.AppDirHelper.ensureContentUri(uri, context)
+                } catch (_: Exception) {
+                    uri
                 }
-                val mimeType = remember(normalizedUri) {
-                    try {
-                        context.contentResolver.getType(normalizedUri)
-                            ?: org.totschnig.myexpenses.util.io.getMimeType(normalizedUri.lastPathSegment ?: "")
-                            ?: "image/*"
-                    } catch (_: Exception) {
-                        "image/*"
-                    }
+            }
+            val mimeType = remember(normalizedUri) {
+                try {
+                    context.contentResolver.getType(normalizedUri)
+                        ?: org.totschnig.myexpenses.util.io.getMimeType(normalizedUri.lastPathSegment ?: "")
+                        ?: "image/*"
+                } catch (_: Exception) {
+                    "image/*"
                 }
-                val isImage = mimeType.startsWith("image")
-                val fileName = remember(normalizedUri) {
-                    normalizedUri.lastPathSegment?.substringAfterLast('/') ?: "Attachment"
-                }
+            }
+            val isImage = mimeType.startsWith("image")
 
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (isImage) MaterialTheme.colorScheme.surfaceContainerHighest else Color(0xFFFFEBEE))
+                    .border(
+                        1.dp,
+                        if (isImage) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f) else Color(0xFFFFCDD2),
+                        RoundedCornerShape(8.dp)
+                    )
+                    .clickable {
+                        try {
+                            val viewIntent = SystemViewIntentProvider().getViewIntent(context, normalizedUri, mimeType)
+                            context.startActivity(viewIntent)
+                        } catch (e: Exception) {
+                            Timber.e(e, "Failed to open attachment viewer")
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                if (isImage) {
+                    var thumbnail by remember(normalizedUri) { mutableStateOf<Bitmap?>(null) }
+                    var isLoading by remember(normalizedUri) { mutableStateOf(true) }
+
+                    LaunchedEffect(normalizedUri) {
+                        isLoading = true
+                        withContext(Dispatchers.IO) {
                             try {
-                                val viewIntent = SystemViewIntentProvider().getViewIntent(context, normalizedUri, mimeType)
-                                context.startActivity(viewIntent)
-                            } catch (e: Exception) {
-                                Timber.e(e, "Failed to open attachment viewer")
-                            }
-                        },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Thumbnail or Document Icon
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (isImage) {
-                                var thumbnail by remember(normalizedUri) { mutableStateOf<Bitmap?>(null) }
-                                var isLoading by remember(normalizedUri) { mutableStateOf(true) }
-
-                                LaunchedEffect(normalizedUri) {
-                                    isLoading = true
-                                    withContext(Dispatchers.IO) {
-                                        try {
-                                            val decoded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                                                val source = ImageDecoder.createSource(context.contentResolver, normalizedUri)
-                                                ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
-                                                    decoder.setTargetSampleSize(4)
-                                                }
-                                            } else {
-                                                context.contentResolver.openInputStream(normalizedUri)?.use {
-                                                    BitmapFactory.decodeStream(it)
-                                                }
-                                            }
-                                            thumbnail = decoded
-                                        } catch (_: Exception) {
-                                            try {
-                                                val file = PictureDirHelper.getFileForUri(context, normalizedUri)
-                                                if (file.exists() && file.length() > 0) {
-                                                    thumbnail = BitmapFactory.decodeFile(file.absolutePath)
-                                                }
-                                            } catch (_: Exception) {}
-                                        } finally {
-                                            isLoading = false
-                                        }
+                                val decoded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                    val source = ImageDecoder.createSource(context.contentResolver, normalizedUri)
+                                    ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                                        decoder.setTargetSampleSize(4)
+                                    }
+                                } else {
+                                    context.contentResolver.openInputStream(normalizedUri)?.use {
+                                        BitmapFactory.decodeStream(it)
                                     }
                                 }
-
-                                when {
-                                    isLoading -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                    thumbnail != null -> Image(
-                                        bitmap = thumbnail!!.asImageBitmap(),
-                                        contentDescription = "Receipt thumbnail",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                    else -> Icon(
-                                        imageVector = Icons.Default.Image,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.Description,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(28.dp)
-                                )
+                                thumbnail = decoded
+                            } catch (_: Exception) {
+                                try {
+                                    val file = PictureDirHelper.getFileForUri(context, normalizedUri)
+                                    if (file.exists() && file.length() > 0) {
+                                        thumbnail = BitmapFactory.decodeFile(file.absolutePath)
+                                    }
+                                } catch (_: Exception) {}
+                            } finally {
+                                isLoading = false
                             }
-                        }
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        // Text info
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    if (isImage) Icons.AutoMirrored.Filled.ReceiptLong else Icons.Default.Description,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = if (isImage) "Receipt Image" else fileName,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = if (isImage) "Tap to view full screen" else "Tap to open document",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        // Remove action
-                        IconButton(onClick = { onRemove(uri) }) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Remove attachment",
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.error
-                            )
                         }
                     }
-                }
-            }
 
-            // Compact Add Buttons below list
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilledTonalButton(
-                    onClick = onAttachCamera,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.height(32.dp).weight(1f)
-                ) {
-                    Icon(painterResource(id = R.drawable.ic_menu_camera), contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Camera", style = MaterialTheme.typography.labelSmall)
-                }
-                FilledTonalButton(
-                    onClick = onAttachGallery,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.height(32.dp).weight(1f)
-                ) {
-                    Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Gallery", style = MaterialTheme.typography.labelSmall)
-                }
-                FilledTonalButton(
-                    onClick = onAttachDocument,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.height(32.dp).weight(1f)
-                ) {
-                    Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Doc", style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        } else {
-            // Empty state: Card with 3 buttons
-            OutlinedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.outlinedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
-                ),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_attachment),
+                    when {
+                        isLoading -> CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        thumbnail != null -> Image(
+                            bitmap = thumbnail!!.asImageBitmap(),
+                            contentDescription = "Receipt thumbnail",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        else -> Icon(
+                            imageVector = Icons.Default.Image,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Attach Receipt / Document",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        FilledTonalButton(
-                            onClick = onAttachCamera,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.height(34.dp).weight(1f)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_menu_camera),
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                        Icon(
+                            imageVector = Icons.Default.Description,
+                            contentDescription = "PDF Document",
+                            tint = Color(0xFFD32F2F),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = "PDF",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFD32F2F)
                             )
-                            Spacer(Modifier.width(4.dp))
-                            Text("Camera", style = MaterialTheme.typography.labelMedium)
-                        }
-
-                        FilledTonalButton(
-                            onClick = onAttachGallery,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.height(34.dp).weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Image,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text("Gallery", style = MaterialTheme.typography.labelMedium)
-                        }
-
-                        FilledTonalButton(
-                            onClick = onAttachDocument,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.height(34.dp).weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Description,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text("Doc", style = MaterialTheme.typography.labelMedium)
-                        }
+                        )
                     }
                 }
+
+                // Tiny remove badge on top-right
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(2.dp)
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.65f))
+                        .clickable { onRemove(uri) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Remove attachment",
+                        tint = Color.White,
+                        modifier = Modifier.size(10.dp)
+                    )
+                }
             }
+        }
+
+        // Add attachment [+] square tile
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .border(
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    RoundedCornerShape(8.dp)
+                )
+                .clickable(onClick = onAddAttachment),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = "Add attachment",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+
+        if (attachments.isEmpty()) {
+            Text(
+                text = "Add receipt or PDF",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .clickable(onClick = onAddAttachment)
+                    .padding(start = 4.dp)
+            )
         }
     }
 }
