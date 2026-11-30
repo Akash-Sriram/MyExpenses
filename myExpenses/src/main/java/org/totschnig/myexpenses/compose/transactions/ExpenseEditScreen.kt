@@ -3099,7 +3099,7 @@ fun AttachmentSquareStrip(
                     }
                 } else {
                     Column(
-                        horizontalAlignment = Alignment.CenterVertically,
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
                         Icon(
