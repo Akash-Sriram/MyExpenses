@@ -35,6 +35,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.RectangleShape
@@ -199,7 +200,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -449,6 +450,9 @@ fun ExpenseEditScreen(
     var referenceNumber by rememberSaveable {
         mutableStateOf(initialData?.referenceNumber ?: "")
     }
+    var showManualReference by rememberSaveable {
+        mutableStateOf(false)
+    }
     var attachments by rememberSaveable(stateSaver = UriListSaver) {
         mutableStateOf(
             if (initialData?.allAttachments?.isNotEmpty() == true) {
@@ -605,13 +609,7 @@ fun ExpenseEditScreen(
     var showTransferAccountMenu by remember { mutableStateOf(false) }
     var showMethodMenu by remember { mutableStateOf(false) }
 
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    )
-    val timePickerState = rememberTimePickerState(
-        initialHour = time.hour,
-        initialMinute = time.minute
-    )
+    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     val isTransfer = selectedType == TransactionTypeOption.TRANSFER
     val isSelfTransfer = isTransfer && (selectedAccountId == transferAccountId)
@@ -772,9 +770,15 @@ fun ExpenseEditScreen(
                                     if (trip.status == "ACTIVE") {
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = Color(0xFFE8F5E9)
+                                            color = if (isDarkTheme) Color(0xFF1B3A24) else Color(0xFFE8F5E9)
                                         ) {
-                                            Text("ACTIVE", color = Color(0xFF2E7D32), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                            Text(
+                                                "ACTIVE",
+                                                color = if (isDarkTheme) Color(0xFF81C784) else Color(0xFF2E7D32),
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
                                         }
                                     }
                                 }
@@ -857,7 +861,7 @@ fun ExpenseEditScreen(
                                         text = currencyFormatter.formatMoney(claim.expectedAmount),
                                         fontWeight = FontWeight.Bold,
                                         style = MaterialTheme.typography.bodyLarge,
-                                        color = Color(0xFF2E7D32)
+                                        color = if (isDarkTheme) Color(0xFF81C784) else Color(0xFF2E7D32)
                                     )
                                 }
                             }
@@ -952,21 +956,21 @@ fun ExpenseEditScreen(
             // 1. HERO AMOUNT SECTION (Dynamic Semantic Card)
             // ==========================================
             val heroBgColor = when (selectedType) {
-                TransactionTypeOption.INCOME -> Color(0xFFE8F5E9)   // soft emerald
-                TransactionTypeOption.EXPENSE -> Color(0xFFFFF3E0)  // soft warm terracotta
-                TransactionTypeOption.TRANSFER -> Color(0xFFE3F2FD) // soft cobalt
+                TransactionTypeOption.INCOME -> if (isDarkTheme) Color(0xFF16291D) else Color(0xFFE8F5E9)
+                TransactionTypeOption.EXPENSE -> if (isDarkTheme) Color(0xFF2C1B15) else Color(0xFFFFF3E0)
+                TransactionTypeOption.TRANSFER -> if (isDarkTheme) Color(0xFF152436) else Color(0xFFE3F2FD)
             }
             val heroAccentColor = when (selectedType) {
-                TransactionTypeOption.INCOME -> Color(0xFF2E7D32)
-                TransactionTypeOption.EXPENSE -> Color(0xFFE65100)
-                TransactionTypeOption.TRANSFER -> Color(0xFF1565C0)
+                TransactionTypeOption.INCOME -> if (isDarkTheme) Color(0xFF81C784) else Color(0xFF2E7D32)
+                TransactionTypeOption.EXPENSE -> if (isDarkTheme) Color(0xFFFFAB91) else Color(0xFFE65100)
+                TransactionTypeOption.TRANSFER -> if (isDarkTheme) Color(0xFF90CAF9) else Color(0xFF1565C0)
             }
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 color = heroBgColor,
-                border = BorderStroke(1.dp, heroAccentColor.copy(alpha = 0.25f))
+                border = BorderStroke(1.dp, heroAccentColor.copy(alpha = if (isDarkTheme) 0.35f else 0.25f))
             ) {
                 Column(
                     modifier = Modifier
@@ -979,6 +983,11 @@ fun ExpenseEditScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         TransactionTypeOption.entries.forEachIndexed { index, option ->
+                            val optionActiveBorder = when (option) {
+                                TransactionTypeOption.EXPENSE -> if (isDarkTheme) Color(0xFFFFAB91) else Color(0xFFD84315)
+                                TransactionTypeOption.INCOME -> if (isDarkTheme) Color(0xFF81C784) else Color(0xFF2E7D32)
+                                TransactionTypeOption.TRANSFER -> if (isDarkTheme) Color(0xFF90CAF9) else Color(0xFF1565C0)
+                            }.copy(alpha = if (isDarkTheme) 0.55f else 0.4f)
                             SegmentedButton(
                                 shape = SegmentedButtonDefaults.itemShape(index = index, count = TransactionTypeOption.entries.size),
                                 onClick = {
@@ -998,16 +1007,19 @@ fun ExpenseEditScreen(
                                 selected = selectedType == option,
                                 colors = SegmentedButtonDefaults.colors(
                                     activeContainerColor = when (option) {
-                                        TransactionTypeOption.EXPENSE -> Color(0xFFFFCCBC)
-                                        TransactionTypeOption.INCOME -> Color(0xFFC8E6C9)
-                                        TransactionTypeOption.TRANSFER -> Color(0xFFBBDEFB)
+                                        TransactionTypeOption.EXPENSE -> if (isDarkTheme) Color(0xFF4A251B) else Color(0xFFFFCCBC)
+                                        TransactionTypeOption.INCOME -> if (isDarkTheme) Color(0xFF1E3F29) else Color(0xFFC8E6C9)
+                                        TransactionTypeOption.TRANSFER -> if (isDarkTheme) Color(0xFF1B3552) else Color(0xFFBBDEFB)
                                     },
                                     activeContentColor = when (option) {
-                                        TransactionTypeOption.EXPENSE -> Color(0xFFD84315)
-                                        TransactionTypeOption.INCOME -> Color(0xFF2E7D32)
-                                        TransactionTypeOption.TRANSFER -> Color(0xFF1565C0)
+                                        TransactionTypeOption.EXPENSE -> if (isDarkTheme) Color(0xFFFFAB91) else Color(0xFFD84315)
+                                        TransactionTypeOption.INCOME -> if (isDarkTheme) Color(0xFF81C784) else Color(0xFF2E7D32)
+                                        TransactionTypeOption.TRANSFER -> if (isDarkTheme) Color(0xFF90CAF9) else Color(0xFF1565C0)
                                     },
-                                    inactiveContainerColor = Color.Transparent
+                                    inactiveContainerColor = Color.Transparent,
+                                    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    activeBorderColor = optionActiveBorder,
+                                    inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant
                                 ),
                                 modifier = Modifier.height(34.dp)
                             ) {
@@ -1324,8 +1336,17 @@ fun ExpenseEditScreen(
                     // Payee & Category Fields (Expense & Income)
                     if (selectedType != TransactionTypeOption.TRANSFER) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                        // Payee Row with inline BasicTextField and Autocomplete Dropdown
-                        Box(modifier = Modifier.fillMaxWidth()) {
+                        // Payee Row with inline BasicTextField and non-focus-stealing Autocomplete Dropdown
+                        val payeeSuggestionsExpanded = payeeMenuExpanded && filteredPayees.isNotEmpty()
+                        ExposedDropdownMenuBox(
+                            expanded = payeeSuggestionsExpanded,
+                            onExpandedChange = { shouldExpand ->
+                                if (shouldExpand) {
+                                    payeeMenuExpanded = true
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1347,7 +1368,11 @@ fun ExpenseEditScreen(
                                     )
                                 }
                                 Spacer(Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                                ) {
                                     Text(
                                         text = if (selectedType == TransactionTypeOption.INCOME) stringResource(R.string.payer) else stringResource(R.string.payee),
                                         style = MaterialTheme.typography.labelSmall,
@@ -1396,11 +1421,13 @@ fun ExpenseEditScreen(
                                 }
                             }
 
-                            // Autocomplete Dropdown
-                            DropdownMenu(
-                                expanded = payeeMenuExpanded && filteredPayees.isNotEmpty(),
+                            // Floating Autocomplete Dropdown (non-focus-stealing via PrimaryEditable anchor)
+                            ExposedDropdownMenu(
+                                expanded = payeeSuggestionsExpanded,
                                 onDismissRequest = { payeeMenuExpanded = false },
-                                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                modifier = Modifier
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .heightIn(max = 240.dp)
                             ) {
                                 filteredPayees.forEach { party ->
                                     DropdownMenuItem(
@@ -1775,6 +1802,7 @@ fun ExpenseEditScreen(
                                 text = { Text(stringResource(R.string.none)) },
                                 onClick = {
                                     selectedMethodId = null
+                                    showManualReference = false
                                     showMethodMenu = false
                                 }
                             )
@@ -1783,6 +1811,7 @@ fun ExpenseEditScreen(
                                     text = { Text(method.label) },
                                     onClick = {
                                         selectedMethodId = method.id
+                                        showManualReference = false
                                         showMethodMenu = false
                                     }
                                 )
@@ -1792,6 +1821,7 @@ fun ExpenseEditScreen(
                                     text = { Text("${currentMethod.label} (${stringResource(R.string.unmapped)})") },
                                     onClick = {
                                         selectedMethodId = currentMethod.id
+                                        showManualReference = false
                                         showMethodMenu = false
                                     }
                                 )
@@ -1820,8 +1850,32 @@ fun ExpenseEditScreen(
                         }
                     }
 
+                    val isUpiMethod = currentMethod?.icon == "mobile" ||
+                        currentMethod?.label?.contains("UPI", ignoreCase = true) == true
+                    val isCashMethod = currentMethod?.icon == "money-bill" ||
+                        currentMethod?.label?.equals("Cash", ignoreCase = true) == true
+                    val isElectronicOrNumberedMethod = currentMethod != null && !isCashMethod && (
+                        currentMethod.isNumbered ||
+                            currentMethod.icon in setOf("mobile", "globe", "credit-card", "money-check", "up-long", "down-long", "rotate") ||
+                            currentMethod.label.contains("UPI", ignoreCase = true) ||
+                            currentMethod.label.contains("Card", ignoreCase = true) ||
+                            currentMethod.label.contains("Bank", ignoreCase = true) ||
+                            currentMethod.label.contains("Net", ignoreCase = true) ||
+                            currentMethod.label.contains("Cheque", ignoreCase = true) ||
+                            currentMethod.label.contains("Check", ignoreCase = true) ||
+                            currentMethod.label.contains("Debit", ignoreCase = true) ||
+                            currentMethod.label.contains("Deposit", ignoreCase = true)
+                        )
+                    val showUpiRow = selectedType != TransactionTypeOption.TRANSFER &&
+                        (isUpiMethod || upiId.isNotBlank())
+                    val showReferenceRow = selectedType != TransactionTypeOption.TRANSFER &&
+                        (isElectronicOrNumberedMethod || referenceNumber.isNotBlank() || showManualReference)
+
+                    val upiBadgeTint = if (isDarkTheme) Color(0xFF4DB6AC) else Color(0xFF00796B)
+                    val refBadgeTint = if (isDarkTheme) Color(0xFFBCAAA4) else Color(0xFF5D4037)
+
                     // UPI ID / VPA Dedicated Row
-                    if (selectedType != TransactionTypeOption.TRANSFER) {
+                    if (showUpiRow) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                         Row(
                             modifier = Modifier
@@ -1833,14 +1887,14 @@ fun ExpenseEditScreen(
                                 modifier = Modifier
                                     .size(32.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF00796B).copy(alpha = 0.12f)),
+                                    .background(upiBadgeTint.copy(alpha = 0.14f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_upi_rupee),
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
-                                    tint = Color(0xFF00796B)
+                                    tint = upiBadgeTint
                                 )
                             }
                             Spacer(Modifier.width(10.dp))
@@ -1889,7 +1943,7 @@ fun ExpenseEditScreen(
                     }
 
                     // Reference Number / UTR Dedicated Row
-                    if (selectedType != TransactionTypeOption.TRANSFER) {
+                    if (showReferenceRow) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                         Row(
                             modifier = Modifier
@@ -1901,14 +1955,14 @@ fun ExpenseEditScreen(
                                 modifier = Modifier
                                     .size(32.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF5D4037).copy(alpha = 0.12f)),
+                                    .background(refBadgeTint.copy(alpha = 0.14f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ReceiptLong,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
-                                    tint = Color(0xFF5D4037)
+                                    tint = refBadgeTint
                                 )
                             }
                             Spacer(Modifier.width(10.dp))
@@ -1975,6 +2029,8 @@ fun ExpenseEditScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             // Trip / Event Chip
+                            val tripSelectedBg = if (isDarkTheme) Color(0xFF12324A) else Color(0xFFE1F5FE)
+                            val tripSelectedFg = if (isDarkTheme) Color(0xFF81D4FA) else Color(0xFF0277BD)
                             if (selectedEventId != null) {
                                 InputChip(
                                     selected = true,
@@ -1991,8 +2047,9 @@ fun ExpenseEditScreen(
                                         )
                                     },
                                     colors = InputChipDefaults.inputChipColors(
-                                        selectedContainerColor = Color(0xFFE1F5FE),
-                                        selectedLabelColor = Color(0xFF0277BD)
+                                        selectedContainerColor = tripSelectedBg,
+                                        selectedLabelColor = tripSelectedFg,
+                                        selectedTrailingIconColor = tripSelectedFg
                                     ),
                                     shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier.height(28.dp)
@@ -2003,8 +2060,24 @@ fun ExpenseEditScreen(
                                     onClick = { showTripDialog = true },
                                     label = { Text("📍 Link Trip", style = MaterialTheme.typography.labelSmall) },
                                     leadingIcon = {
-                                        Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(12.dp), tint = Color(0xFF0288D1))
+                                        Icon(
+                                            Icons.Default.Place,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(12.dp),
+                                            tint = if (isDarkTheme) Color(0xFF4FC3F7) else Color(0xFF0288D1)
+                                        )
                                     },
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.height(28.dp)
+                                )
+                            }
+
+                            // Optional on-demand Reference Number trigger for Cash / None
+                            if (selectedType != TransactionTypeOption.TRANSFER && !showReferenceRow) {
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { showManualReference = true },
+                                    label = { Text("+ Add Ref #", style = MaterialTheme.typography.labelSmall) },
                                     shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier.height(28.dp)
                                 )
@@ -2018,6 +2091,10 @@ fun ExpenseEditScreen(
                                 val formattedRefundAmt = if (displayMinor > 0) {
                                     " (${currencyFormatter.formatMoney(Money(currentCurrency, displayMinor))})"
                                 } else ""
+                                val refundGreenBg = if (isDarkTheme) Color(0xFF1B3A24) else Color(0xFFE8F5E9)
+                                val refundGreenFg = if (isDarkTheme) Color(0xFF81C784) else Color(0xFF2E7D32)
+                                val refundOrangeBg = if (isDarkTheme) Color(0xFF3E2415) else Color(0xFFFFF3E0)
+                                val refundOrangeFg = if (isDarkTheme) Color(0xFFFFB74D) else Color(0xFFE65100)
 
                                 if (awaitingRefund) {
                                     InputChip(
@@ -2041,9 +2118,9 @@ fun ExpenseEditScreen(
                                             )
                                         },
                                         colors = InputChipDefaults.inputChipColors(
-                                            selectedContainerColor = if (isSettled) Color(0xFFE8F5E9) else Color(0xFFFFF3E0),
-                                            selectedLabelColor = if (isSettled) Color(0xFF2E7D32) else Color(0xFFE65100),
-                                            selectedTrailingIconColor = if (isSettled) Color(0xFF2E7D32) else Color(0xFFE65100)
+                                            selectedContainerColor = if (isSettled) refundGreenBg else refundOrangeBg,
+                                            selectedLabelColor = if (isSettled) refundGreenFg else refundOrangeFg,
+                                            selectedTrailingIconColor = if (isSettled) refundGreenFg else refundOrangeFg
                                         ),
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier.height(28.dp)
@@ -2054,11 +2131,11 @@ fun ExpenseEditScreen(
                                         onClick = { awaitingRefund = true },
                                         label = { Text("⏳ Track Refund", style = MaterialTheme.typography.labelSmall) },
                                         leadingIcon = {
-                                            Icon(Icons.Default.HourglassTop, contentDescription = null, modifier = Modifier.size(12.dp), tint = Color(0xFFE65100))
+                                            Icon(Icons.Default.HourglassTop, contentDescription = null, modifier = Modifier.size(12.dp), tint = refundOrangeFg)
                                         },
                                         colors = FilterChipDefaults.filterChipColors(
                                             containerColor = MaterialTheme.colorScheme.surface,
-                                            labelColor = Color(0xFFE65100)
+                                            labelColor = refundOrangeFg
                                         ),
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier.height(28.dp)
@@ -2076,6 +2153,8 @@ fun ExpenseEditScreen(
                                 val formattedRefundAmt = if (displayMinor != null && displayMinor > 0) {
                                     " (${currencyFormatter.formatMoney(Money(currentCurrency, displayMinor))})"
                                 } else ""
+                                val linkGreenBg = if (isDarkTheme) Color(0xFF1B3A24) else Color(0xFFE8F5E9)
+                                val linkGreenFg = if (isDarkTheme) Color(0xFF81C784) else Color(0xFF2E7D32)
 
                                 if (linkedRefundClaimId != null) {
                                     InputChip(
@@ -2101,9 +2180,9 @@ fun ExpenseEditScreen(
                                             )
                                         },
                                         colors = InputChipDefaults.inputChipColors(
-                                            selectedContainerColor = Color(0xFFE8F5E9),
-                                            selectedLabelColor = Color(0xFF2E7D32),
-                                            selectedTrailingIconColor = Color(0xFF2E7D32)
+                                            selectedContainerColor = linkGreenBg,
+                                            selectedLabelColor = linkGreenFg,
+                                            selectedTrailingIconColor = linkGreenFg
                                         ),
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier.height(28.dp)
@@ -2123,12 +2202,12 @@ fun ExpenseEditScreen(
                                                 Icons.Default.HourglassTop,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(12.dp),
-                                                tint = Color(0xFF2E7D32)
+                                                tint = linkGreenFg
                                             )
                                         },
                                         colors = FilterChipDefaults.filterChipColors(
-                                            containerColor = Color(0xFFF1F8E9),
-                                            labelColor = Color(0xFF2E7D32)
+                                            containerColor = if (isDarkTheme) Color(0xFF16291D) else Color(0xFFF1F8E9),
+                                            labelColor = linkGreenFg
                                         ),
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier.height(28.dp)
@@ -2381,12 +2460,15 @@ fun ExpenseEditScreen(
 
     // DatePicker Dialog
     if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let { millis ->
-                        date = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+                        date = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
                     }
                     showDatePicker = false
                 }) {
@@ -2405,6 +2487,10 @@ fun ExpenseEditScreen(
 
     // TimePicker Dialog
     if (showTimePicker) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = time.hour,
+            initialMinute = time.minute
+        )
         Dialog(onDismissRequest = { showTimePicker = false }) {
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
@@ -3003,6 +3089,10 @@ fun AttachmentSquareStrip(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val pdfBgColor = if (isDarkTheme) Color(0xFF3A1A1E) else Color(0xFFFFEBEE)
+    val pdfBorderColor = if (isDarkTheme) Color(0xFF7F333B) else Color(0xFFFFCDD2)
+    val pdfAccentColor = if (isDarkTheme) Color(0xFFEF9A9A) else Color(0xFFD32F2F)
 
     Row(
         modifier = modifier
@@ -3034,10 +3124,10 @@ fun AttachmentSquareStrip(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (isImage) MaterialTheme.colorScheme.surfaceContainerHighest else Color(0xFFFFEBEE))
+                    .background(if (isImage) MaterialTheme.colorScheme.surfaceContainerHighest else pdfBgColor)
                     .border(
                         1.dp,
-                        if (isImage) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f) else Color(0xFFFFCDD2),
+                        if (isImage) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f) else pdfBorderColor,
                         RoundedCornerShape(8.dp)
                     )
                     .clickable {
@@ -3105,7 +3195,7 @@ fun AttachmentSquareStrip(
                         Icon(
                             imageVector = Icons.Default.Description,
                             contentDescription = "PDF Document",
-                            tint = Color(0xFFD32F2F),
+                            tint = pdfAccentColor,
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
@@ -3113,7 +3203,7 @@ fun AttachmentSquareStrip(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 8.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFD32F2F)
+                                color = pdfAccentColor
                             )
                         )
                     }
