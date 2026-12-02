@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="versions">
+        <item>901;1.0.15;Fixed dark mode hero amount card contrast and chip/PDF tints in transaction editor, fixed payee autocomplete stealing keyboard focus, hid UPI and Ref/UTR fields for Cash and None payment methods with an on-demand Add Ref chip, and fixed UTC DatePicker date offset and picker state synchronization</item>
         <item>900;1.0.14;Compact with Soul transaction editor redesign, dynamic semantic hero amount card, dedicated 2-row UPI and UTR references, uniform 44dp square attachment thumbnails with PDF support, and full refund and trip persistence on edit</item>
         <item>899;1.0.13;Payer/payee suggestions with category autofill, tag search and creation fixes, state survival on configuration changes, unsaved changes confirmation dialog, same-account transfer validation, and uniform layout spacing</item>
         <item>898;1.0.12;Native keyboard number pad for amount, inline calculator tool for arithmetic sums, direct FAB action landing for Income and Transfer, Android 12+ silent self-update, horizontal update dialog, and reliable daily auto-backups</item>
