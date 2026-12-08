@@ -338,10 +338,12 @@ fun SettingsScreen(
                                             color = if (backupLocation?.isDefault == false) GreenAccent.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant
                                         ) {
                                             Text(
-                                                text = if (backupLocation?.isDefault == false) "Custom" else "Default Storage",
+                                                text = if (backupLocation?.isDefault == false) "Custom" else "Default",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = if (backupLocation?.isDefault == false) GreenAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
@@ -397,7 +399,7 @@ fun SettingsScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Backup Now Action Button (Solid Single Copy Full ZIP)
+                    // Backup Now Action Button (Full ZIP Backup)
                     Button(
                         onClick = { viewModel.performBackupNow() },
                         enabled = backupOpState !is BackupOperationState.InProgress,
@@ -411,11 +413,19 @@ fun SettingsScreen(
                                 strokeWidth = 2.dp
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Building & Verifying Solid Backup...")
+                            Text(
+                                text = "Creating Backup…",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         } else {
                             Icon(imageVector = Icons.Default.Storage, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Create Solid Full Backup (Single Copy)")
+                            Text(
+                                text = "Create Full Backup",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
 
@@ -429,7 +439,11 @@ fun SettingsScreen(
                     ) {
                         Icon(imageVector = Icons.Default.Storage, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Create Quick Incremental Snapshot")
+                        Text(
+                            text = "Quick DB Snapshot",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     // Operation state alert
@@ -520,9 +534,11 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Restore from Storage / Google Drive...",
+                            text = "Restore from File / Drive",
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -811,7 +827,6 @@ private fun SnapshotItemCard(
         val dt = Instant.ofEpochMilli(snapshot.lastModified).atZone(ZoneId.systemDefault())
         DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm", Locale.getDefault()).format(dt)
     }
-    val sizeKb = snapshot.sizeBytes / 1024
 
     Surface(
         shape = RoundedCornerShape(10.dp),
@@ -821,46 +836,76 @@ private fun SnapshotItemCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = dateStr,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = dateStr,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Surface(
                         shape = RoundedCornerShape(4.dp),
-                        color = if (snapshot.isFullArchive) MaterialTheme.colorScheme.primaryContainer else GreenAccent.copy(alpha = 0.15f)
+                        color = if (snapshot.isFullArchive) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            GreenAccent.copy(alpha = 0.15f)
+                        }
                     ) {
                         Text(
-                            text = if (snapshot.isFullArchive) "Full ZIP (All Photos)" else "✓ DB Snapshot",
+                            text = if (snapshot.isFullArchive) "Full Backup" else "DB Snapshot",
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (snapshot.isFullArchive) MaterialTheme.colorScheme.onPrimaryContainer else GreenAccent
+                            maxLines = 1,
+                            softWrap = false,
+                            color = if (snapshot.isFullArchive) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                GreenAccent
+                            }
                         )
                     }
+                    Text(
+                        text = snapshot.formattedSize,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
                 Text(
-                    text = "${snapshot.name} • ${snapshot.formattedSize}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = snapshot.name,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            TextButton(onClick = onRestore) {
+            Spacer(modifier = Modifier.width(8.dp))
+
+            TextButton(
+                onClick = onRestore,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+            ) {
                 Text(
                     text = "Restore",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
