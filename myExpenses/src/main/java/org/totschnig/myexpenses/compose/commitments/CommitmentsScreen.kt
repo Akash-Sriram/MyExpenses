@@ -87,6 +87,7 @@ fun CommitmentsScreen(
     val activeLoansWithProgress by viewModel.activeLoansWithProgress.collectAsState()
     val allLoans by viewModel.allLoans.collectAsState()
     val accounts by viewModel.accounts.collectAsState()
+    val allAccounts by viewModel.allAccounts.collectAsState()
     val categories by viewModel.categories.collectAsState()
     val payees by viewModel.payees.collectAsState()
     val selectedLoanWithInstallments by viewModel.selectedLoanWithInstallments.collectAsState()
@@ -450,11 +451,13 @@ fun CommitmentsScreen(
     linkingCommitment?.let { commitment ->
         LinkTransactionDialog(
             title = "Select an existing payment for ${commitment.name}",
-            accounts = accounts,
-            loadCandidates = { query, accountId ->
+            activeAccounts = accounts,
+            allAccounts = allAccounts,
+            loadCandidates = { query, accountId, includeArchived ->
                 viewModel.getCandidateTransactionsForCommitment(
                     searchQuery = query,
-                    accountId = accountId
+                    accountId = accountId,
+                    includeArchivedAccounts = includeArchived
                 )
             },
             onDismiss = { linkingCommitment = null },
@@ -477,11 +480,13 @@ fun CommitmentsScreen(
     linkingLoanInstallment?.let { (loan, inst) ->
         LinkTransactionDialog(
             title = "Link existing payment for ${loan.label} EMI #${inst.installmentNumber}",
-            accounts = accounts,
-            loadCandidates = { query, accountId ->
+            activeAccounts = accounts,
+            allAccounts = allAccounts,
+            loadCandidates = { query, accountId, includeArchived ->
                 viewModel.getCandidateTransactionsForCommitment(
                     searchQuery = query,
-                    accountId = accountId
+                    accountId = accountId,
+                    includeArchivedAccounts = includeArchived
                 )
             },
             onDismiss = { linkingLoanInstallment = null },

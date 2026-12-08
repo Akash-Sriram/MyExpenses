@@ -44,10 +44,13 @@ import org.totschnig.myexpenses.provider.KEY_PARENTID
 import org.totschnig.myexpenses.provider.KEY_PAYEEID
 import org.totschnig.myexpenses.provider.KEY_PAYEE_NAME
 import org.totschnig.myexpenses.provider.KEY_ROWID
+import org.totschnig.myexpenses.provider.KEY_SEALED
 import org.totschnig.myexpenses.provider.KEY_STATUS
 import org.totschnig.myexpenses.provider.KEY_TRANSACTION_ID
 import org.totschnig.myexpenses.provider.KEY_TRANSFER_PEER
+import org.totschnig.myexpenses.provider.KEY_VISIBLE
 import org.totschnig.myexpenses.provider.TABLE_ACCOUNTS
+import org.totschnig.myexpenses.provider.TABLE_ACCOUNT_FLAGS
 import org.totschnig.myexpenses.provider.TABLE_CATEGORIES
 import org.totschnig.myexpenses.provider.TABLE_DISMISSED_COMMITMENT_SUGGESTIONS
 import org.totschnig.myexpenses.provider.TABLE_PAYEES
@@ -517,6 +520,7 @@ class RepositoryCommitment @Inject constructor(
     suspend fun getCandidateTransactions(
         searchQuery: String = "",
         accountId: Long? = null,
+        includeArchivedAccounts: Boolean = false,
         limit: Int = 120
     ): List<CandidateTransaction> = withContext(coroutineDispatcher) {
         val db = openHelper.readableDatabase
@@ -532,6 +536,9 @@ class RepositoryCommitment @Inject constructor(
         if (accountId != null && accountId > 0L) {
             whereParts.add("t.$KEY_ACCOUNTID = ?")
             args.add(accountId.toString())
+        } else if (!includeArchivedAccounts) {
+            whereParts.add("COALESCE(a.$KEY_SEALED, 0) = 0")
+            whereParts.add("COALESCE(af.$KEY_VISIBLE, 1) = 1")
         }
         val q = searchQuery.trim()
         if (q.isNotEmpty()) {
@@ -557,6 +564,7 @@ class RepositoryCommitment @Inject constructor(
                    t.$KEY_COMMENT
             FROM $TABLE_TRANSACTIONS t
             LEFT JOIN $TABLE_ACCOUNTS a ON t.$KEY_ACCOUNTID = a.$KEY_ROWID
+            LEFT JOIN $TABLE_ACCOUNT_FLAGS af ON a.flag = af.$KEY_ROWID
             LEFT JOIN $TABLE_PAYEES p ON t.$KEY_PAYEEID = p.$KEY_ROWID
             LEFT JOIN $TABLE_CATEGORIES cat ON t.$KEY_CATID = cat.$KEY_ROWID
             LEFT JOIN $TABLE_CATEGORIES pcat ON cat.$KEY_PARENTID = pcat.$KEY_ROWID

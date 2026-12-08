@@ -43,6 +43,7 @@ import org.totschnig.myexpenses.provider.KEY_LABEL
 import org.totschnig.myexpenses.provider.KEY_PARENTID
 import org.totschnig.myexpenses.provider.KEY_PAYEE_NAME
 import org.totschnig.myexpenses.provider.KEY_ROWID
+import org.totschnig.myexpenses.provider.KEY_SEALED
 import org.totschnig.myexpenses.provider.TransactionProvider
 import org.totschnig.myexpenses.viewmodel.data.AccountMinimal
 import java.time.LocalDate
@@ -77,8 +78,16 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
 
     // ==================== REFERENCE DATA ====================
 
-    val accounts: StateFlow<List<AccountMinimal>> by lazy {
+    /** All accounts (used for resolving labels of older linked accounts and optional archived filtering). */
+    val allAccounts: StateFlow<List<AccountMinimal>> by lazy {
         accountsMinimal(withAggregates = false)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
+    }
+
+    /** Active & visible accounts only (excludes sealed and inactive/hidden accounts). */
+    val accounts: StateFlow<List<AccountMinimal>> by lazy {
+        accountsMinimal(withAggregates = false, query = "$KEY_SEALED = 0")
+            .map { list -> list.filter { it.flag?.isVisible != false } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
     }
 
@@ -177,7 +186,7 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
             allCommitments,
             monthPayments,
             allLoansWithInstallments,
-            accounts
+            allAccounts
         ) { month, commitments, paymentsInMonth, loansWithInsts, accountList ->
             buildUpcomingMonthState(month, commitments, paymentsInMonth, loansWithInsts, accountList)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, UpcomingMonthUiState())
@@ -316,8 +325,14 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
     suspend fun getCandidateTransactionsForCommitment(
         searchQuery: String = "",
         accountId: Long? = null,
+        includeArchivedAccounts: Boolean = false,
         limit: Int = 120
-    ): List<CandidateTransaction> = repositoryCommitment.getCandidateTransactions(searchQuery, accountId, limit)
+    ): List<CandidateTransaction> = repositoryCommitment.getCandidateTransactions(
+        searchQuery = searchQuery,
+        accountId = accountId,
+        includeArchivedAccounts = includeArchivedAccounts,
+        limit = limit
+    )
 
     fun refreshCommitments() {
         repositoryCommitment.refresh()

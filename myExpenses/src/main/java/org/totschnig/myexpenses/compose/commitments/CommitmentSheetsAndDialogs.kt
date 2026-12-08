@@ -1452,19 +1452,24 @@ fun PayCommitmentDialog(
 @Composable
 fun LinkTransactionDialog(
     title: String,
-    accounts: List<AccountMinimal>,
-    loadCandidates: suspend (query: String, accountId: Long?) -> List<CandidateTransaction>,
+    activeAccounts: List<AccountMinimal>,
+    allAccounts: List<AccountMinimal>,
+    loadCandidates: suspend (query: String, accountId: Long?, includeArchivedAccounts: Boolean) -> List<CandidateTransaction>,
     onDismiss: () -> Unit,
     onSelect: (CandidateTransaction) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedAccountId by remember { mutableStateOf<Long?>(null) }
+    var showArchivedAccounts by remember { mutableStateOf(false) }
     var candidates by remember { mutableStateOf<List<CandidateTransaction>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
 
-    LaunchedEffect(query, selectedAccountId) {
+    val archivedCount = (allAccounts.size - activeAccounts.size).coerceAtLeast(0)
+    val displayedAccounts = if (showArchivedAccounts) allAccounts else activeAccounts
+
+    LaunchedEffect(query, selectedAccountId, showArchivedAccounts) {
         isLoading = true
-        candidates = loadCandidates(query, selectedAccountId)
+        candidates = loadCandidates(query, selectedAccountId, showArchivedAccounts)
         isLoading = false
     }
 
@@ -1487,7 +1492,7 @@ fun LinkTransactionDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (accounts.size > 1) {
+                if (displayedAccounts.size > 1 || archivedCount > 0) {
                     Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier
@@ -1498,13 +1503,40 @@ fun LinkTransactionDialog(
                         FilterChip(
                             selected = selectedAccountId == null,
                             onClick = { selectedAccountId = null },
-                            label = { Text("All Accounts", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) }
+                            label = {
+                                Text(
+                                    text = if (showArchivedAccounts) "All" else "Active",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         )
-                        accounts.forEach { acc ->
+                        displayedAccounts.forEach { acc ->
                             FilterChip(
                                 selected = selectedAccountId == acc.id,
                                 onClick = { selectedAccountId = if (selectedAccountId == acc.id) null else acc.id },
                                 label = { Text(acc.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) }
+                            )
+                        }
+                        if (archivedCount > 0) {
+                            FilterChip(
+                                selected = showArchivedAccounts,
+                                onClick = {
+                                    val next = !showArchivedAccounts
+                                    showArchivedAccounts = next
+                                    if (!next && activeAccounts.none { it.id == selectedAccountId }) {
+                                        selectedAccountId = null
+                                    }
+                                },
+                                label = {
+                                    Text(
+                                        text = if (showArchivedAccounts) "Hide Archived" else "Archived ($archivedCount)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             )
                         }
                     }
