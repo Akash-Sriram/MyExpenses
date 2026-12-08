@@ -484,7 +484,12 @@ fun CategoriesScreen(
                                     },
                                     onCategoryClick = onCategoryClick,
                                     onToggleSelect = onToggleSelectCategory,
-                                    onAddSubcategory = onAddSubcategory,
+                                    onAddSubcategory = { parent ->
+                                        if (!expandedIds.contains(parent.id)) {
+                                            expandedIds.add(parent.id)
+                                        }
+                                        onAddSubcategory(parent)
+                                    },
                                     onEditCategory = onEditCategory,
                                     onMoveCategory = onMoveCategory,
                                     onDeleteCategory = onDeleteCategory

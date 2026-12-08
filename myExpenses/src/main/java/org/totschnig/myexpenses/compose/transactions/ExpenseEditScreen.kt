@@ -60,7 +60,10 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Settings
 import android.content.Context
+import android.database.ContentObserver
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.webkit.MimeTypeMap
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -127,8 +130,10 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -182,11 +187,11 @@ import org.totschnig.myexpenses.model.CurrencyUnit
 import org.totschnig.myexpenses.model.Money
 import org.totschnig.myexpenses.model.generateUuid
 import org.totschnig.myexpenses.provider.BaseTransactionProvider
-import org.totschnig.myexpenses.provider.KEY_ACCOUNTID
 import org.totschnig.myexpenses.provider.KEY_ICON
 import org.totschnig.myexpenses.provider.KEY_LABEL
 import org.totschnig.myexpenses.provider.KEY_ROWID
 import org.totschnig.myexpenses.provider.KEY_TYPE
+import org.totschnig.myexpenses.provider.TransactionProvider
 import org.totschnig.myexpenses.ui.DisplayParty
 import org.totschnig.myexpenses.viewmodel.CategoryViewModel
 import org.totschnig.myexpenses.viewmodel.data.Account
@@ -340,9 +345,26 @@ fun ExpenseEditScreen(
     }
 
     var loadedCategories by remember { mutableStateOf(allCategories) }
+    var categoryRefreshVersion by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(allCategories) {
-        if (allCategories.isNotEmpty()) {
+    DisposableEffect(context) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                categoryRefreshVersion++
+            }
+        }
+        context.contentResolver.registerContentObserver(
+            TransactionProvider.CATEGORIES_URI,
+            true,
+            observer
+        )
+        onDispose {
+            context.contentResolver.unregisterContentObserver(observer)
+        }
+    }
+
+    LaunchedEffect(allCategories, categoryRefreshVersion) {
+        if (categoryRefreshVersion == 0 && allCategories.isNotEmpty()) {
             loadedCategories = allCategories
         } else {
             withContext(Dispatchers.IO) {
@@ -351,16 +373,18 @@ fun ExpenseEditScreen(
                         BaseTransactionProvider.CATEGORY_TREE_URI,
                         null, null, null, null
                     )?.use { cursor ->
-                        if (cursor.moveToFirst()) {
-                            loadedCategories = CategoryViewModel.ingest(
+                        loadedCategories = if (cursor.moveToFirst()) {
+                            CategoryViewModel.ingest(
                                 withColors = true,
                                 cursor = cursor,
                                 parentId = null,
                                 level = 1
                             )
-                        }
+                        } else emptyList()
                     }
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to reload categories")
+                }
             }
         }
     }
@@ -368,6 +392,7 @@ fun ExpenseEditScreen(
     val categoryManagerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
+        categoryRefreshVersion++
         if (result.resultCode == Activity.RESULT_OK) {
             val data = result.data
             if (data != null) {
@@ -387,7 +412,6 @@ fun ExpenseEditScreen(
     val openManageCategories = {
         val intent = Intent(context, ManageCategories::class.java).apply {
             action = ManageAction.SELECT_MAPPING.name
-            putExtra(KEY_ACCOUNTID, selectedAccountId)
             putExtra(KEY_TYPE, if (selectedType == TransactionTypeOption.INCOME) FLAG_INCOME else FLAG_EXPENSE)
         }
         categoryManagerLauncher.launch(intent)
@@ -995,7 +1019,7 @@ fun ExpenseEditScreen(
                                         selectedType = option
                                         if (selectedCategoryId != null && (option == TransactionTypeOption.EXPENSE || option == TransactionTypeOption.INCOME)) {
                                             val targetFlag = if (option == TransactionTypeOption.INCOME) FLAG_INCOME else FLAG_EXPENSE
-                                            val currentCat = allCategories.flatMap { it.flatten() }.find { it.id == selectedCategoryId }
+                                            val currentCat = loadedCategories.flatMap { it.flatten() }.find { it.id == selectedCategoryId }
                                             if (currentCat != null && currentCat.typeFlags != targetFlag && currentCat.typeFlags != FLAG_NEUTRAL) {
                                                 selectedCategoryId = null
                                                 selectedCategoryPath = null
@@ -1485,7 +1509,7 @@ fun ExpenseEditScreen(
                                                 if (selectedCategoryId == null || selectedCategoryId == 0L) {
                                                     val suggestedCatId = onPayeeSelected?.invoke(pid)
                                                     if (suggestedCatId != null && suggestedCatId != 0L) {
-                                                        val cat = allCategories.flatMap { it.flatten() }.find { it.id == suggestedCatId }
+                                                        val cat = loadedCategories.flatMap { it.flatten() }.find { it.id == suggestedCatId }
                                                         if (cat != null) {
                                                             selectedCategoryId = cat.id
                                                             selectedCategoryPath = cat.path
