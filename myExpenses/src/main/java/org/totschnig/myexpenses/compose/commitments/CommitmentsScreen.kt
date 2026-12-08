@@ -50,12 +50,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
-import org.totschnig.myexpenses.domain.commitment.CandidateTransaction
 import org.totschnig.myexpenses.domain.commitment.RecurringCommitment
 import org.totschnig.myexpenses.domain.loan.EmiInstallment
 import org.totschnig.myexpenses.domain.loan.Loan
 import org.totschnig.myexpenses.viewmodel.LoanViewModel
-import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -452,8 +450,12 @@ fun CommitmentsScreen(
     linkingCommitment?.let { commitment ->
         LinkTransactionDialog(
             title = "Select an existing payment for ${commitment.name}",
-            loadCandidates = { query ->
-                viewModel.getCandidateTransactionsForCommitment(searchQuery = query)
+            accounts = accounts,
+            loadCandidates = { query, accountId ->
+                viewModel.getCandidateTransactionsForCommitment(
+                    searchQuery = query,
+                    accountId = accountId
+                )
             },
             onDismiss = { linkingCommitment = null },
             onSelect = { tx ->
@@ -475,20 +477,12 @@ fun CommitmentsScreen(
     linkingLoanInstallment?.let { (loan, inst) ->
         LinkTransactionDialog(
             title = "Link existing payment for ${loan.label} EMI #${inst.installmentNumber}",
-            loadCandidates = { query ->
-                val accId = loan.linkedAccountId
-                if (accId != null && query.isBlank()) {
-                    viewModel.getCandidateTransactionsForLoan(accId).map {
-                        CandidateTransaction(
-                            id = it.id,
-                            dateMillis = it.dateMillis,
-                            amount = abs(it.amount),
-                            comment = it.comment
-                        )
-                    }
-                } else {
-                    viewModel.getCandidateTransactionsForCommitment(searchQuery = query, accountId = accId)
-                }
+            accounts = accounts,
+            loadCandidates = { query, accountId ->
+                viewModel.getCandidateTransactionsForCommitment(
+                    searchQuery = query,
+                    accountId = accountId
+                )
             },
             onDismiss = { linkingLoanInstallment = null },
             onSelect = { tx ->

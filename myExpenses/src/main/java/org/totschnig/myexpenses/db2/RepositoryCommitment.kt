@@ -517,14 +517,13 @@ class RepositoryCommitment @Inject constructor(
     suspend fun getCandidateTransactions(
         searchQuery: String = "",
         accountId: Long? = null,
-        limit: Int = 60
+        limit: Int = 120
     ): List<CandidateTransaction> = withContext(coroutineDispatcher) {
         val db = openHelper.readableDatabase
         CommitmentMigrationHelper.ensureTablesAndMigrate(db)
 
         val whereParts = mutableListOf(
             "t.$KEY_AMOUNT < 0",
-            "t.$KEY_TRANSFER_PEER IS NULL",
             "t.$KEY_PARENTID IS NULL",
             "NOT EXISTS (SELECT 1 FROM $TABLE_RECURRING_PAYMENTS rp WHERE rp.$KEY_TRANSACTION_ID = t.$KEY_ROWID)"
         )
@@ -536,11 +535,18 @@ class RepositoryCommitment @Inject constructor(
         }
         val q = searchQuery.trim()
         if (q.isNotEmpty()) {
-            whereParts.add("(COALESCE(p.$KEY_PAYEE_NAME, '') LIKE ? OR COALESCE(t.$KEY_COMMENT, '') LIKE ? OR COALESCE(cat.$KEY_LABEL, '') LIKE ?)")
+            whereParts.add(
+                """(
+                    COALESCE(p.$KEY_PAYEE_NAME, '') LIKE ?
+                    OR COALESCE(t.$KEY_COMMENT, '') LIKE ?
+                    OR COALESCE(cat.$KEY_LABEL, '') LIKE ?
+                    OR COALESCE(a.$KEY_LABEL, '') LIKE ?
+                    OR CAST(ABS(t.$KEY_AMOUNT) / 100 AS TEXT) LIKE ?
+                    OR printf('%.2f', ABS(t.$KEY_AMOUNT) / 100.0) LIKE ?
+                )""".trimIndent()
+            )
             val like = "%$q%"
-            args.add(like)
-            args.add(like)
-            args.add(like)
+            repeat(6) { args.add(like) }
         }
         args.add(limit.toString())
 

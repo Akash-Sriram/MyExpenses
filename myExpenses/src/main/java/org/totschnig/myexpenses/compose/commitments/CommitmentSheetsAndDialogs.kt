@@ -1452,17 +1452,19 @@ fun PayCommitmentDialog(
 @Composable
 fun LinkTransactionDialog(
     title: String,
-    loadCandidates: suspend (query: String) -> List<CandidateTransaction>,
+    accounts: List<AccountMinimal>,
+    loadCandidates: suspend (query: String, accountId: Long?) -> List<CandidateTransaction>,
     onDismiss: () -> Unit,
     onSelect: (CandidateTransaction) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    var selectedAccountId by remember { mutableStateOf<Long?>(null) }
     var candidates by remember { mutableStateOf<List<CandidateTransaction>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
 
-    LaunchedEffect(query) {
+    LaunchedEffect(query, selectedAccountId) {
         isLoading = true
-        candidates = loadCandidates(query)
+        candidates = loadCandidates(query, selectedAccountId)
         isLoading = false
     }
 
@@ -1480,12 +1482,34 @@ fun LinkTransactionDialog(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search payee, category, note…") },
+                    placeholder = { Text("Search payee, account, amount…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(10.dp))
+                if (accounts.size > 1) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedAccountId == null,
+                            onClick = { selectedAccountId = null },
+                            label = { Text("All Accounts", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) }
+                        )
+                        accounts.forEach { acc ->
+                            FilterChip(
+                                selected = selectedAccountId == acc.id,
+                                onClick = { selectedAccountId = if (selectedAccountId == acc.id) null else acc.id },
+                                label = { Text(acc.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) }
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 if (isLoading) {
                     Text(
                         text = "Loading recent transactions…",
@@ -1495,7 +1519,7 @@ fun LinkTransactionDialog(
                     )
                 } else if (candidates.isEmpty()) {
                     Text(
-                        text = "No matching unlinked expense transactions found.",
+                        text = "No matching unlinked transactions found.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 12.dp)
@@ -1526,7 +1550,8 @@ fun LinkTransactionDialog(
                                             text = tx.payeeName?.takeIf { it.isNotBlank() }
                                                 ?: tx.categoryLabel?.takeIf { it.isNotBlank() }
                                                 ?: tx.comment?.takeIf { it.isNotBlank() }
-                                                ?: "Expense",
+                                                ?: tx.accountLabel?.takeIf { it.isNotBlank() }
+                                                ?: "Payment",
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
@@ -1535,6 +1560,7 @@ fun LinkTransactionDialog(
                                         Text(
                                             text = buildList {
                                                 add(formatFullDate(tx.dateMillis))
+                                                tx.accountLabel?.takeIf { it.isNotBlank() }?.let { add(it) }
                                                 tx.categoryLabel?.takeIf { it.isNotBlank() }?.let { add(it) }
                                                 tx.comment?.takeIf { it.isNotBlank() }?.let { add(it) }
                                             }.joinToString(" • "),

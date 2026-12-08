@@ -316,7 +316,7 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
     suspend fun getCandidateTransactionsForCommitment(
         searchQuery: String = "",
         accountId: Long? = null,
-        limit: Int = 60
+        limit: Int = 120
     ): List<CandidateTransaction> = repositoryCommitment.getCandidateTransactions(searchQuery, accountId, limit)
 
     fun refreshCommitments() {
