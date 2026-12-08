@@ -310,13 +310,6 @@ class RepositoryCommitment @Inject constructor(
             val db = openHelper.writableDatabase
             db.beginTransaction()
             try {
-                // Reassign cleanly if this transaction was previously linked to a different commitment
-                db.delete(
-                    TABLE_RECURRING_PAYMENTS,
-                    "$KEY_TRANSACTION_ID = ?",
-                    arrayOf(transactionId.toString())
-                )
-
                 val payValues = ContentValues().apply {
                     put(KEY_COMMITMENT_ID, commitmentId)
                     if (commitment.nextDueDate != null) put(KEY_DUE_DATE, commitment.nextDueDate) else putNull(KEY_DUE_DATE)
@@ -360,7 +353,7 @@ class RepositoryCommitment @Inject constructor(
             val db = openHelper.writableDatabase
             db.beginTransaction()
             try {
-                // Reassign cleanly if this transaction was previously linked to a different commitment
+                // Reassign cleanly if this transaction was previously linked to another commitment
                 db.delete(
                     TABLE_RECURRING_PAYMENTS,
                     "$KEY_TRANSACTION_ID = ?",
@@ -420,13 +413,6 @@ class RepositoryCommitment @Inject constructor(
             val db = openHelper.writableDatabase
             db.beginTransaction()
             try {
-                // Reassign cleanly if this transaction was previously linked to a different commitment
-                db.delete(
-                    TABLE_RECURRING_PAYMENTS,
-                    "$KEY_TRANSACTION_ID = ?",
-                    arrayOf(transactionId.toString())
-                )
-
                 val payValues = ContentValues().apply {
                     put(KEY_COMMITMENT_ID, commitmentId)
                     put(KEY_DUE_DATE, currentDue)
