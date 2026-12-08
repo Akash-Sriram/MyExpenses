@@ -99,7 +99,8 @@ object BhimReceiptRule : ReceiptParserRule {
         var upiId: String? = null
         if (upiIdx >= 0) {
             val rawParts = mutableListOf<String>()
-            val sameLine = lines[upiIdx].replace(Regex("""(?i).*to\s+upi\s+id\s*[:\-]?"""), "").trim()
+            val sameLineRaw = lines[upiIdx].replace(Regex("""(?i).*to\s+upi\s+id\s*[:\-]?"""), "")
+            val sameLine = rightColumnNoise.replace(sameLineRaw, " ").trim()
             if (sameLine.isNotEmpty()) rawParts += sameLine
             for (i in (upiIdx + 1) until minOf(lines.size, upiIdx + 8)) {
                 val l = lines[i].trim()
