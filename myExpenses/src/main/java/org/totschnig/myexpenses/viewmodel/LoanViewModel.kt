@@ -531,22 +531,14 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
                     )
                 }
             } else if (month.isAfter(currentMonth)) {
-                val projected = CommitmentSchedule.projectDueDatesInMonth(
-                    nextDueMillis = nextDue,
-                    cycle = c.cycle,
-                    customIntervalDays = c.customIntervalDays,
-                    targetMonth = month,
-                    zoneId = zoneId
-                )
-                for (dueMillis in projected) {
+                if (nextDue in monthStartMillis..monthEndMillis) {
                     due.add(
                         UpcomingRow.RecurringRow(
                             commitment = c,
-                            dueDate = dueMillis,
+                            dueDate = nextDue,
                             amount = c.displayAmount,
-                            isEstimated = c.isEstimatedAmount,
-                            status = UpcomingStatus.DUE,
-                            isProjected = dueMillis != nextDue
+                            isEstimated = false,
+                            status = UpcomingStatus.DUE
                         )
                     )
                 }

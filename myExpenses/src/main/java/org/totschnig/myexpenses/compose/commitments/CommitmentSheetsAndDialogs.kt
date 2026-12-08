@@ -841,28 +841,24 @@ fun AddEditCommitmentDialog(
                     }
                 }
 
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it },
-                    label = {
-                        Text(if (amountMode == AmountMode.FIXED) "Amount (₹)" else "Rough Estimate (₹, optional)")
-                    },
-                    supportingText = if (amountMode == AmountMode.VARIABLE) {
-                        {
-                            val lastPaid = initial?.lastPaidAmount?.takeIf { it > 0L }
-                            Text(
-                                text = if (lastPaid != null) {
-                                    "Last paid: ${formatCommitmentAmount(lastPaid)} • Leave blank for no estimate"
-                                } else {
-                                    "Leave blank to show 'Variable' with no estimate"
-                                }
-                            )
-                        }
-                    } else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (amountMode == AmountMode.FIXED) {
+                    OutlinedTextField(
+                        value = amountText,
+                        onValueChange = { amountText = it },
+                        label = { Text("Amount (₹)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    initial?.lastPaidAmount?.takeIf { it > 0L }?.let { lastPaid ->
+                        Text(
+                            text = "Variable bill • Last paid: ${formatCommitmentAmount(lastPaid)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
 
                 // Next Due Date (only when scheduled)
                 if (cycle != RecurringCycle.ON_DEMAND) {
@@ -1040,7 +1036,9 @@ fun AddEditCommitmentDialog(
             Button(
                 enabled = name.isNotBlank(),
                 onClick = {
-                    val amountPaise = ((amountText.trim().toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
+                    val amountPaise = if (amountMode == AmountMode.FIXED) {
+                        ((amountText.trim().toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
+                    } else 0L
                     val customDays = if (cycle == RecurringCycle.CUSTOM_DAYS) {
                         (customDaysText.toIntOrNull() ?: 30).coerceAtLeast(1)
                     } else null

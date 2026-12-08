@@ -136,7 +136,7 @@ class RepositoryCommitment @Inject constructor(
             put("cycle", commitment.cycle.name)
             if (effectiveCustomDays != null) put("custom_interval_days", effectiveCustomDays) else putNull("custom_interval_days")
             put("amount_mode", commitment.amountMode.name)
-            put(KEY_AMOUNT, abs(commitment.amount))
+            put(KEY_AMOUNT, if (commitment.amountMode == AmountMode.FIXED) abs(commitment.amount) else 0L)
             if (effectiveNextDue != null) put("next_due_date", effectiveNextDue) else putNull("next_due_date")
             val ref = commitment.referenceNumber?.trim()?.takeIf { it.isNotBlank() }
             if (ref != null) put("reference_number", ref) else putNull("reference_number")
@@ -322,7 +322,7 @@ class RepositoryCommitment @Inject constructor(
                 }
                 db.insert(TABLE_RECURRING_PAYMENTS, SQLiteDatabase.CONFLICT_NONE, payValues)
 
-                advanceCommitmentNextDueLocked(db, commitment, paidDateMillis, absAmount, zoneId)
+                advanceCommitmentNextDueLocked(db, commitment, paidDateMillis, zoneId)
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
@@ -379,7 +379,7 @@ class RepositoryCommitment @Inject constructor(
                 )
 
                 if (advanceNextDue) {
-                    advanceCommitmentNextDueLocked(db, commitment, paidDateMillis, absAmount, zoneId)
+                    advanceCommitmentNextDueLocked(db, commitment, paidDateMillis, zoneId)
                 }
                 db.setTransactionSuccessful()
             } finally {
@@ -746,7 +746,6 @@ class RepositoryCommitment @Inject constructor(
         db: androidx.sqlite.db.SupportSQLiteDatabase,
         commitment: RecurringCommitment,
         paidDateMillis: Long,
-        paidAmount: Long,
         zoneId: ZoneId
     ) {
         val nextDue = if (commitment.status == CommitmentStatus.ACTIVE) {
@@ -763,9 +762,6 @@ class RepositoryCommitment @Inject constructor(
 
         val cv = ContentValues().apply {
             if (nextDue != null) put("next_due_date", nextDue) else putNull("next_due_date")
-            if (commitment.amountMode == AmountMode.VARIABLE && commitment.amount == 0L && paidAmount > 0L) {
-                put(KEY_AMOUNT, paidAmount)
-            }
         }
         db.update(
             TABLE_RECURRING_COMMITMENTS,
