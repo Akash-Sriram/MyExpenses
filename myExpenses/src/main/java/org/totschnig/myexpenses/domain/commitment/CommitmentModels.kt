@@ -83,13 +83,10 @@ data class RecurringCommitment(
     val payeeName: String? = null
 ) {
     val displayAmount: Long
-        get() = when (amountMode) {
-            AmountMode.FIXED -> amount
-            AmountMode.VARIABLE -> lastPaidAmount?.takeIf { it > 0L } ?: amount
-        }
+        get() = amount
 
     val isEstimatedAmount: Boolean
-        get() = amountMode == AmountMode.VARIABLE
+        get() = amountMode == AmountMode.VARIABLE && amount > 0L
 
     val cycleLabel: String
         get() = cycle.displayLabel(customIntervalDays)

@@ -564,7 +564,7 @@ class NewTransactionRenderer(
             secondaryInfo.first.takeIf { it.isNotEmpty() }?.let { info ->
                 TextWithInlineContent(text = info, icons = secondaryInfo.second)
             }
-            if (transaction.tagList.isNotEmpty() || transaction.refundStatus != null || transaction.eventName != null) {
+            if (transaction.tagList.isNotEmpty() || transaction.refundStatus != null || transaction.eventName != null || transaction.commitmentName != null) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -577,6 +577,9 @@ class NewTransactionRenderer(
                     }
                     transaction.eventName?.let { eventName ->
                         EventBadge(name = eventName)
+                    }
+                    transaction.commitmentName?.let { commitmentName ->
+                        CommitmentBadge(name = commitmentName)
                     }
                     transaction.tagList.forEach { (_, label, color) ->
                         InlineChip(text = label, color = color?.let { Color(it) })
@@ -654,6 +657,11 @@ fun RefundBadge(status: String, isCredit: Boolean = false) {
 @Composable
 fun EventBadge(name: String) {
     InlineChip(text = "📍 $name", color = Color(0xFF0288D1))
+}
+
+@Composable
+fun CommitmentBadge(name: String) {
+    InlineChip(text = "🔁 $name", color = Color(0xFF5E35B1))
 }
 
 @Preview

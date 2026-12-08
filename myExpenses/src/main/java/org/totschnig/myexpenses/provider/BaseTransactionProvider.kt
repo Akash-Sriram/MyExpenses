@@ -351,6 +351,12 @@ abstract class BaseTransactionProvider : ContentProvider() {
             KEY_REFUND_AMOUNT -> "(SELECT $KEY_EXPECTED_AMOUNT FROM $TABLE_REFUND_TRACKER WHERE $KEY_DEBIT_TX_ID = $table.$KEY_ROWID OR $KEY_CREDIT_TX_ID = $table.$KEY_ROWID LIMIT 1) AS $it"
             KEY_EVENT_ID -> "(SELECT te.$KEY_EVENT_ID FROM $TABLE_TRANSACTIONS_EVENTS te WHERE te.$KEY_TRANSACTIONID = $table.$KEY_ROWID LIMIT 1) AS $it"
             KEY_EVENT_NAME -> "(SELECT e.$KEY_LABEL FROM $TABLE_EVENTS e JOIN $TABLE_TRANSACTIONS_EVENTS te ON e.$KEY_ROWID = te.$KEY_EVENT_ID WHERE te.$KEY_TRANSACTIONID = $table.$KEY_ROWID LIMIT 1) AS $it"
+            KEY_COMMITMENT_NAME -> """(
+                COALESCE(
+                    (SELECT rc.name FROM $TABLE_RECURRING_PAYMENTS rp JOIN $TABLE_RECURRING_COMMITMENTS rc ON rp.$KEY_COMMITMENT_ID = rc.$KEY_ROWID WHERE rp.$KEY_TRANSACTION_ID = $table.$KEY_ROWID LIMIT 1),
+                    (SELECT l.$KEY_LABEL FROM $TABLE_EMI_INSTALLMENTS ei JOIN $TABLE_LOANS l ON ei.$KEY_LOAN_ID = l.$KEY_ROWID WHERE ei.$KEY_TRANSACTION_ID = $table.$KEY_ROWID LIMIT 1)
+                )
+            ) AS $it""".trimIndent()
             else -> it
         }
     }?.toTypedArray()

@@ -60,6 +60,7 @@ import org.totschnig.myexpenses.provider.KEY_WEEK
 import org.totschnig.myexpenses.provider.KEY_YEAR
 import org.totschnig.myexpenses.provider.KEY_REFUND_STATUS
 import org.totschnig.myexpenses.provider.KEY_REFUND_AMOUNT
+import org.totschnig.myexpenses.provider.KEY_COMMITMENT_NAME
 import org.totschnig.myexpenses.provider.KEY_EVENT_ID
 import org.totschnig.myexpenses.provider.KEY_EVENT_NAME
 import org.totschnig.myexpenses.provider.SPLIT_CATID
@@ -136,7 +137,8 @@ data class Transaction2(
     val refundStatus: String? = null,
     val refundAmount: Long? = null,
     val eventId: Long? = null,
-    val eventName: String? = null
+    val eventName: String? = null,
+    val commitmentName: String? = null
 ) : Parcelable {
 
     val isSplit: Boolean
@@ -233,7 +235,8 @@ data class Transaction2(
                 KEY_REFUND_STATUS,
                 KEY_REFUND_AMOUNT,
                 KEY_EVENT_ID,
-                KEY_EVENT_NAME
+                KEY_EVENT_NAME,
+                KEY_COMMITMENT_NAME
             ).let {
                 if (extended) it + listOf(
                     KEY_TRANSFER_PEER_PARENT,
@@ -327,6 +330,7 @@ data class Transaction2(
                 refundAmount = cursor.getLongIfExists(KEY_REFUND_AMOUNT),
                 eventId = cursor.getLongIfExists(KEY_EVENT_ID),
                 eventName = cursor.getStringIfExists(KEY_EVENT_NAME),
+                commitmentName = cursor.getStringIfExists(KEY_COMMITMENT_NAME),
             ).let {
                 it.copy(headerId = grouping.calculateGroupId(it))
             }

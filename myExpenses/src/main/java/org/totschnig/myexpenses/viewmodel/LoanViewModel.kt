@@ -220,6 +220,10 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
         _selectedCommitmentId.value = id
     }
 
+    private fun notifyTransactionsChanged() {
+        contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null, 0)
+    }
+
     // ==================== RECURRING COMMITMENT ACTIONS ====================
 
     fun saveCommitment(
@@ -228,6 +232,7 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
     ) {
         viewModelScope.launch {
             val id = repositoryCommitment.saveCommitment(commitment)
+            notifyTransactionsChanged()
             onComplete(id)
         }
     }
@@ -250,6 +255,7 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
     ) {
         viewModelScope.launch {
             repositoryCommitment.deleteCommitment(commitmentId)
+            notifyTransactionsChanged()
             onComplete()
         }
     }
@@ -272,6 +278,7 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
                 accountId = accountId,
                 notes = notes
             )
+            notifyTransactionsChanged()
             onComplete(result)
         }
     }
@@ -292,6 +299,7 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
                 paidDateMillis = paidDateMillis,
                 advanceNextDue = advanceNextDue
             )
+            notifyTransactionsChanged()
             onComplete(result.isSuccess)
         }
     }
@@ -312,6 +320,7 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
     ) {
         viewModelScope.launch {
             val result = repositoryCommitment.undoPayment(paymentId)
+            notifyTransactionsChanged()
             onComplete(result.isSuccess)
         }
     }
@@ -400,6 +409,7 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
                 attachmentUri = attachmentUri,
                 accountId = accountId
             )
+            notifyTransactionsChanged()
             onComplete()
         }
     }
@@ -412,6 +422,7 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
     ) {
         viewModelScope.launch {
             val res = repositoryLoan.linkTransactionToInstallment(installmentId, transactionId, paidDate)
+            notifyTransactionsChanged()
             onComplete(res.isSuccess)
         }
     }
@@ -422,6 +433,7 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
     ) {
         viewModelScope.launch {
             val res = repositoryLoan.unlinkTransactionFromInstallment(installmentId)
+            notifyTransactionsChanged()
             onComplete(res.isSuccess)
         }
     }
