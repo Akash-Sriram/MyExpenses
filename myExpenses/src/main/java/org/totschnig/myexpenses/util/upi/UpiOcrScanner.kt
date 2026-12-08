@@ -149,13 +149,19 @@ object UpiOcrScanner {
     }
 
     /**
-     * Reconstructs OCR text from ML Kit Vision [Text] blocks, inspecting the pixel bounding box
-     * of any amount-like token starting with '7' or '3' (without '₹').
+     * Reconstructs OCR text from ML Kit Vision [Text] blocks, verifying the actual glyph pixels
+     * inside and immediately left of any amount-like token starting with '7' or '3' (without '₹').
      *
-     * Visually, the Indian Rupee symbol ('₹') has 2-3 full-width horizontal bar bands in its top 58%,
-     * whereas genuine digits '7' and '3' have at most 1 full-width left-to-right horizontal bar in that region.
-     * Replacing verified misread '₹' glyphs directly with '₹' fixes cases like "73,111.10" -> "₹3,111.10"
-     * without ever corrupting genuine ₹70,000+ or ₹300+ amounts.
+     * Two distinct cases are separated deterministically by counting foreground glyph columns:
+     * 1. **Misread '₹' absorbed as '7'/'3'** (e.g. "73,111.10" for "₹3,111.10" or "7681.00" for "₹681.00"):
+     *    - Connected glyph count inside `element.boundingBox` == `element.text.length`
+     *    - No separate '₹' glyph sits immediately to the left of `element.boundingBox`
+     *    - The first glyph segment inside `element.boundingBox` matches `isRupeeGlyphPixels`
+     *    -> Replace leading '7'/'3' with '₹' ("73,111.10" -> "₹3,111.10").
+     * 2. **Dropped '₹' left outside (or extra glyph inside) `element.boundingBox`** (e.g. "75.00" for "₹75.00", "396" for "₹ 396"):
+     *    - Either connected glyph count == `element.text.length + 1` (with glyph[0] == '₹'),
+     *      OR a separate '₹' glyph exists immediately to the left of `element.boundingBox`
+     *    -> Prepend '₹' ("75.00" -> "₹75.00", "396" -> "₹396") so the real leading '7'/'3' is NEVER stripped!
      */
     private fun repairMisreadRupeeSymbols(visionText: Text, bitmap: Bitmap): String {
         val outLines = mutableListOf<String>()
@@ -174,14 +180,42 @@ object UpiOcrScanner {
                     val prevEndsWithCurrency = idx > 0 && elements[idx - 1].text.let {
                         it.contains("₹") || it.equals("Rs", true) || it.equals("Rs.", true) || it.equals("INR", true)
                     }
-                    if (match != null && !prevEndsWithCurrency) {
-                        val glyphBox = element.symbols.firstOrNull()?.boundingBox ?: element.boundingBox?.let { eb ->
-                            val approxCharW = (eb.width() / text.length.coerceAtLeast(1)).coerceAtLeast(6)
-                            Rect(eb.left, eb.top, (eb.left + approxCharW).coerceAtMost(eb.right), eb.bottom)
+                    val eb = element.boundingBox
+                    if (match != null && !prevEndsWithCurrency && eb != null && eb.width() >= 12 && eb.height() >= 10) {
+                        val segments = findGlyphXSegments(bitmap, eb)
+                        val avgCharW = (eb.width() / text.length.coerceAtLeast(1)).coerceAtLeast(8)
+                        val leftProbe = Rect(
+                            (eb.left - (avgCharW * 2.2f).toInt()).coerceAtLeast(0),
+                            eb.top,
+                            (eb.left - 1).coerceAtLeast(0),
+                            eb.bottom
+                        )
+                        val leftSegments = if (leftProbe.width() >= 6) findGlyphXSegments(bitmap, leftProbe) else emptyList()
+                        val hasRupeeToLeft = leftSegments.lastOrNull()?.let { seg ->
+                            isRupeeGlyphPixels(bitmap, Rect(seg.first, eb.top, seg.second, eb.bottom))
+                        } == true
+
+                        if (hasRupeeToLeft) {
+                            val preserved = "₹$text"
+                            Log.i("UpiOcrScanner", "Pixel dropped rupee found to left: '$text' -> '$preserved'")
+                            rebuilt.append(preserved)
+                            continue
                         }
-                        if (glyphBox != null && isRupeeGlyphPixels(bitmap, glyphBox)) {
+
+                        if (segments.size == text.length + 1 &&
+                            isRupeeGlyphPixels(bitmap, Rect(segments[0].first, eb.top, segments[0].second, eb.bottom))
+                        ) {
+                            val preserved = "₹$text"
+                            Log.i("UpiOcrScanner", "Pixel extra rupee inside bbox (${segments.size} glyphs for ${text.length} chars): '$text' -> '$preserved'")
+                            rebuilt.append(preserved)
+                            continue
+                        }
+
+                        if (segments.size == text.length &&
+                            isRupeeGlyphPixels(bitmap, Rect(segments[0].first, eb.top, segments[0].second, eb.bottom))
+                        ) {
                             val repaired = "₹${match.groupValues[2]}"
-                            Log.i("UpiOcrScanner", "Pixel rupee glyph verified: '$text' -> '$repaired'")
+                            Log.i("UpiOcrScanner", "Pixel rupee glyph verified (${segments.size} glyphs): '$text' -> '$repaired'")
                             rebuilt.append(repaired)
                             continue
                         }
@@ -192,6 +226,56 @@ object UpiOcrScanner {
             }
         }
         return outLines.joinToString("\n")
+    }
+
+    private fun findGlyphXSegments(bitmap: Bitmap, box: Rect): List<Pair<Int, Int>> {
+        val left = box.left.coerceIn(0, bitmap.width - 1)
+        val top = box.top.coerceIn(0, bitmap.height - 1)
+        val right = box.right.coerceIn(left + 1, bitmap.width)
+        val bottom = box.bottom.coerceIn(top + 1, bitmap.height)
+        val w = right - left
+        val h = bottom - top
+        if (w < 4 || h < 6) return emptyList()
+
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, left, top, w, h)
+
+        fun luma(px: Int): Int = (299 * Color.red(px) + 587 * Color.green(px) + 114 * Color.blue(px)) / 1000
+
+        val corners = intArrayOf(
+            luma(pixels[0]),
+            luma(pixels[w - 1]),
+            luma(pixels[(h - 1) * w]),
+            luma(pixels[h * w - 1])
+        ).apply { sort() }
+        val bg = corners[1]
+        val diffThreshold = 45
+
+        val segs = mutableListOf<Pair<Int, Int>>()
+        var inSeg = false
+        var segStart = 0
+        for (x in 0 until w) {
+            var colHasFg = false
+            for (y in 0 until h) {
+                if (abs(luma(pixels[y * w + x]) - bg) > diffThreshold) {
+                    colHasFg = true
+                    break
+                }
+            }
+            if (colHasFg && !inSeg) {
+                segStart = x
+                inSeg = true
+            } else if (!colHasFg && inSeg) {
+                if (x - segStart >= 2) {
+                    segs += (left + segStart) to (left + x)
+                }
+                inSeg = false
+            }
+        }
+        if (inSeg && w - segStart >= 2) {
+            segs += (left + segStart) to (left + w)
+        }
+        return segs
     }
 
     private fun isRupeeGlyphPixels(bitmap: Bitmap, box: Rect): Boolean {
@@ -244,7 +328,9 @@ object UpiOcrScanner {
         val gh = maxY - minY + 1
         if (gw < 5 || gh < 8) return false
 
-        val topH = (gh * 0.58f).toInt().coerceAtLeast(1)
+        // Check top 48% of glyph: '₹' always has >= 2 distinct full-width horizontal bars in top 48%,
+        // whereas real digits '7' and '3' have at most 1 full-width left-to-right bar in top 48%.
+        val topH = (gh * 0.48f).toInt().coerceAtLeast(1)
         val leftSpan = (gw / 4).coerceAtLeast(1)
         val rightStart = (gw * 0.60f).toInt().coerceAtMost(gw - 1)
 
