@@ -326,11 +326,13 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
         searchQuery: String = "",
         accountId: Long? = null,
         includeArchivedAccounts: Boolean = false,
+        includeLinked: Boolean = false,
         limit: Int = 120
     ): List<CandidateTransaction> = repositoryCommitment.getCandidateTransactions(
         searchQuery = searchQuery,
         accountId = accountId,
         includeArchivedAccounts = includeArchivedAccounts,
+        includeLinked = includeLinked,
         limit = limit
     )
 

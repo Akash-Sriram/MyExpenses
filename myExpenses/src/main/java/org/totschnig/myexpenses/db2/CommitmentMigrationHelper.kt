@@ -39,6 +39,7 @@ import org.totschnig.myexpenses.provider.TABLE_TRANSACTIONS
 import org.totschnig.myexpenses.provider.TABLE_UTILITY_METERS
 import timber.log.Timber
 import java.time.ZoneId
+import kotlin.math.abs
 
 /**
  * Ensures the unified flat commitment tables exist and performs a one-time,
@@ -48,6 +49,7 @@ import java.time.ZoneId
 object CommitmentMigrationHelper {
 
     private const val SETTING_MIGRATED_V1 = "legacy_commitments_migrated_v1"
+    private const val SETTING_REBALANCED_V2 = "legacy_commitments_rebalanced_v2"
 
     fun ensureTablesAndMigrate(
         db: SupportSQLiteDatabase,
@@ -56,6 +58,7 @@ object CommitmentMigrationHelper {
     ) {
         createTables(db)
         migrateLegacyCommitmentsIfNeeded(db, nowMillis, zoneId)
+        rebalanceDuplicateSameCycleLinksV2(db)
     }
 
     fun createTables(db: SupportSQLiteDatabase) {
@@ -158,6 +161,95 @@ object CommitmentMigrationHelper {
             }
         }.onFailure { e ->
             Timber.e(e, "Failed to migrate legacy commitments")
+        }
+    }
+
+    /**
+     * One-time idempotent cleanup for already-migrated DBs where an ambiguous unassigned
+     * historical payment row (same due_date as an existing payment on a multi-meter group)
+     * was attached onto the first meter, freeing that colliding transaction to be linked
+     * manually to whichever sibling commitment it belongs to.
+     */
+    internal fun rebalanceDuplicateSameCycleLinksV2(
+        db: SupportSQLiteDatabase
+    ) {
+        runCatching {
+            if (isSettingMarked(db, SETTING_REBALANCED_V2)) return
+            if (!tableExists(db, TABLE_RECURRING_COMMITMENTS) || !tableExists(db, TABLE_RECURRING_PAYMENTS)) {
+                markSetting(db, SETTING_REBALANCED_V2)
+                return
+            }
+
+            db.beginTransaction()
+            try {
+                // Find any commitment + due_date pair having > 1 PAID row where at least one sibling sharing category & payee exists
+                val collisions = mutableListOf<Triple<Long, Long, Long>>() // commitmentId, dueDate, targetAmount
+                db.query(
+                    """
+                    SELECT rp.$KEY_COMMITMENT_ID, rp.$KEY_DUE_DATE, rc.$KEY_AMOUNT
+                    FROM $TABLE_RECURRING_PAYMENTS rp
+                    JOIN $TABLE_RECURRING_COMMITMENTS rc ON rp.$KEY_COMMITMENT_ID = rc.$KEY_ROWID
+                    WHERE rp.$KEY_STATUS = 'PAID'
+                      AND rp.$KEY_DUE_DATE IS NOT NULL
+                      AND rp.$KEY_TRANSACTION_ID IS NOT NULL
+                      AND EXISTS (
+                          SELECT 1 FROM $TABLE_RECURRING_COMMITMENTS sib
+                          WHERE sib.$KEY_ROWID != rc.$KEY_ROWID
+                            AND sib.$KEY_STATUS = 'ACTIVE'
+                            AND sib.cycle = rc.cycle
+                            AND sib.$KEY_CATID IS NOT NULL AND sib.$KEY_CATID = rc.$KEY_CATID
+                            AND sib.$KEY_PAYEEID IS NOT NULL AND sib.$KEY_PAYEEID = rc.$KEY_PAYEEID
+                      )
+                    GROUP BY rp.$KEY_COMMITMENT_ID, rp.$KEY_DUE_DATE
+                    HAVING COUNT(*) > 1
+                    """.trimIndent()
+                ).use { c ->
+                    while (c.moveToNext()) {
+                        collisions.add(Triple(c.getLong(0), c.getLong(1), c.getLong(2)))
+                    }
+                }
+
+                for ((commitmentId, dueDate, targetAmount) in collisions) {
+                    val rows = mutableListOf<Pair<Long, Long>>() // paymentId, amount
+                    db.query(
+                        """
+                        SELECT $KEY_ROWID, $KEY_AMOUNT
+                        FROM $TABLE_RECURRING_PAYMENTS
+                        WHERE $KEY_COMMITMENT_ID = ? AND $KEY_DUE_DATE = ? AND $KEY_STATUS = 'PAID'
+                        ORDER BY $KEY_ROWID ASC
+                        """.trimIndent(),
+                        arrayOf(commitmentId.toString(), dueDate.toString())
+                    ).use { c ->
+                        while (c.moveToNext()) {
+                            rows.add(c.getLong(0) to c.getLong(1))
+                        }
+                    }
+                    if (rows.size <= 1) continue
+
+                    // Keep the single row closest to the commitment's configured amount; detach colliding extras
+                    val keepId = if (targetAmount > 0L) {
+                        rows.minByOrNull { abs(it.second - targetAmount) }?.first ?: rows.first().first
+                    } else {
+                        rows.first().first
+                    }
+                    for ((payId, _) in rows) {
+                        if (payId != keepId) {
+                            db.delete(
+                                TABLE_RECURRING_PAYMENTS,
+                                "$KEY_ROWID = ?",
+                                arrayOf(payId.toString())
+                            )
+                        }
+                    }
+                }
+
+                markSetting(db, SETTING_REBALANCED_V2)
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        }.onFailure { e ->
+            Timber.e(e, "Failed to run rebalanceDuplicateSameCycleLinksV2")
         }
     }
 
@@ -322,15 +414,39 @@ object CommitmentMigrationHelper {
             } else emptyList()
 
             if (activeMeters.size > 1) {
-                // Expand multi-meter utility generically into clean flat Bill items
+                // Expand multi-meter utility generically into clean flat Bill items,
+                // distributing any unassigned (meter_id IS NULL) historical rows to unpaid sibling meters in the same cycle.
                 val unassignedPaid = allSubPayments.filter { it.status == "PAID" && it.meterId == null }
-                var firstNewId: Long? = null
+                val paidPerMeter = activeMeters.associate { it.id to mutableListOf<LegacyPaymentRow>() }
+                val coveredDueDatesByMeter = activeMeters.associate { it.id to mutableSetOf<Long>() }
 
                 for (meter in activeMeters) {
                     val meterPaid = allSubPayments.filter { it.status == "PAID" && it.meterId == meter.id }
+                    paidPerMeter.getValue(meter.id).addAll(meterPaid)
+                    coveredDueDatesByMeter.getValue(meter.id).addAll(meterPaid.map { it.dueDate })
+                }
+
+                for (orphan in unassignedPaid) {
+                    val uncovered = activeMeters.filter { orphan.dueDate !in coveredDueDatesByMeter.getValue(it.id) }
+                    val pool = uncovered.ifEmpty { activeMeters }
+                    val bestMeter = pool.minByOrNull { m ->
+                        if (m.estimatedAmount > 0L && orphan.amount > 0L) {
+                            abs(m.estimatedAmount - orphan.amount)
+                        } else {
+                            Long.MAX_VALUE
+                        }
+                    } ?: activeMeters.first()
+                    paidPerMeter.getValue(bestMeter.id).add(orphan)
+                    coveredDueDatesByMeter.getValue(bestMeter.id).add(orphan.dueDate)
+                }
+
+                for (meter in activeMeters) {
+                    val meterPaid = paidPerMeter.getValue(meter.id)
                     val latestPaid = meterPaid.maxByOrNull { it.paidDate ?: it.dueDate }
                     val lastPaidMillis = latestPaid?.let { it.paidDate ?: it.dueDate }
-                    val effectiveAmount = latestPaid?.amount?.takeIf { it > 0L } ?: meter.estimatedAmount
+                    val effectiveAmount = meter.estimatedAmount.takeIf { it > 0L }
+                        ?: latestPaid?.amount?.takeIf { it > 0L }
+                        ?: 0L
 
                     val nextDueDate = if (status == CommitmentStatus.ACTIVE) {
                         CommitmentSchedule.computeSafeNextDueDate(
@@ -372,13 +488,7 @@ object CommitmentMigrationHelper {
                         notes = sub.notes?.trim()?.takeIf { it.isNotBlank() },
                         createdAt = sub.startDate.takeIf { it > 0L } ?: nowMillis
                     )
-                    if (firstNewId == null) firstNewId = newId
                     insertMigratedPayments(db, newId, meterPaid)
-                }
-
-                // Preserve any historical payments that had meter_id IS NULL
-                if (firstNewId != null && unassignedPaid.isNotEmpty()) {
-                    insertMigratedPayments(db, firstNewId, unassignedPaid)
                 }
             } else {
                 val singleMeter = activeMeters.firstOrNull()

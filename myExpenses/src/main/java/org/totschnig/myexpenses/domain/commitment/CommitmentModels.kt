@@ -129,7 +129,8 @@ data class CandidateTransaction(
     val accountLabel: String? = null,
     val payeeName: String? = null,
     val categoryLabel: String? = null,
-    val comment: String? = null
+    val comment: String? = null,
+    val linkedCommitmentName: String? = null
 )
 
 @Immutable

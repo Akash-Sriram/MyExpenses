@@ -1454,22 +1454,23 @@ fun LinkTransactionDialog(
     title: String,
     activeAccounts: List<AccountMinimal>,
     allAccounts: List<AccountMinimal>,
-    loadCandidates: suspend (query: String, accountId: Long?, includeArchivedAccounts: Boolean) -> List<CandidateTransaction>,
+    loadCandidates: suspend (query: String, accountId: Long?, includeArchivedAccounts: Boolean, includeLinked: Boolean) -> List<CandidateTransaction>,
     onDismiss: () -> Unit,
     onSelect: (CandidateTransaction) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedAccountId by remember { mutableStateOf<Long?>(null) }
     var showArchivedAccounts by remember { mutableStateOf(false) }
+    var showLinked by remember { mutableStateOf(false) }
     var candidates by remember { mutableStateOf<List<CandidateTransaction>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
 
     val archivedCount = (allAccounts.size - activeAccounts.size).coerceAtLeast(0)
     val displayedAccounts = if (showArchivedAccounts) allAccounts else activeAccounts
 
-    LaunchedEffect(query, selectedAccountId, showArchivedAccounts) {
+    LaunchedEffect(query, selectedAccountId, showArchivedAccounts, showLinked) {
         isLoading = true
-        candidates = loadCandidates(query, selectedAccountId, showArchivedAccounts)
+        candidates = loadCandidates(query, selectedAccountId, showArchivedAccounts, showLinked)
         isLoading = false
     }
 
@@ -1492,56 +1493,66 @@ fun LinkTransactionDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (displayedAccounts.size > 1 || archivedCount > 0) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedAccountId == null,
+                        onClick = { selectedAccountId = null },
+                        label = {
+                            Text(
+                                text = if (showArchivedAccounts) "All" else "Active",
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    )
+                    displayedAccounts.forEach { acc ->
                         FilterChip(
-                            selected = selectedAccountId == null,
-                            onClick = { selectedAccountId = null },
+                            selected = selectedAccountId == acc.id,
+                            onClick = { selectedAccountId = if (selectedAccountId == acc.id) null else acc.id },
+                            label = { Text(acc.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) }
+                        )
+                    }
+                    if (archivedCount > 0) {
+                        FilterChip(
+                            selected = showArchivedAccounts,
+                            onClick = {
+                                val next = !showArchivedAccounts
+                                showArchivedAccounts = next
+                                if (!next && activeAccounts.none { it.id == selectedAccountId }) {
+                                    selectedAccountId = null
+                                }
+                            },
                             label = {
                                 Text(
-                                    text = if (showArchivedAccounts) "All" else "Active",
+                                    text = if (showArchivedAccounts) "Hide Archived" else "Archived ($archivedCount)",
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
                                     softWrap = false
                                 )
                             }
                         )
-                        displayedAccounts.forEach { acc ->
-                            FilterChip(
-                                selected = selectedAccountId == acc.id,
-                                onClick = { selectedAccountId = if (selectedAccountId == acc.id) null else acc.id },
-                                label = { Text(acc.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) }
-                            )
-                        }
-                        if (archivedCount > 0) {
-                            FilterChip(
-                                selected = showArchivedAccounts,
-                                onClick = {
-                                    val next = !showArchivedAccounts
-                                    showArchivedAccounts = next
-                                    if (!next && activeAccounts.none { it.id == selectedAccountId }) {
-                                        selectedAccountId = null
-                                    }
-                                },
-                                label = {
-                                    Text(
-                                        text = if (showArchivedAccounts) "Hide Archived" else "Archived ($archivedCount)",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            )
-                        }
                     }
+                    FilterChip(
+                        selected = showLinked,
+                        onClick = { showLinked = !showLinked },
+                        label = {
+                            Text(
+                                text = "Include Linked",
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 if (isLoading) {
                     Text(
                         text = "Loading recent transactions…",
@@ -1551,22 +1562,33 @@ fun LinkTransactionDialog(
                     )
                 } else if (candidates.isEmpty()) {
                     Text(
-                        text = "No matching unlinked transactions found.",
+                        text = if (showLinked) "No matching transactions found." else "No matching unlinked transactions. Tap 'Include Linked' or type to search all.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 12.dp)
                     )
                 } else {
+                    Text(
+                        text = "${candidates.size} transactions • scroll to browse",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 300.dp),
+                            .heightIn(max = 320.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(items = candidates, key = { it.id }) { tx ->
+                            val isAlreadyLinked = tx.linkedCommitmentName != null
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                color = if (isAlreadyLinked) {
+                                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { onSelect(tx) }
@@ -1601,6 +1623,15 @@ fun LinkTransactionDialog(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                        if (isAlreadyLinked) {
+                                            Text(
+                                                text = "Linked to: ${tx.linkedCommitmentName} (tap to reassign)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                     Spacer(Modifier.width(8.dp))
                                     Text(

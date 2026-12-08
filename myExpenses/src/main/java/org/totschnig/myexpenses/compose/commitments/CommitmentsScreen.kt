@@ -453,11 +453,12 @@ fun CommitmentsScreen(
             title = "Select an existing payment for ${commitment.name}",
             activeAccounts = accounts,
             allAccounts = allAccounts,
-            loadCandidates = { query, accountId, includeArchived ->
+            loadCandidates = { query, accountId, includeArchived, includeLinked ->
                 viewModel.getCandidateTransactionsForCommitment(
                     searchQuery = query,
                     accountId = accountId,
-                    includeArchivedAccounts = includeArchived
+                    includeArchivedAccounts = includeArchived,
+                    includeLinked = includeLinked
                 )
             },
             onDismiss = { linkingCommitment = null },
@@ -482,11 +483,12 @@ fun CommitmentsScreen(
             title = "Link existing payment for ${loan.label} EMI #${inst.installmentNumber}",
             activeAccounts = accounts,
             allAccounts = allAccounts,
-            loadCandidates = { query, accountId, includeArchived ->
+            loadCandidates = { query, accountId, includeArchived, includeLinked ->
                 viewModel.getCandidateTransactionsForCommitment(
                     searchQuery = query,
                     accountId = accountId,
-                    includeArchivedAccounts = includeArchived
+                    includeArchivedAccounts = includeArchived,
+                    includeLinked = includeLinked
                 )
             },
             onDismiss = { linkingLoanInstallment = null },

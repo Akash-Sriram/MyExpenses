@@ -310,6 +310,13 @@ class RepositoryCommitment @Inject constructor(
             val db = openHelper.writableDatabase
             db.beginTransaction()
             try {
+                // Reassign cleanly if this transaction was previously linked to a different commitment
+                db.delete(
+                    TABLE_RECURRING_PAYMENTS,
+                    "$KEY_TRANSACTION_ID = ?",
+                    arrayOf(transactionId.toString())
+                )
+
                 val payValues = ContentValues().apply {
                     put(KEY_COMMITMENT_ID, commitmentId)
                     if (commitment.nextDueDate != null) put(KEY_DUE_DATE, commitment.nextDueDate) else putNull(KEY_DUE_DATE)
@@ -353,6 +360,13 @@ class RepositoryCommitment @Inject constructor(
             val db = openHelper.writableDatabase
             db.beginTransaction()
             try {
+                // Reassign cleanly if this transaction was previously linked to a different commitment
+                db.delete(
+                    TABLE_RECURRING_PAYMENTS,
+                    "$KEY_TRANSACTION_ID = ?",
+                    arrayOf(transactionId.toString())
+                )
+
                 val payValues = ContentValues().apply {
                     put(KEY_COMMITMENT_ID, commitmentId)
                     if (commitment.nextDueDate != null) put(KEY_DUE_DATE, commitment.nextDueDate) else putNull(KEY_DUE_DATE)
@@ -406,6 +420,13 @@ class RepositoryCommitment @Inject constructor(
             val db = openHelper.writableDatabase
             db.beginTransaction()
             try {
+                // Reassign cleanly if this transaction was previously linked to a different commitment
+                db.delete(
+                    TABLE_RECURRING_PAYMENTS,
+                    "$KEY_TRANSACTION_ID = ?",
+                    arrayOf(transactionId.toString())
+                )
+
                 val payValues = ContentValues().apply {
                     put(KEY_COMMITMENT_ID, commitmentId)
                     put(KEY_DUE_DATE, currentDue)
@@ -521,6 +542,7 @@ class RepositoryCommitment @Inject constructor(
         searchQuery: String = "",
         accountId: Long? = null,
         includeArchivedAccounts: Boolean = false,
+        includeLinked: Boolean = false,
         limit: Int = 120
     ): List<CandidateTransaction> = withContext(coroutineDispatcher) {
         val db = openHelper.readableDatabase
@@ -528,9 +550,14 @@ class RepositoryCommitment @Inject constructor(
 
         val whereParts = mutableListOf(
             "t.$KEY_AMOUNT < 0",
-            "t.$KEY_PARENTID IS NULL",
-            "NOT EXISTS (SELECT 1 FROM $TABLE_RECURRING_PAYMENTS rp WHERE rp.$KEY_TRANSACTION_ID = t.$KEY_ROWID)"
+            "t.$KEY_PARENTID IS NULL"
         )
+        val q = searchQuery.trim()
+        // When user types a search or explicitly toggles Include Linked, show linked transactions too so nothing is hidden
+        if (!includeLinked && q.isEmpty()) {
+            whereParts.add("NOT EXISTS (SELECT 1 FROM $TABLE_RECURRING_PAYMENTS rp WHERE rp.$KEY_TRANSACTION_ID = t.$KEY_ROWID)")
+        }
+
         val args = mutableListOf<String>()
 
         if (accountId != null && accountId > 0L) {
@@ -540,7 +567,6 @@ class RepositoryCommitment @Inject constructor(
             whereParts.add("COALESCE(a.$KEY_SEALED, 0) = 0")
             whereParts.add("COALESCE(af.$KEY_VISIBLE, 1) = 1")
         }
-        val q = searchQuery.trim()
         if (q.isNotEmpty()) {
             whereParts.add(
                 """(
@@ -561,7 +587,11 @@ class RepositoryCommitment @Inject constructor(
             SELECT t.$KEY_ROWID, t.$KEY_DATE, ABS(t.$KEY_AMOUNT),
                    a.$KEY_LABEL, p.$KEY_PAYEE_NAME,
                    CASE WHEN pcat.$KEY_LABEL IS NOT NULL THEN pcat.$KEY_LABEL || ' > ' || cat.$KEY_LABEL ELSE cat.$KEY_LABEL END,
-                   t.$KEY_COMMENT
+                   t.$KEY_COMMENT,
+                   (SELECT rc.name FROM $TABLE_RECURRING_PAYMENTS rp2
+                    JOIN $TABLE_RECURRING_COMMITMENTS rc ON rp2.$KEY_COMMITMENT_ID = rc.$KEY_ROWID
+                    WHERE rp2.$KEY_TRANSACTION_ID = t.$KEY_ROWID
+                    LIMIT 1) AS linked_name
             FROM $TABLE_TRANSACTIONS t
             LEFT JOIN $TABLE_ACCOUNTS a ON t.$KEY_ACCOUNTID = a.$KEY_ROWID
             LEFT JOIN $TABLE_ACCOUNT_FLAGS af ON a.flag = af.$KEY_ROWID
@@ -581,7 +611,8 @@ class RepositoryCommitment @Inject constructor(
                 accountLabel = if (c.isNull(3)) null else c.getString(3),
                 payeeName = if (c.isNull(4)) null else c.getString(4),
                 categoryLabel = if (c.isNull(5)) null else c.getString(5),
-                comment = if (c.isNull(6)) null else c.getString(6)
+                comment = if (c.isNull(6)) null else c.getString(6),
+                linkedCommitmentName = if (c.isNull(7)) null else c.getString(7)
             )
         }
     }
