@@ -1,385 +1,345 @@
 package org.totschnig.myexpenses.domain.commitment
 
+import androidx.compose.runtime.Immutable
 import org.totschnig.myexpenses.domain.loan.EmiInstallment
 import org.totschnig.myexpenses.domain.loan.Loan
-import org.totschnig.myexpenses.domain.loan.LoanProgress
 import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
-import kotlin.math.roundToLong
+import java.time.temporal.ChronoUnit
 
-enum class InsuranceType {
-    LIFE,
-    HEALTH,
-    VEHICLE,
-    HOME,
-    TERM,
-    OTHER
+enum class RecurringType(val label: String) {
+    BILL("Bill"),
+    SUBSCRIPTION("Subscription"),
+    INSURANCE("Insurance"),
+    PREPAID("Prepaid"),
+    OTHER("Other")
 }
 
-enum class PremiumFrequency {
-    MONTHLY,
-    QUARTERLY,
-    HALF_YEARLY,
-    YEARLY;
+enum class RecurringCycle(val label: String, val shortLabel: String) {
+    WEEKLY("Weekly", "Weekly"),
+    MONTHLY("Monthly", "Monthly"),
+    BI_MONTHLY("Bi-Monthly", "Every 2 mos"),
+    QUARTERLY("Quarterly", "Quarterly"),
+    HALF_YEARLY("Half-Yearly", "Every 6 mos"),
+    YEARLY("Yearly", "Yearly"),
+    CUSTOM_DAYS("Custom (Every N Days)", "Custom"),
+    ON_DEMAND("On-Demand", "On-demand");
 
-    fun monthsInterval(): Int = when (this) {
-        MONTHLY -> 1
-        QUARTERLY -> 3
-        HALF_YEARLY -> 6
-        YEARLY -> 12
+    fun displayLabel(customIntervalDays: Int?): String = when (this) {
+        CUSTOM_DAYS -> "Every ${customIntervalDays?.coerceAtLeast(1) ?: 30} days"
+        else -> shortLabel
     }
 }
 
-enum class CommitmentStatus {
-    ACTIVE,
-    PAUSED,
-    MATURED,
-    LAPSED,
-    CANCELLED
+enum class AmountMode(val label: String) {
+    FIXED("Fixed"),
+    VARIABLE("Variable")
 }
 
-enum class BillingCycle {
-    WEEKLY,
-    MONTHLY,
-    BI_MONTHLY,
-    QUARTERLY,
-    YEARLY;
-
-    fun monthsInterval(): Int = when (this) {
-        WEEKLY -> 0
-        MONTHLY -> 1
-        BI_MONTHLY -> 2
-        QUARTERLY -> 3
-        YEARLY -> 12
-    }
-}
-
-enum class CommitmentType {
-    ALL,
-    LOAN,
-    INSURANCE,
-    SUBSCRIPTION,
-    UTILITY,
-    CREDIT_CARD,
-    TEMPLATE
+enum class CommitmentStatus(val label: String) {
+    ACTIVE("Active"),
+    PAUSED("Paused"),
+    CANCELLED("Cancelled")
 }
 
 enum class PaymentRecordStatus {
-    PENDING,
     PAID,
     SKIPPED
 }
 
-data class InsurancePolicy(
-    val id: Long = 0,
-    val policyName: String,               // e.g. "S Ganapathy - LIC"
-    val policyNumber: String = "",        // Policy #
-    val insurerName: String = "",         // e.g. "LIC", "HDFC Life", "Star Health"
-    val insuranceType: InsuranceType = InsuranceType.LIFE,
-    val premiumAmount: Long,              // in minor units (e.g. 95300 = ₹953.00)
-    val frequency: PremiumFrequency = PremiumFrequency.MONTHLY,
-    val startDate: Long,                  // Epoch millis
-    val endDate: Long? = null,            // Maturity / expiry date epoch millis
-    val dueDayOfMonth: Int = 1,           // 1..31
-    val dueMonth: Int? = null,            // 1..12 (for Yearly/Half-Yearly)
-    val sumAssured: Long = 0L,            // in minor units
-    val linkedAccountId: Long? = null,
-    val templateId: Long? = null,
-    val autoDebit: Boolean = false,
-    val status: CommitmentStatus = CommitmentStatus.ACTIVE,
-    val payerMode: String = "SELF",       // "SELF" or "FAMILY_SHARED"
-    val payeeId: Long? = null
-)
+enum class UpcomingStatus {
+    OVERDUE,
+    DUE,
+    PAID
+}
 
-data class Subscription(
+@Immutable
+data class RecurringCommitment(
     val id: Long = 0,
-    val serviceName: String,              // e.g. "Bitwarden", "YouTube Premium", "Antigravity Plus"
-    val billingCycle: BillingCycle = BillingCycle.MONTHLY,
-    val amount: Long,                     // in minor units
+    val name: String,
+    val type: RecurringType = RecurringType.BILL,
+    val status: CommitmentStatus = CommitmentStatus.ACTIVE,
+    val cycle: RecurringCycle = RecurringCycle.MONTHLY,
+    val customIntervalDays: Int? = null,
+    val amountMode: AmountMode = AmountMode.FIXED,
+    val amount: Long = 0L,
+    val nextDueDate: Long? = null,
+    val referenceNumber: String? = null,
+    val linkedAccountId: Long? = null,
     val categoryId: Long? = null,
-    val startDate: Long,                  // Epoch millis
-    val nextRenewalDate: Long,            // Epoch millis
-    val linkedAccountId: Long? = null,
-    val templateId: Long? = null,
-    val autoDebit: Boolean = false,
-    val status: CommitmentStatus = CommitmentStatus.ACTIVE,
-    val notes: String = "",
     val payeeId: Long? = null,
-    val isVariableAmount: Boolean = false,
-    val cancelBeforeRenewal: Boolean = false
-)
-
-data class UtilityMeter(
-    val id: Long = 0,
-    val subscriptionId: Long,
-    val meterNumber: String,        // Consumer No. e.g. "092140051234"
-    val meterLabel: String,         // e.g. "Single Phase", "Three Phase", "Nandhini", "Tenant", "Milk Card"
-    val estimatedAmount: Long,      // in minor units (paise)
-    val matchingKeywords: String = "", // Comma-separated e.g. "Single phase, Domestic"
+    val autoDebit: Boolean = false,
+    val cancelBeforeRenewal: Boolean = false,
+    val notes: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
-    val unitPrice: Long = 0L,       // in minor units (paise), e.g. 1850L for ₹18.50 per packet
-    val unitsPerDay: Double = 0.0,  // packets/units per day, e.g. 2.0
-    val isActive: Boolean = true
+    // Enriched read-only display metadata from joins
+    val lastPaidDate: Long? = null,
+    val lastPaidAmount: Long? = null,
+    val paidCount: Int = 0,
+    val accountLabel: String? = null,
+    val categoryLabel: String? = null,
+    val payeeName: String? = null
 ) {
-    val isDailyConsumption: Boolean get() = unitPrice > 0L && unitsPerDay > 0.0
-
-    fun calculateAmountForDays(days: Int): Long {
-        if (isDailyConsumption) {
-            return (days * unitsPerDay * unitPrice).roundToLong()
+    val displayAmount: Long
+        get() = when (amountMode) {
+            AmountMode.FIXED -> amount
+            AmountMode.VARIABLE -> lastPaidAmount?.takeIf { it > 0L } ?: amount
         }
-        return estimatedAmount
-    }
 
-    fun calculateAmountForDate(dateMillis: Long): Long {
-        if (isDailyConsumption) {
-            val localDate = Instant.ofEpochMilli(dateMillis).atZone(ZoneId.systemDefault()).toLocalDate()
-            return calculateAmountForDays(localDate.lengthOfMonth())
-        }
-        return estimatedAmount
-    }
+    val isEstimatedAmount: Boolean
+        get() = amountMode == AmountMode.VARIABLE
+
+    val cycleLabel: String
+        get() = cycle.displayLabel(customIntervalDays)
 }
 
-data class MeterCycleStatus(
-    val meter: UtilityMeter,
-    val isPaid: Boolean,
-    val paidAmount: Long? = null,
-    val paidDate: Long? = null,
-    val transactionId: Long? = null,
-    val cycleCalculatedAmount: Long = meter.estimatedAmount
-)
-
-data class CommitmentPayment(
+@Immutable
+data class RecurringPayment(
     val id: Long = 0,
-    val commitmentType: String,           // "INSURANCE", "SUBSCRIPTION"
     val commitmentId: Long,
-    val dueDate: Long,                    // Epoch millis
-    val amount: Long,
-    val paidDate: Long? = null,
-    val transactionId: Long? = null,
-    val status: PaymentRecordStatus = PaymentRecordStatus.PENDING,
-    val payer: String = "SELF",           // "SELF", "DAD", "EXTERNAL"
-    val notes: String = "",
-    val meterId: Long? = null
-)
-
-/**
- * Unified commitment item for display in the Commitments Hub.
- */
-sealed class CommitmentItem {
-    abstract val id: Long
-    abstract val title: String
-    abstract val subtitle: String
-    abstract val amount: Long
-    abstract val nextDueDate: Long
-    abstract val autoDebit: Boolean
-    abstract val type: CommitmentType
-    abstract val linkedAccountId: Long?
-
-    data class LoanItem(
-        val loan: Loan,
-        val nextDueInstallment: EmiInstallment?,
-        val progress: LoanProgress
-    ) : CommitmentItem() {
-        override val id: Long get() = loan.id
-        override val title: String get() = loan.label
-        override val subtitle: String get() = loan.lenderName.ifEmpty { loan.loanType.name }
-        override val amount: Long get() = loan.monthlyEmiAmount
-        override val nextDueDate: Long get() = nextDueInstallment?.dueDate ?: loan.startDate
-        override val autoDebit: Boolean get() = loan.autoDebit
-        override val type: CommitmentType get() = CommitmentType.LOAN
-        override val linkedAccountId: Long? get() = loan.linkedAccountId
-    }
-
-    data class InsuranceItem(
-        val policy: InsurancePolicy,
-        val nextPayment: CommitmentPayment?,
-        val pastPaymentsCount: Int,
-        val lastPaidPayment: CommitmentPayment? = null
-    ) : CommitmentItem() {
-        override val id: Long get() = policy.id
-        override val title: String get() = policy.policyName
-        override val subtitle: String get() = "${policy.insurerName.ifEmpty { "Insurance" }} • ${policy.frequency.name}"
-        override val amount: Long get() = policy.premiumAmount
-        override val nextDueDate: Long get() = nextPayment?.dueDate ?: policy.startDate
-        override val autoDebit: Boolean get() = policy.autoDebit
-        override val type: CommitmentType get() = CommitmentType.INSURANCE
-        override val linkedAccountId: Long? get() = policy.linkedAccountId
-
-        val isCurrentCyclePaid: Boolean get() {
-            if (lastPaidPayment == null) return false
-            val now = java.time.LocalDate.now()
-            val zone = java.time.ZoneId.systemDefault()
-            val paidDate = java.time.Instant.ofEpochMilli(lastPaidPayment.paidDate ?: lastPaidPayment.dueDate).atZone(zone).toLocalDate()
-            return when (policy.frequency) {
-                PremiumFrequency.MONTHLY -> paidDate.year == now.year && paidDate.month == now.month
-                PremiumFrequency.QUARTERLY -> {
-                    val monthsDiff = java.time.temporal.ChronoUnit.MONTHS.between(paidDate.withDayOfMonth(1), now.withDayOfMonth(1))
-                    monthsDiff < 3
-                }
-                PremiumFrequency.HALF_YEARLY -> {
-                    val monthsDiff = java.time.temporal.ChronoUnit.MONTHS.between(paidDate.withDayOfMonth(1), now.withDayOfMonth(1))
-                    monthsDiff < 6
-                }
-                PremiumFrequency.YEARLY -> paidDate.year == now.year
-            }
-        }
-    }
-
-    data class SubscriptionItem(
-        val subscription: Subscription,
-        val nextPayment: CommitmentPayment?,
-        val pastPaymentsCount: Int,
-        val meters: List<UtilityMeter> = emptyList(),
-        val cycleMeterStatus: List<MeterCycleStatus> = emptyList(),
-        val lastPaidPayment: CommitmentPayment? = null
-    ) : CommitmentItem() {
-        override val id: Long get() = subscription.id
-        override val title: String get() = subscription.serviceName
-        override val subtitle: String get() = if (subscription.isVariableAmount) {
-            val countSuffix = if (meters.isNotEmpty()) " • ${meters.size} Connections" else ""
-            "${subscription.billingCycle.name.replace('_', '-')} Utility$countSuffix"
-        } else {
-            "${subscription.billingCycle.name} Subscription"
-        }
-        override val amount: Long get() = if (subscription.isVariableAmount && meters.isNotEmpty()) {
-            val activeMeters = meters.filter { it.isActive }
-            if (activeMeters.isNotEmpty()) {
-                activeMeters.sumOf { runCatching { it.calculateAmountForDate(nextDueDate) }.getOrDefault(it.estimatedAmount) }
-            } else 0L
-        } else {
-            subscription.amount
-        }
-        override val nextDueDate: Long get() = subscription.nextRenewalDate
-        override val autoDebit: Boolean get() = subscription.autoDebit
-        override val type: CommitmentType get() = if (subscription.isVariableAmount) CommitmentType.UTILITY else CommitmentType.SUBSCRIPTION
-        override val linkedAccountId: Long? get() = subscription.linkedAccountId
-
-        val isCurrentCyclePaid: Boolean get() {
-            if (lastPaidPayment == null) return false
-            val now = java.time.LocalDate.now()
-            val zone = java.time.ZoneId.systemDefault()
-            val paidDate = java.time.Instant.ofEpochMilli(lastPaidPayment.paidDate ?: lastPaidPayment.dueDate).atZone(zone).toLocalDate()
-            return when (subscription.billingCycle) {
-                BillingCycle.MONTHLY -> paidDate.year == now.year && paidDate.month == now.month
-                BillingCycle.BI_MONTHLY -> {
-                    val monthsDiff = java.time.temporal.ChronoUnit.MONTHS.between(paidDate.withDayOfMonth(1), now.withDayOfMonth(1))
-                    monthsDiff < 2
-                }
-                BillingCycle.QUARTERLY -> {
-                    val monthsDiff = java.time.temporal.ChronoUnit.MONTHS.between(paidDate.withDayOfMonth(1), now.withDayOfMonth(1))
-                    monthsDiff < 3
-                }
-                BillingCycle.YEARLY -> paidDate.year == now.year
-                BillingCycle.WEEKLY -> java.time.temporal.ChronoUnit.DAYS.between(paidDate, now) < 7
-            }
-        }
-    }
-}
-
-data class PaidCommitmentInfo(
-    val id: Long,
-    val title: String,
-    val subtitle: String,
-    val amount: Long,
+    val dueDate: Long? = null,
     val paidDate: Long,
-    val payer: String,
-    val commitmentType: CommitmentType,
-    val iconKey: String = ""
-)
-
-/**
- * Aggregated summary across all commitments for monthly budget insight.
- */
-data class CommitmentsSummary(
-    val totalMonthlyObligation: Long = 0L, // Total normalized/amortized monthly outflow in minor units
-    val upcomingCountThisMonth: Int = 0,
-    val upcomingTotalThisMonth: Long = 0L,
-    val paidThisMonthCount: Int = 0,
-    val paidThisMonthTotal: Long = 0L,
-    val monthlyTotal: Long = 0L,           // Strictly monthly commitments (EMI, monthly policies, monthly subs)
-    val quarterlyTotal: Long = 0L,         // Quarterly commitments (e.g. ₹953.00)
-    val halfYearlyTotal: Long = 0L,        // Half-yearly commitments
-    val yearlyTotal: Long = 0L,            // Yearly commitments (e.g. ₹1,436.73)
-    val nextMonthNeedTotal: Long = 0L,     // Total projected outflow for next calendar month
-    val nextMonthNeedCount: Int = 0,       // Count of commitments due next calendar month
-    val activeLoansCount: Int = 0,
-    val activePoliciesCount: Int = 0,
-    val activeSubscriptionsCount: Int = 0
-)
-
-data class DueCommitmentInfo(
-    val payment: CommitmentPayment,
-    val title: String,
     val amount: Long,
-    val linkedAccountId: Long?,
-    val autoDebit: Boolean,
-    val type: CommitmentType,
-    val accountLabel: String? = null
+    val status: PaymentRecordStatus = PaymentRecordStatus.PAID,
+    val transactionId: Long? = null,
+    val notes: String? = null
 )
 
-data class CommitmentAttachment(
-    val id: Long = 0,
-    val commitmentType: String,
+@Immutable
+data class SuggestedTransactionMatch(
     val commitmentId: Long,
-    val uri: String,
-    val label: String? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val commitmentName: String,
+    val commitmentType: RecurringType,
+    val transactionId: Long,
+    val transactionDateMillis: Long,
+    val transactionAmount: Long,
+    val payeeName: String? = null,
+    val categoryLabel: String? = null,
+    val accountLabel: String? = null,
+    val comment: String? = null
 )
 
-data class MobilePlanTracker(
-    val transactionId: Long = 0L,
-    val operator: String = "Jio",
-    val phoneNumber: String? = null,
-    val lastRechargeDate: Long,
-    val lastRechargeAmount: Long,
-    val validityDays: Int = 84,
-    val expiryDate: Long,
-    val daysRemaining: Int,
-    val isActive: Boolean,
-    val rechargedThisMonth: Boolean,
-    val addonsCountThisMonth: Int = 0,
-    val addonsTotalThisMonth: Long = 0L,
-    val totalSpendThisMonth: Long = 0L
+@Immutable
+data class CandidateTransaction(
+    val id: Long,
+    val dateMillis: Long,
+    val amount: Long,
+    val accountLabel: String? = null,
+    val payeeName: String? = null,
+    val categoryLabel: String? = null,
+    val comment: String? = null
 )
 
-sealed class ContextChipData {
-    data class MobilePlan(
-        val operator: String,
-        val validityDays: Int,
-        val isBooster: Boolean
-    ) : ContextChipData()
+@Immutable
+data class DueCommitmentInfo(
+    val commitment: RecurringCommitment,
+    val accountLabel: String?,
+    val dueDate: Long,
+    val amount: Long
+)
 
-    data class LinkedCommitment(
-        val id: Long,
-        val type: String,
-        val title: String,
-        val amount: Long,
-        val dueDateFormatted: String
-    ) : ContextChipData()
+@Immutable
+sealed interface UpcomingRow {
+    val stableKey: String
+    val title: String
+    val dueDate: Long
+    val amount: Long
+    val isEstimated: Boolean
+    val status: UpcomingStatus
 
-    data class UtilityMeters(
-        val serviceName: String,
-        val meters: List<UtilityMeterChip>
-    ) : ContextChipData()
+    @Immutable
+    data class LoanEmiRow(
+        val loan: Loan,
+        val installment: EmiInstallment,
+        override val dueDate: Long,
+        override val amount: Long,
+        override val status: UpcomingStatus,
+        val accountLabel: String? = null
+    ) : UpcomingRow {
+        override val stableKey: String = "loan_${loan.id}_inst_${installment.id}"
+        override val title: String = loan.label
+        override val isEstimated: Boolean = false
+    }
 
-    data class InsurancePolicies(
-        val insurerName: String,
-        val policies: List<InsurancePolicyChip>
-    ) : ContextChipData()
+    @Immutable
+    data class RecurringRow(
+        val commitment: RecurringCommitment,
+        override val dueDate: Long,
+        override val amount: Long,
+        override val isEstimated: Boolean,
+        override val status: UpcomingStatus,
+        val payment: RecurringPayment? = null,
+        val isProjected: Boolean = false
+    ) : UpcomingRow {
+        override val stableKey: String = when {
+            payment != null -> "rec_pay_${payment.id}"
+            else -> "rec_${commitment.id}_due_$dueDate"
+        }
+        override val title: String = commitment.name
+    }
 }
 
-data class UtilityMeterChip(
-    val id: Long,
-    val label: String,
-    val meterNumber: String,
-    val estimatedAmountPaise: Long
-)
+@Immutable
+data class MonthlyRunwaySummary(
+    val paidTotal: Long = 0L,
+    val remainingFixedTotal: Long = 0L,
+    val remainingEstimatedTotal: Long = 0L,
+    val overdueCount: Int = 0,
+    val dueCount: Int = 0,
+    val paidCount: Int = 0
+) {
+    val remainingTotal: Long get() = remainingFixedTotal + remainingEstimatedTotal
+    val grandTotal: Long get() = paidTotal + remainingTotal
+}
 
-data class InsurancePolicyChip(
-    val id: Long,
-    val policyName: String,
-    val policyNumber: String,
-    val premiumAmount: Long
-)
+/**
+ * Pure schedule & date calculation helpers for recurring commitments.
+ * Strictly advances one cycle at a time — never loops over historical payments.
+ */
+object CommitmentSchedule {
 
+    fun toLocalDate(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): LocalDate =
+        Instant.ofEpochMilli(millis).atZone(zoneId).toLocalDate()
 
+    fun toStartOfDayMillis(date: LocalDate, zoneId: ZoneId = ZoneId.systemDefault()): Long =
+        date.atStartOfDay(zoneId).toInstant().toEpochMilli()
+
+    /**
+     * Advances [baseMillis] by exactly one [cycle]. Returns null for [RecurringCycle.ON_DEMAND].
+     */
+    fun advanceDate(
+        baseMillis: Long,
+        cycle: RecurringCycle,
+        customIntervalDays: Int? = null,
+        anchorDayOfMonth: Int? = null,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Long? {
+        if (cycle == RecurringCycle.ON_DEMAND) return null
+        val baseDate = toLocalDate(baseMillis, zoneId)
+        val nextDate = when (cycle) {
+            RecurringCycle.WEEKLY -> baseDate.plusWeeks(1)
+            RecurringCycle.MONTHLY -> applyAnchorDay(baseDate.plusMonths(1), anchorDayOfMonth)
+            RecurringCycle.BI_MONTHLY -> applyAnchorDay(baseDate.plusMonths(2), anchorDayOfMonth)
+            RecurringCycle.QUARTERLY -> applyAnchorDay(baseDate.plusMonths(3), anchorDayOfMonth)
+            RecurringCycle.HALF_YEARLY -> applyAnchorDay(baseDate.plusMonths(6), anchorDayOfMonth)
+            RecurringCycle.YEARLY -> applyAnchorDay(baseDate.plusYears(1), anchorDayOfMonth)
+            RecurringCycle.CUSTOM_DAYS -> baseDate.plusDays((customIntervalDays ?: 30).coerceAtLeast(1).toLong())
+            RecurringCycle.ON_DEMAND -> return null
+        }
+        return toStartOfDayMillis(nextDate, zoneId)
+    }
+
+    /**
+     * Computes the next due date after confirming a payment for [commitment].
+     * - For [RecurringCycle.CUSTOM_DAYS], advances N days from [paidDateMillis] (validity starts when recharged/paid).
+     * - For calendar cycles, advances 1 cycle from the scheduled [dueDateMillis] (or [paidDateMillis] if none),
+     *   ensuring the resulting due date is not older than [paidDateMillis].
+     */
+    fun nextDueDateAfterPayment(
+        cycle: RecurringCycle,
+        customIntervalDays: Int?,
+        currentDueDateMillis: Long?,
+        paidDateMillis: Long,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Long? {
+        if (cycle == RecurringCycle.ON_DEMAND) return null
+        if (cycle == RecurringCycle.CUSTOM_DAYS) {
+            return advanceDate(paidDateMillis, cycle, customIntervalDays, null, zoneId)
+        }
+        val base = currentDueDateMillis ?: paidDateMillis
+        val anchorDay = toLocalDate(base, zoneId).dayOfMonth
+        var next = advanceDate(base, cycle, customIntervalDays, anchorDay, zoneId) ?: return null
+        // If paying a severely overdue cycle (e.g., 3 months late), step forward until after paidDate
+        // capped to avoid any runaway loop.
+        var safety = 0
+        while (next <= paidDateMillis && safety < 24) {
+            next = advanceDate(next, cycle, customIntervalDays, anchorDay, zoneId) ?: break
+            safety++
+        }
+        return next
+    }
+
+    /**
+     * Repairs or validates a next due date generically during migration.
+     * Prevents drifted future dates (e.g., years ahead of the last paid cycle).
+     */
+    fun computeSafeNextDueDate(
+        cycle: RecurringCycle,
+        customIntervalDays: Int?,
+        lastPaidMillis: Long?,
+        rawNextDueMillis: Long?,
+        anchorDayOfMonth: Int? = null,
+        fallbackMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Long? {
+        if (cycle == RecurringCycle.ON_DEMAND) return null
+        if (lastPaidMillis != null && lastPaidMillis > 0L) {
+            val expected = advanceDate(lastPaidMillis, cycle, customIntervalDays, anchorDayOfMonth, zoneId)
+                ?: return null
+            val upperBound = advanceDate(expected, cycle, customIntervalDays, anchorDayOfMonth, zoneId)
+                ?: expected
+            return if (rawNextDueMillis != null &&
+                rawNextDueMillis > lastPaidMillis &&
+                rawNextDueMillis <= upperBound
+            ) {
+                rawNextDueMillis
+            } else {
+                expected
+            }
+        }
+        if (rawNextDueMillis != null && rawNextDueMillis > 0L) {
+            val maxReasonable = toStartOfDayMillis(
+                toLocalDate(fallbackMillis, zoneId).plusYears(2),
+                zoneId
+            )
+            if (rawNextDueMillis <= maxReasonable) {
+                return rawNextDueMillis
+            }
+        }
+        return advanceDate(fallbackMillis, cycle, customIntervalDays, anchorDayOfMonth, zoneId)
+            ?: fallbackMillis
+    }
+
+    /**
+     * Projects due dates falling within [targetMonth] for a future-month preview
+     * without mutating or inserting database rows.
+     */
+    fun projectDueDatesInMonth(
+        nextDueMillis: Long,
+        cycle: RecurringCycle,
+        customIntervalDays: Int?,
+        targetMonth: YearMonth,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): List<Long> {
+        if (cycle == RecurringCycle.ON_DEMAND) return emptyList()
+        val firstDue = toLocalDate(nextDueMillis, zoneId)
+        val monthStart = targetMonth.atDay(1)
+        val monthEnd = targetMonth.atEndOfMonth()
+        if (firstDue.isAfter(monthEnd)) return emptyList()
+
+        val results = mutableListOf<Long>()
+        val anchorDay = firstDue.dayOfMonth
+        var cursor = nextDueMillis
+        var guard = 0
+        while (guard < 60) {
+            val d = toLocalDate(cursor, zoneId)
+            if (d.isAfter(monthEnd)) break
+            if (!d.isBefore(monthStart)) {
+                results.add(cursor)
+            }
+            cursor = advanceDate(cursor, cycle, customIntervalDays, anchorDay, zoneId) ?: break
+            guard++
+        }
+        return results
+    }
+
+    fun daysBetween(fromMillis: Long, toMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): Long =
+        ChronoUnit.DAYS.between(toLocalDate(fromMillis, zoneId), toLocalDate(toMillis, zoneId))
+
+    private fun applyAnchorDay(date: LocalDate, anchorDay: Int?): LocalDate {
+        if (anchorDay == null || anchorDay <= 0) return date
+        return date.withDayOfMonth(anchorDay.coerceAtMost(date.lengthOfMonth()))
+    }
+}

@@ -63,7 +63,6 @@ import org.totschnig.myexpenses.exception.UnknownPictureSaveException
 import org.totschnig.myexpenses.model.AccountType
 import org.totschnig.myexpenses.model.CurrencyContext
 import org.totschnig.myexpenses.model.CurrencyUnit
-import org.totschnig.myexpenses.domain.commitment.ContextChipData
 import org.totschnig.myexpenses.model.Money
 import org.totschnig.myexpenses.model.generateUuid
 import org.totschnig.myexpenses.model.sort.Sort
@@ -147,15 +146,6 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
 
     private val _autoFillData: MutableStateFlow<AutoFillData?> = MutableStateFlow(null)
     val autoFillData: StateFlow<AutoFillData?> = _autoFillData
-
-    private val _contextChip: MutableStateFlow<ContextChipData?> = MutableStateFlow(null)
-    val contextChip: StateFlow<ContextChipData?> = _contextChip
-
-    fun updateContextChip(payeeId: Long?, payeeName: String?, catId: Long?, amountPaise: Long) {
-        viewModelScope.launch {
-            _contextChip.value = repositoryCommitment.getContextChipInfo(payeeId, payeeName, catId, amountPaise)
-        }
-    }
 
     private val methods = MutableLiveData<List<PaymentMethod>>()
     fun getMethods(): LiveData<List<PaymentMethod>> = methods
@@ -332,11 +322,7 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
                 result.transferPeer?.let {
                     repository.addAttachments(it, newAttachmentUris)
                 }
-                try {
-                    repositoryCommitment.resyncAllCommitments()
-                } catch (e: Exception) {
-                    Timber.e(e, "Error resyncing commitments after transaction save")
-                }
+                repositoryCommitment.refresh()
             }
 
             if (transaction.templateEditData != null && transaction.id != 0L) {

@@ -1,52 +1,61 @@
 package org.totschnig.myexpenses.compose.commitments
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Subscriptions
-import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.launch
+import org.totschnig.myexpenses.domain.commitment.CandidateTransaction
+import org.totschnig.myexpenses.domain.commitment.RecurringCommitment
+import org.totschnig.myexpenses.domain.loan.EmiInstallment
+import org.totschnig.myexpenses.domain.loan.Loan
 import org.totschnig.myexpenses.viewmodel.LoanViewModel
-
-enum class CommitmentTab(val title: String, val icon: ImageVector) {
-    THIS_MONTH("This Month", Icons.Default.CalendarMonth),
-    LOANS("Loans & EMIs", Icons.Default.AccountBalance),
-    BILLS("Bills & Utilities", Icons.Default.Bolt),
-    INSURANCE("Insurance", Icons.Default.Security),
-    SUBSCRIPTIONS("Subscriptions", Icons.Default.Subscriptions)
-}
+import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,98 +64,443 @@ fun CommitmentsScreen(
     initialTab: Int = 0,
     onClose: () -> Unit
 ) {
-    var selectedTabIndex by remember {
-        mutableIntStateOf(initialTab.coerceIn(0, CommitmentTab.values().size - 1))
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Pure read-only refresh on resume (e.g. returning from ExpenseEdit)
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshCommitments()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.resyncAllCommitments()
+    var selectedTabIndex by rememberSaveable {
+        mutableIntStateOf(if (initialTab == 1) 1 else 0)
+    }
+
+    val upcomingState by viewModel.upcomingState.collectAsState()
+    val suggestedMatches by viewModel.suggestedMatches.collectAsState()
+    val allCommitments by viewModel.allCommitments.collectAsState()
+    val activeLoansWithProgress by viewModel.activeLoansWithProgress.collectAsState()
+    val allLoans by viewModel.allLoans.collectAsState()
+    val accounts by viewModel.accounts.collectAsState()
+    val categories by viewModel.categories.collectAsState()
+    val payees by viewModel.payees.collectAsState()
+    val selectedLoanWithInstallments by viewModel.selectedLoanWithInstallments.collectAsState()
+    val selectedCommitmentPayments by viewModel.selectedCommitmentPayments.collectAsState()
+
+    // Sheet & dialog state
+    var showAddChooser by remember { mutableStateOf(false) }
+    var showAddLoanDialog by remember { mutableStateOf(false) }
+    var editingCommitment by remember { mutableStateOf<RecurringCommitment?>(null) }
+    var showAddCommitmentDialog by remember { mutableStateOf(false) }
+
+    var activeCommitmentDetailId by remember { mutableStateOf<Long?>(null) }
+    var payingCommitment by remember { mutableStateOf<RecurringCommitment?>(null) }
+    var linkingCommitment by remember { mutableStateOf<RecurringCommitment?>(null) }
+
+    var payingLoanInstallment by remember { mutableStateOf<Pair<Loan, EmiInstallment>?>(null) }
+    var linkingLoanInstallment by remember { mutableStateOf<Pair<Loan, EmiInstallment>?>(null) }
+
+    val activeDetailCommitment = activeCommitmentDetailId?.let { id ->
+        allCommitments.find { it.id == id }
+    }
+
+    val pendingCount = upcomingState.summary.overdueCount + upcomingState.summary.dueCount
+
+    fun showMessage(msg: String) {
+        scope.launch { snackbarHostState.showSnackbar(msg) }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Text(
-                        text = "Commitments",
-                        fontWeight = FontWeight.Bold
-                    )
-                },
+                title = { Text("Commitments", fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.resyncAllCommitments() }) {
-                        Icon(Icons.Default.Sync, contentDescription = "Resync")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                }
             )
-        }
-    ) { innerPadding ->
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { showAddChooser = true }) {
+                Icon(Icons.Default.Add, contentDescription = "Add commitment")
+            }
+        },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+    ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(paddingValues)
         ) {
-            ScrollableTabRow(
-                selectedTabIndex = selectedTabIndex,
-                edgePadding = 16.dp,
-                divider = {}
-            ) {
-                CommitmentTab.values().forEachIndexed { index, tab ->
-                    Tab(
-                        selected = selectedTabIndex == index,
-                        onClick = { selectedTabIndex = index },
-                        text = {
-                            Text(
-                                text = tab.title,
-                                fontWeight = if (selectedTabIndex == index) FontWeight.Bold else FontWeight.Normal,
-                                fontSize = 13.sp
-                            )
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = tab.icon,
-                                contentDescription = tab.title,
-                                modifier = Modifier.size(18.dp)
-                            )
+            PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
+                Tab(
+                    selected = selectedTabIndex == 0,
+                    onClick = { selectedTabIndex = 0 },
+                    text = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text("Upcoming")
+                            if (pendingCount > 0) {
+                                Badge(
+                                    containerColor = if (upcomingState.summary.overdueCount > 0) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    }
+                                ) {
+                                    Text("$pendingCount")
+                                }
+                            }
                         }
-                    )
-                }
+                    }
+                )
+                Tab(
+                    selected = selectedTabIndex == 1,
+                    onClick = { selectedTabIndex = 1 },
+                    text = { Text("All") }
+                )
             }
 
-            AnimatedContent(
-                targetState = selectedTabIndex,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f),
-                label = "CommitmentTabTransition"
-            ) { targetIndex ->
-                when (targetIndex) {
-                    0 -> CommitmentsThisMonthView(
-                        viewModel = viewModel,
-                        onNavigateToTab = { selectedTabIndex = it }
-                    )
-                    1 -> CommitmentEmisView(
-                        viewModel = viewModel
-                    )
-                    2 -> CommitmentBillsView(
-                        viewModel = viewModel
-                    )
-                    3 -> CommitmentInsuranceView(
-                        viewModel = viewModel
-                    )
-                    4 -> CommitmentSubscriptionsView(
-                        viewModel = viewModel
-                    )
-                }
+            if (selectedTabIndex == 0) {
+                CommitmentsUpcomingTab(
+                    state = upcomingState,
+                    suggestedMatches = suggestedMatches,
+                    onPreviousMonth = viewModel::previousMonth,
+                    onNextMonth = viewModel::nextMonth,
+                    onResetMonth = viewModel::resetToCurrentMonth,
+                    onPayRecurring = { payingCommitment = it },
+                    onOpenCommitment = {
+                        activeCommitmentDetailId = it.id
+                        viewModel.selectCommitmentForHistory(it.id)
+                    },
+                    onPayLoanEmi = { loan, inst -> payingLoanInstallment = loan to inst },
+                    onOpenLoan = { viewModel.selectLoan(it.id) },
+                    onConfirmSuggestion = { match ->
+                        viewModel.linkTransactionToCommitment(
+                            commitmentId = match.commitmentId,
+                            transactionId = match.transactionId,
+                            amount = match.transactionAmount,
+                            paidDateMillis = match.transactionDateMillis,
+                            advanceNextDue = true
+                        ) { ok ->
+                            if (ok) showMessage("Linked payment to ${match.commitmentName}")
+                        }
+                    },
+                    onDismissSuggestion = { match ->
+                        viewModel.dismissSuggestion(match.commitmentId, match.transactionId)
+                    }
+                )
+            } else {
+                CommitmentsAllTab(
+                    commitments = allCommitments,
+                    activeLoansWithProgress = activeLoansWithProgress,
+                    allLoans = allLoans,
+                    onOpenCommitment = {
+                        activeCommitmentDetailId = it.id
+                        viewModel.selectCommitmentForHistory(it.id)
+                    },
+                    onOpenLoan = { viewModel.selectLoan(it.id) },
+                    onPayLoanEmi = { loan, inst -> payingLoanInstallment = loan to inst },
+                    onAddCommitment = { showAddChooser = true }
+                )
             }
         }
+    }
+
+    // ==================== ADD CHOOSER DIALOG ====================
+    if (showAddChooser) {
+        AlertDialog(
+            onDismissRequest = { showAddChooser = false },
+            title = { Text("Add New") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                showAddChooser = false
+                                editingCommitment = null
+                                showAddCommitmentDialog = true
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Repeat, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("Recurring Commitment", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "Bills, subscriptions, insurance, prepaid plans",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                showAddChooser = false
+                                showAddLoanDialog = true
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.AccountBalance, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("Loan / EMI", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "Fixed tenure with principal & interest schedule",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showAddChooser = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    // ==================== ADD / EDIT RECURRING COMMITMENT ====================
+    if (showAddCommitmentDialog) {
+        AddEditCommitmentDialog(
+            initial = editingCommitment,
+            accounts = accounts,
+            categories = categories,
+            payees = payees,
+            onDismiss = {
+                showAddCommitmentDialog = false
+                editingCommitment = null
+            },
+            onSave = { saved ->
+                val wasEdit = editingCommitment != null
+                viewModel.saveCommitment(saved) {
+                    showAddCommitmentDialog = false
+                    editingCommitment = null
+                    showMessage(if (wasEdit) "Commitment updated" else "Commitment added")
+                }
+            }
+        )
+    }
+
+    // ==================== ADD LOAN ====================
+    if (showAddLoanDialog) {
+        AddLoanDialog(
+            accounts = accounts,
+            onDismiss = { showAddLoanDialog = false },
+            onConfirm = { label, lender, type, principal, rate, tenure, startDate, dueDay, accId, autoDebit ->
+                viewModel.createLoan(
+                    label = label,
+                    lenderName = lender,
+                    loanType = type,
+                    principalAmount = principal,
+                    interestRatePercent = rate,
+                    tenureMonths = tenure,
+                    startDate = startDate,
+                    dueDayOfMonth = dueDay,
+                    linkedAccountId = accId,
+                    autoDebit = autoDebit
+                ) {
+                    showAddLoanDialog = false
+                    showMessage("Loan added")
+                }
+            }
+        )
+    }
+
+    // ==================== COMMITMENT DETAIL SHEET ====================
+    activeDetailCommitment?.let { commitment ->
+        CommitmentDetailSheet(
+            commitment = commitment,
+            payments = selectedCommitmentPayments,
+            onDismiss = {
+                activeCommitmentDetailId = null
+                viewModel.selectCommitmentForHistory(null)
+            },
+            onPay = { payingCommitment = commitment },
+            onLinkTransaction = { linkingCommitment = commitment },
+            onSkipCycle = {
+                viewModel.skipCommitmentCycle(commitment.id) { ok ->
+                    if (ok) showMessage("Skipped current cycle")
+                }
+            },
+            onEdit = {
+                editingCommitment = commitment
+                showAddCommitmentDialog = true
+            },
+            onUpdateStatus = { newStatus ->
+                viewModel.updateCommitmentStatus(commitment.id, newStatus) {
+                    showMessage("Marked as ${newStatus.label.lowercase()}")
+                }
+            },
+            onDelete = {
+                viewModel.deleteCommitment(commitment.id) {
+                    activeCommitmentDetailId = null
+                    viewModel.selectCommitmentForHistory(null)
+                    showMessage("Commitment deleted")
+                }
+            },
+            onUndoPayment = { payment ->
+                viewModel.undoCommitmentPayment(payment.id) { ok ->
+                    if (ok) showMessage("Payment removed from log")
+                }
+            }
+        )
+    }
+
+    // ==================== LOAN DETAIL SHEET ====================
+    selectedLoanWithInstallments?.let { (loan, installments) ->
+        LoanDetailSheet(
+            loan = loan,
+            installments = installments,
+            onDismiss = { viewModel.selectLoan(null) },
+            onPayInstallment = { inst -> payingLoanInstallment = loan to inst },
+            onLinkInstallment = { inst -> linkingLoanInstallment = loan to inst },
+            onUnlinkInstallment = { inst ->
+                viewModel.unlinkTransactionFromInstallment(inst.id) { ok ->
+                    if (ok) showMessage("EMI #${inst.installmentNumber} marked unpaid")
+                }
+            },
+            onCloseLoan = {
+                viewModel.closeLoan(loan.id) {
+                    viewModel.selectLoan(null)
+                    showMessage("Loan closed")
+                }
+            },
+            onDeleteLoan = {
+                viewModel.deleteLoan(loan.id) {
+                    showMessage("Loan deleted")
+                }
+            }
+        )
+    }
+
+    // ==================== PAY RECURRING COMMITMENT ====================
+    payingCommitment?.let { commitment ->
+        PayCommitmentDialog(
+            title = commitment.name,
+            initialAmountPaise = commitment.displayAmount,
+            defaultAccountId = commitment.linkedAccountId,
+            accounts = accounts,
+            allowEditAmount = true,
+            onDismiss = { payingCommitment = null },
+            onConfirm = { amountPaise, paidDate, createTx, accId, notes ->
+                viewModel.recordCommitmentPayment(
+                    commitmentId = commitment.id,
+                    amount = amountPaise,
+                    paidDateMillis = paidDate,
+                    createTransaction = createTx,
+                    accountId = accId,
+                    notes = notes
+                ) { res ->
+                    payingCommitment = null
+                    if (res.isSuccess) showMessage("Payment recorded for ${commitment.name}")
+                }
+            }
+        )
+    }
+
+    // ==================== PAY LOAN EMI ====================
+    payingLoanInstallment?.let { (loan, inst) ->
+        PayCommitmentDialog(
+            title = "${loan.label} • EMI #${inst.installmentNumber}",
+            initialAmountPaise = inst.totalAmount,
+            defaultAccountId = loan.linkedAccountId,
+            accounts = accounts,
+            allowEditAmount = false,
+            onDismiss = { payingLoanInstallment = null },
+            onConfirm = { _, paidDate, createTx, accId, _ ->
+                viewModel.markInstallmentPaid(
+                    installmentId = inst.id,
+                    createTransaction = createTx,
+                    paidDate = paidDate,
+                    accountId = accId
+                ) {
+                    payingLoanInstallment = null
+                    showMessage("EMI #${inst.installmentNumber} marked paid")
+                }
+            }
+        )
+    }
+
+    // ==================== LINK EXISTING TXN (COMMITMENT) ====================
+    linkingCommitment?.let { commitment ->
+        LinkTransactionDialog(
+            title = "Select an existing payment for ${commitment.name}",
+            loadCandidates = { query ->
+                viewModel.getCandidateTransactionsForCommitment(searchQuery = query)
+            },
+            onDismiss = { linkingCommitment = null },
+            onSelect = { tx ->
+                viewModel.linkTransactionToCommitment(
+                    commitmentId = commitment.id,
+                    transactionId = tx.id,
+                    amount = tx.amount,
+                    paidDateMillis = tx.dateMillis,
+                    advanceNextDue = true
+                ) { ok ->
+                    linkingCommitment = null
+                    if (ok) showMessage("Linked transaction to ${commitment.name}")
+                }
+            }
+        )
+    }
+
+    // ==================== LINK EXISTING TXN (LOAN EMI) ====================
+    linkingLoanInstallment?.let { (loan, inst) ->
+        LinkTransactionDialog(
+            title = "Link existing payment for ${loan.label} EMI #${inst.installmentNumber}",
+            loadCandidates = { query ->
+                val accId = loan.linkedAccountId
+                if (accId != null && query.isBlank()) {
+                    viewModel.getCandidateTransactionsForLoan(accId).map {
+                        CandidateTransaction(
+                            id = it.id,
+                            dateMillis = it.dateMillis,
+                            amount = abs(it.amount),
+                            comment = it.comment
+                        )
+                    }
+                } else {
+                    viewModel.getCandidateTransactionsForCommitment(searchQuery = query, accountId = accId)
+                }
+            },
+            onDismiss = { linkingLoanInstallment = null },
+            onSelect = { tx ->
+                viewModel.linkTransactionToInstallment(
+                    installmentId = inst.id,
+                    transactionId = tx.id,
+                    paidDate = tx.dateMillis
+                ) { ok ->
+                    linkingLoanInstallment = null
+                    if (ok) showMessage("Linked transaction to EMI #${inst.installmentNumber}")
+                }
+            }
+        )
     }
 }

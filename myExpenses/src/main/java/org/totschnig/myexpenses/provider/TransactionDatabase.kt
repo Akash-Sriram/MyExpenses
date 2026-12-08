@@ -368,6 +368,7 @@ open class TransactionDatabase(context: Context, prefHandler: PrefHandler) :
         PRIMARY KEY ($KEY_TRANSACTIONID, $KEY_EVENT_ID)
       );
     """.trimIndent())
+    org.totschnig.myexpenses.db2.CommitmentMigrationHelper.ensureTablesAndMigrate(db)
   }
 
   override fun onOpen(db: SupportSQLiteDatabase) {

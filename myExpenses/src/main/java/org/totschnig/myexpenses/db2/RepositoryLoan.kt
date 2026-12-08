@@ -283,6 +283,29 @@ class RepositoryLoan @Inject constructor(
         }.flowOn(coroutineDispatcher)
 
     /**
+     * Observes all loans along with their full installment lists (used for the Upcoming runway).
+     */
+    fun getAllLoansWithInstallments(): Flow<List<Pair<Loan, List<EmiInstallment>>>> = _loansInvalidation
+        .onStart { emit(Unit) }
+        .map {
+            withContext(coroutineDispatcher) {
+                val db = openHelper.readableDatabase
+                val loans = db.query(
+                    "SELECT * FROM $TABLE_LOANS ORDER BY $KEY_STATUS ASC, $KEY_START_DATE DESC",
+                    emptyArray()
+                ).useAndMapToList { it.toLoan() }
+
+                loans.map { loan ->
+                    val installments = db.query(
+                        "SELECT * FROM $TABLE_EMI_INSTALLMENTS WHERE $KEY_LOAN_ID = ? ORDER BY $KEY_INSTALLMENT_NUMBER ASC",
+                        arrayOf(loan.id.toString())
+                    ).useAndMapToList { it.toEmiInstallment() }
+                    loan to installments
+                }
+            }
+        }.flowOn(coroutineDispatcher)
+
+    /**
      * Marks an installment as paid, optionally recording an actual expense transaction
      * against the loan's linked bank account.
      * Automatically seals/closes the loan once all installments are paid.

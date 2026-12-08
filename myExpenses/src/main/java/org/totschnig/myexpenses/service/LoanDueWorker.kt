@@ -122,14 +122,14 @@ class LoanDueWorker(
             Timber.i("LoanDueWorker checked commitments: found ${dueCommitments.size} items")
 
             for (item in dueCommitments) {
-                val payment = item.payment
+                val commitment = item.commitment
                 val accountLabel = item.accountLabel ?: "Linked Bank Account"
-                val notificationId = NOTIFICATION_COMMITMENT_BASE + payment.id.toInt()
+                val notificationId = NOTIFICATION_COMMITMENT_BASE + commitment.id.toInt()
                 val formattedAmount = "₹%.2f".format(item.amount / 100.0)
 
-                if (item.autoDebit && item.linkedAccountId != null && item.linkedAccountId > 0) {
+                if (commitment.autoDebit && commitment.linkedAccountId != null && commitment.linkedAccountId > 0) {
                     val result = repositoryCommitment.markCommitmentPaid(
-                        paymentId = payment.id,
+                        commitmentId = commitment.id,
                         paidDate = System.currentTimeMillis(),
                         createTransaction = true
                     )
@@ -147,7 +147,7 @@ class LoanDueWorker(
                         val notification = NotificationBuilderWrapper.bigTextStyleBuilder(
                             applicationContext,
                             NotificationBuilderWrapper.CHANNEL_ID_LOANS,
-                            "Auto-debited: ${item.title}",
+                            "Auto-debited: ${commitment.name}",
                             "$formattedAmount was automatically debited from $accountLabel."
                         ).setContentIntent(contentPendingIntent)
                          .setAutoCancel(true)
@@ -167,9 +167,9 @@ class LoanDueWorker(
 
                     val payIntent = Intent(applicationContext, LoanNotificationReceiver::class.java).apply {
                         action = LoanNotificationReceiver.ACTION_PAY_COMMITMENT
-                        putExtra(LoanNotificationReceiver.EXTRA_PAYMENT_ID, payment.id)
+                        putExtra(LoanNotificationReceiver.EXTRA_PAYMENT_ID, commitment.id)
                         putExtra(LoanNotificationReceiver.EXTRA_NOTIFICATION_ID, notificationId)
-                        putExtra(LoanNotificationReceiver.EXTRA_LOAN_LABEL, item.title)
+                        putExtra(LoanNotificationReceiver.EXTRA_LOAN_LABEL, commitment.name)
                         putExtra(LoanNotificationReceiver.EXTRA_AMOUNT, item.amount)
                         putExtra(LoanNotificationReceiver.EXTRA_ACCOUNT_LABEL, accountLabel)
                     }
@@ -183,7 +183,7 @@ class LoanDueWorker(
                     val notificationBuilder = NotificationBuilderWrapper.bigTextStyleBuilder(
                         applicationContext,
                         NotificationBuilderWrapper.CHANNEL_ID_LOANS,
-                        "Payment Due: ${item.title}",
+                        "Payment Due: ${commitment.name}",
                         "$formattedAmount is due today from $accountLabel."
                     ).setContentIntent(contentPendingIntent)
                      .addAction(0, applicationContext.getString(R.string.pay_now), payPendingIntent)

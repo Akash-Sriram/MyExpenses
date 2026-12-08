@@ -77,7 +77,7 @@ class LoanNotificationReceiver : BroadcastReceiver() {
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     val result = repositoryCommitment.markCommitmentPaid(
-                        paymentId = paymentId,
+                        commitmentId = paymentId,
                         paidDate = System.currentTimeMillis(),
                         createTransaction = true
                     )

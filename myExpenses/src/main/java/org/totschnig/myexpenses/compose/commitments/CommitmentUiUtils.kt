@@ -1,132 +1,149 @@
 package org.totschnig.myexpenses.compose.commitments
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.widget.Toast
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import org.totschnig.myexpenses.domain.commitment.CommitmentSchedule
+import org.totschnig.myexpenses.domain.commitment.RecurringType
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
+import java.util.Locale
+import kotlin.math.abs
 
-/**
- * Formats minor units (paise) to formatted Indian Rupee string.
- * e.g. 1062900L -> "₹10,629", 143673L -> "₹1,436.73"
- */
-fun Long.toRupeeString(): String {
-    val isNegative = this < 0
-    val absValue = kotlin.math.abs(this)
-    val rupees = absValue / 100
-    val paise = absValue % 100
-    val sign = if (isNegative) "-" else ""
-    return if (paise == 0L) {
-        "$sign₹%,d".format(rupees)
+private val inrFormatterWhole: NumberFormat
+    get() = NumberFormat.getNumberInstance(Locale("en", "IN")).apply {
+        maximumFractionDigits = 0
+        minimumFractionDigits = 0
+    }
+
+private val inrFormatterDecimal: NumberFormat
+    get() = NumberFormat.getNumberInstance(Locale("en", "IN")).apply {
+        maximumFractionDigits = 2
+        minimumFractionDigits = 2
+    }
+
+private val shortDateFormatter = DateTimeFormatter.ofPattern("dd MMM", Locale.getDefault())
+private val fullDateFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.getDefault())
+private val monthYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
+
+fun formatCommitmentAmount(minorUnits: Long, isEstimated: Boolean = false): String {
+    val absUnits = abs(minorUnits)
+    val prefix = if (isEstimated) "~₹" else "₹"
+    return if (absUnits % 100L == 0L) {
+        prefix + inrFormatterWhole.format(absUnits / 100L)
     } else {
-        "$sign₹%,d.%02d".format(rupees, paise)
+        prefix + inrFormatterDecimal.format(absUnits / 100.0)
     }
 }
 
-private val dateFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy")
-private val shortDateFormatter = DateTimeFormatter.ofPattern("dd MMM")
-
-fun formatCommitmentDate(epochMillis: Long, short: Boolean = false): String {
-    if (epochMillis <= 0L) return "—"
-    val date = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate()
-    return if (short) date.format(shortDateFormatter) else date.format(dateFormatter)
+fun formatShortDate(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
+    val date = Instant.ofEpochMilli(millis).atZone(zoneId).toLocalDate()
+    val currentYear = LocalDate.now(zoneId).year
+    return if (date.year == currentYear) {
+        date.format(shortDateFormatter)
+    } else {
+        date.format(fullDateFormatter)
+    }
 }
 
-fun getDueDaysText(dueDateMillis: Long): Pair<String, Color> {
-    if (dueDateMillis <= 0L) return Pair("No deadline", Color.Gray)
-    val today = LocalDate.now()
-    val dueDate = Instant.ofEpochMilli(dueDateMillis).atZone(ZoneId.systemDefault()).toLocalDate()
-    val daysBetween = ChronoUnit.DAYS.between(today, dueDate)
+fun formatFullDate(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String =
+    Instant.ofEpochMilli(millis).atZone(zoneId).toLocalDate().format(fullDateFormatter)
+
+fun formatMonthYear(month: YearMonth): String = month.format(monthYearFormatter)
+
+fun formatRelativeDue(dueMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
+    val todayMillis = CommitmentSchedule.toStartOfDayMillis(LocalDate.now(zoneId), zoneId)
+    val diff = CommitmentSchedule.daysBetween(todayMillis, dueMillis, zoneId)
     return when {
-        daysBetween < 0 -> Pair("${kotlin.math.abs(daysBetween)}d overdue", Color(0xFFD32F2F))
-        daysBetween == 0L -> Pair("Deadline today", Color(0xFFE65100))
-        daysBetween == 1L -> Pair("Deadline tomorrow", Color(0xFFF57C00))
-        daysBetween <= 7L -> Pair("Pay by ${dueDate.format(shortDateFormatter)} (${daysBetween}d)", Color(0xFFE65100))
-        else -> Pair("Pay by ${dueDate.format(shortDateFormatter)}", Color(0xFF1565C0))
+        diff < -1L -> "${abs(diff)}d overdue"
+        diff == -1L -> "1d overdue"
+        diff == 0L -> "Due today"
+        diff == 1L -> "Tomorrow"
+        diff <= 30L -> "In ${diff}d"
+        else -> formatShortDate(dueMillis, zoneId)
     }
 }
 
-fun copyToClipboard(context: Context, text: String, label: String = "Copied to clipboard") {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    val clip = ClipData.newPlainText("text", text)
-    clipboard.setPrimaryClip(clip)
-    Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
-}
-
-@Composable
-fun StatusBadge(
-    isPaid: Boolean,
-    dueDateMillis: Long = 0L,
-    labelOverride: String? = null,
-    modifier: Modifier = Modifier
-) {
-    if (isPaid) {
-        Box(
-            modifier = modifier
-                .background(Color(0xFFE8F5E9), shape = RoundedCornerShape(6.dp))
-                .padding(horizontal = 8.dp, vertical = 3.dp)
-        ) {
-            Text(
-                text = labelOverride ?: "✓ Paid",
-                color = Color(0xFF2E7D32),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    } else {
-        val (text, color) = getDueDaysText(dueDateMillis)
-        val displayText = labelOverride ?: text
-        val bgColor = color.copy(alpha = 0.12f)
-        Box(
-            modifier = modifier
-                .background(bgColor, shape = RoundedCornerShape(6.dp))
-                .padding(horizontal = 8.dp, vertical = 3.dp)
-        ) {
-            Text(
-                text = displayText,
-                color = color,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
+fun formatDaysSincePaid(lastPaidMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
+    val todayMillis = CommitmentSchedule.toStartOfDayMillis(LocalDate.now(zoneId), zoneId)
+    val diff = CommitmentSchedule.daysBetween(lastPaidMillis, todayMillis, zoneId)
+    return when {
+        diff <= 0L -> "Paid today"
+        diff == 1L -> "Paid yesterday"
+        diff < 60L -> "Paid ${diff}d ago"
+        else -> "Last paid ${formatShortDate(lastPaidMillis, zoneId)}"
     }
 }
 
-@Composable
-fun PayerBadge(
-    payer: String,
-    modifier: Modifier = Modifier
-) {
-    val isDad = payer.equals("DAD", ignoreCase = true) || payer.equals("EXTERNAL", ignoreCase = true)
-    val text = if (isDad) "Paid by Dad" else payer
-    val color = if (isDad) Color(0xFF7B1FA2) else Color(0xFF1565C0)
-    val bgColor = color.copy(alpha = 0.12f)
+fun RecurringType.icon(): ImageVector = when (this) {
+    RecurringType.BILL -> Icons.Default.ReceiptLong
+    RecurringType.SUBSCRIPTION -> Icons.Default.Repeat
+    RecurringType.INSURANCE -> Icons.Default.Shield
+    RecurringType.PREPAID -> Icons.Default.PhoneAndroid
+    RecurringType.OTHER -> Icons.Default.Category
+}
 
-    Box(
-        modifier = modifier
-            .background(bgColor, shape = RoundedCornerShape(6.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-    ) {
-        Text(
-            text = text,
-            color = color,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Medium
+fun loanIcon(): ImageVector = Icons.Default.AccountBalance
+
+@Composable
+fun commitmentSemanticColors(): CommitmentSemanticPalette {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return if (isDark) {
+        CommitmentSemanticPalette(
+            success = Color(0xFF81C784),
+            successContainer = Color(0xFF1B3A24),
+            warning = Color(0xFFFFB74D),
+            warningContainer = Color(0xFF3E2A12),
+            billAccent = Color(0xFF64B5F6),
+            subscriptionAccent = Color(0xFFBA68C8),
+            insuranceAccent = Color(0xFF4DB6AC),
+            prepaidAccent = Color(0xFFFFB74D),
+            loanAccent = Color(0xFF90CAF9)
         )
+    } else {
+        CommitmentSemanticPalette(
+            success = Color(0xFF2E7D32),
+            successContainer = Color(0xFFE8F5E9),
+            warning = Color(0xFFE65100),
+            warningContainer = Color(0xFFFFF3E0),
+            billAccent = Color(0xFF1565C0),
+            subscriptionAccent = Color(0xFF7B1FA2),
+            insuranceAccent = Color(0xFF00695C),
+            prepaidAccent = Color(0xFFEF6C00),
+            loanAccent = Color(0xFF1976D2)
+        )
+    }
+}
+
+data class CommitmentSemanticPalette(
+    val success: Color,
+    val successContainer: Color,
+    val warning: Color,
+    val warningContainer: Color,
+    val billAccent: Color,
+    val subscriptionAccent: Color,
+    val insuranceAccent: Color,
+    val prepaidAccent: Color,
+    val loanAccent: Color
+) {
+    fun accentFor(type: RecurringType): Color = when (type) {
+        RecurringType.BILL -> billAccent
+        RecurringType.SUBSCRIPTION -> subscriptionAccent
+        RecurringType.INSURANCE -> insuranceAccent
+        RecurringType.PREPAID -> prepaidAccent
+        RecurringType.OTHER -> loanAccent
     }
 }

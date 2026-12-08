@@ -49,6 +49,9 @@ const val TABLE_SUBSCRIPTIONS: String = "subscriptions"
 const val TABLE_COMMITMENT_PAYMENTS: String = "commitment_payments"
 const val TABLE_UTILITY_METERS: String = "utility_meters"
 const val TABLE_COMMITMENT_ATTACHMENTS: String = "commitment_attachments"
+const val TABLE_RECURRING_COMMITMENTS: String = "recurring_commitments"
+const val TABLE_RECURRING_PAYMENTS: String = "recurring_payments"
+const val TABLE_DISMISSED_COMMITMENT_SUGGESTIONS: String = "dismissed_commitment_suggestions"
 
 // VIEWS
 const val VIEW_COMMITTED: String = "transactions_committed"

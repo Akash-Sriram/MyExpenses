@@ -2,96 +2,83 @@ package org.totschnig.myexpenses.viewmodel
 
 import android.app.Application
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.viewModelScope
-import timber.log.Timber
-import kotlinx.coroutines.flow.Flow
+import app.cash.copper.flow.mapToList
+import app.cash.copper.flow.observeQuery
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import app.cash.copper.flow.mapToList
-import app.cash.copper.flow.observeQuery
 import org.totschnig.myexpenses.db2.PastTransactionInfo
-import org.totschnig.myexpenses.db2.CreditCardDueInfo
-import org.totschnig.myexpenses.db2.deleteTemplate
-import org.totschnig.myexpenses.db2.entities.Template
-import org.totschnig.myexpenses.db2.instantiateTemplate
-import org.totschnig.myexpenses.domain.commitment.BillingCycle
-import org.totschnig.myexpenses.domain.commitment.CommitmentItem
-import org.totschnig.myexpenses.domain.commitment.CommitmentPayment
-import org.totschnig.myexpenses.domain.commitment.CommitmentAttachment
-import org.totschnig.myexpenses.domain.commitment.CommitmentsSummary
-import org.totschnig.myexpenses.domain.commitment.PaidCommitmentInfo
-import org.totschnig.myexpenses.domain.commitment.InsurancePolicy
-import org.totschnig.myexpenses.domain.commitment.InsuranceType
-import org.totschnig.myexpenses.domain.commitment.PremiumFrequency
-import org.totschnig.myexpenses.domain.commitment.Subscription
-import org.totschnig.myexpenses.domain.commitment.MobilePlanTracker
-import org.totschnig.myexpenses.domain.commitment.UtilityMeter
-import org.totschnig.myexpenses.domain.loan.CreditCardDetail
+import org.totschnig.myexpenses.domain.commitment.CandidateTransaction
+import org.totschnig.myexpenses.domain.commitment.CommitmentSchedule
+import org.totschnig.myexpenses.domain.commitment.CommitmentStatus
+import org.totschnig.myexpenses.domain.commitment.MonthlyRunwaySummary
+import org.totschnig.myexpenses.domain.commitment.PaymentRecordStatus
+import org.totschnig.myexpenses.domain.commitment.RecurringCommitment
+import org.totschnig.myexpenses.domain.commitment.RecurringCycle
+import org.totschnig.myexpenses.domain.commitment.RecurringPayment
+import org.totschnig.myexpenses.domain.commitment.SuggestedTransactionMatch
+import org.totschnig.myexpenses.domain.commitment.UpcomingRow
+import org.totschnig.myexpenses.domain.commitment.UpcomingStatus
 import org.totschnig.myexpenses.domain.loan.EmiCalculator
 import org.totschnig.myexpenses.domain.loan.EmiInstallment
+import org.totschnig.myexpenses.domain.loan.InstallmentStatus
 import org.totschnig.myexpenses.domain.loan.Loan
 import org.totschnig.myexpenses.domain.loan.LoanProgress
 import org.totschnig.myexpenses.domain.loan.LoanStatus
 import org.totschnig.myexpenses.domain.loan.LoanType
 import org.totschnig.myexpenses.injector
-import org.totschnig.myexpenses.model.CurrencyUnit
 import org.totschnig.myexpenses.model2.Party
 import org.totschnig.myexpenses.provider.KEY_LABEL
 import org.totschnig.myexpenses.provider.KEY_PARENTID
 import org.totschnig.myexpenses.provider.KEY_PAYEE_NAME
-import org.totschnig.myexpenses.provider.KEY_PLANID
 import org.totschnig.myexpenses.provider.KEY_ROWID
-import org.totschnig.myexpenses.provider.KEY_TITLE
 import org.totschnig.myexpenses.provider.TransactionProvider
-import org.totschnig.myexpenses.util.ExchangeRateHandler
 import org.totschnig.myexpenses.viewmodel.data.AccountMinimal
-import javax.inject.Inject
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.map
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.YearMonth
+import java.time.ZoneId
 
+@Immutable
 data class CategoryDisplay(
     val id: Long,
     val label: String,
     val fullPath: String
 )
 
+@Immutable
+data class UpcomingMonthUiState(
+    val month: YearMonth = YearMonth.now(),
+    val isCurrentMonth: Boolean = true,
+    val summary: MonthlyRunwaySummary = MonthlyRunwaySummary(),
+    val watchlist: List<RecurringCommitment> = emptyList(),
+    val overdue: List<UpcomingRow> = emptyList(),
+    val dueThisMonth: List<UpcomingRow> = emptyList(),
+    val paidThisMonth: List<UpcomingRow> = emptyList()
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel(application) {
-
-    @Inject
-    lateinit var exchangeRateHandler: ExchangeRateHandler
 
     init {
         application.injector.inject(this)
     }
 
-    val templates: StateFlow<List<Template>> by lazy {
-        contentResolver.observeQuery(
-            TransactionProvider.TEMPLATES_URI,
-            null,
-            "$KEY_PARENTID IS NULL AND $KEY_PLANID IS NULL",
-            null,
-            "$KEY_TITLE COLLATE LOCALIZED ASC"
-        ).mapToList { Template.fromCursor(it) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
-    }
+    // ==================== REFERENCE DATA ====================
 
-    val recurringPlans: StateFlow<List<Template>> by lazy {
-        contentResolver.observeQuery(
-            TransactionProvider.TEMPLATES_URI,
-            null,
-            "$KEY_PARENTID IS NULL AND $KEY_PLANID IS NOT NULL",
-            null,
-            "$KEY_TITLE COLLATE LOCALIZED ASC"
-        ).mapToList { Template.fromCursor(it) }
+    val accounts: StateFlow<List<AccountMinimal>> by lazy {
+        accountsMinimal(withAggregates = false)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
     }
 
@@ -128,47 +115,77 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
     }
 
-    fun instantiateTemplate(
-        templateId: Long,
-        onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val result = repository.instantiateTemplate(
-                exchangeRateHandler,
-                PlanInstanceInfo(templateId),
-                currencyContext
-            )
-            onComplete(result.isSuccess)
-        }
+    // ==================== MONTH NAVIGATION ====================
+
+    private val _selectedMonth = MutableStateFlow(YearMonth.now())
+    val selectedMonth: StateFlow<YearMonth> = _selectedMonth.asStateFlow()
+
+    fun previousMonth() {
+        _selectedMonth.update { it.minusMonths(1) }
     }
 
-    fun deleteTemplate(
-        templateId: Long,
-        onComplete: () -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            repository.deleteTemplate(templateId)
-            onComplete()
-        }
+    fun nextMonth() {
+        _selectedMonth.update { it.plusMonths(1) }
     }
 
-    val activeLoans: StateFlow<List<Loan>> by lazy {
-        repositoryLoan.getActiveLoans()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
+    fun resetToCurrentMonth() {
+        _selectedMonth.value = YearMonth.now()
     }
+
+    // ==================== LOANS & COMMITMENTS STREAMS ====================
 
     val allLoans: StateFlow<List<Loan>> by lazy {
         repositoryLoan.getAllLoans()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
     }
 
-    val accounts: StateFlow<List<AccountMinimal>> by lazy {
-        accountsMinimal(withAggregates = false)
+    val activeLoansWithProgress: StateFlow<List<Pair<Loan, LoanProgress>>> by lazy {
+        repositoryLoan.getAllActiveLoansWithProgress()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
     }
 
+    private val allLoansWithInstallments by lazy {
+        repositoryLoan.getAllLoansWithInstallments()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
+    }
+
+    val allCommitments: StateFlow<List<RecurringCommitment>> by lazy {
+        repositoryCommitment.observeAllCommitments()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
+    }
+
+    val suggestedMatches: StateFlow<List<SuggestedTransactionMatch>> by lazy {
+        repositoryCommitment.observeSuggestedMatches()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
+    }
+
+    private val monthPayments by lazy {
+        _selectedMonth.flatMapLatest { ym ->
+            val zone = ZoneId.systemDefault()
+            val startMillis = ym.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val endMillis = ym.atEndOfMonth().atTime(LocalTime.MAX).atZone(zone).toInstant().toEpochMilli()
+            repositoryCommitment.observePaymentsInRange(startMillis, endMillis)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
+    }
+
+    /**
+     * Unified monthly runway state powering the `Upcoming` tab.
+     */
+    val upcomingState: StateFlow<UpcomingMonthUiState> by lazy {
+        combine(
+            _selectedMonth,
+            allCommitments,
+            monthPayments,
+            allLoansWithInstallments,
+            accounts
+        ) { month, commitments, paymentsInMonth, loansWithInsts, accountList ->
+            buildUpcomingMonthState(month, commitments, paymentsInMonth, loansWithInsts, accountList)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, UpcomingMonthUiState())
+    }
+
+    // ==================== DETAIL SELECTION ====================
+
     private val _selectedLoanId = MutableStateFlow<Long?>(null)
-    val selectedLoanId: StateFlow<Long?> = _selectedLoanId.asStateFlow()
 
     val selectedLoanWithInstallments: StateFlow<Pair<Loan, List<EmiInstallment>>?> by lazy {
         _selectedLoanId.flatMapLatest { id ->
@@ -177,21 +194,136 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, null)
     }
 
-    val selectedLoanProgress: StateFlow<LoanProgress?> by lazy {
-        _selectedLoanId.flatMapLatest { id ->
-            if (id == null) flowOf(null)
-            else repositoryLoan.getLoanProgress(id)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, null)
+    fun selectLoan(id: Long?) {
+        _selectedLoanId.value = id
     }
 
-    fun selectLoan(id: Long?) {
-        _selectedLoanId.update { id }
-        if (id != null) {
-            viewModelScope.launch {
-                repositoryLoan.resyncAndMatchTransactions(id)
-            }
+    private val _selectedCommitmentId = MutableStateFlow<Long?>(null)
+
+    val selectedCommitmentPayments: StateFlow<List<RecurringPayment>> by lazy {
+        _selectedCommitmentId.flatMapLatest { id ->
+            if (id == null) flowOf(emptyList())
+            else repositoryCommitment.observePaymentsForCommitment(id)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
+    }
+
+    fun selectCommitmentForHistory(id: Long?) {
+        _selectedCommitmentId.value = id
+    }
+
+    // ==================== RECURRING COMMITMENT ACTIONS ====================
+
+    fun saveCommitment(
+        commitment: RecurringCommitment,
+        onComplete: (Long) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val id = repositoryCommitment.saveCommitment(commitment)
+            onComplete(id)
         }
     }
+
+    fun updateCommitmentStatus(
+        commitmentId: Long,
+        status: CommitmentStatus,
+        nextDueDate: Long? = null,
+        onComplete: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            repositoryCommitment.updateStatus(commitmentId, status, nextDueDate)
+            onComplete()
+        }
+    }
+
+    fun deleteCommitment(
+        commitmentId: Long,
+        onComplete: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            repositoryCommitment.deleteCommitment(commitmentId)
+            onComplete()
+        }
+    }
+
+    fun recordCommitmentPayment(
+        commitmentId: Long,
+        amount: Long,
+        paidDateMillis: Long = System.currentTimeMillis(),
+        createTransaction: Boolean = true,
+        accountId: Long? = null,
+        notes: String? = null,
+        onComplete: (Result<Long?>) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val result = repositoryCommitment.recordPayment(
+                commitmentId = commitmentId,
+                amount = amount,
+                paidDateMillis = paidDateMillis,
+                createTransaction = createTransaction,
+                accountId = accountId,
+                notes = notes
+            )
+            onComplete(result)
+        }
+    }
+
+    fun linkTransactionToCommitment(
+        commitmentId: Long,
+        transactionId: Long,
+        amount: Long,
+        paidDateMillis: Long,
+        advanceNextDue: Boolean = true,
+        onComplete: (Boolean) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val result = repositoryCommitment.linkExistingTransaction(
+                commitmentId = commitmentId,
+                transactionId = transactionId,
+                amount = amount,
+                paidDateMillis = paidDateMillis,
+                advanceNextDue = advanceNextDue
+            )
+            onComplete(result.isSuccess)
+        }
+    }
+
+    fun skipCommitmentCycle(
+        commitmentId: Long,
+        onComplete: (Boolean) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val result = repositoryCommitment.skipCurrentCycle(commitmentId)
+            onComplete(result.isSuccess)
+        }
+    }
+
+    fun undoCommitmentPayment(
+        paymentId: Long,
+        onComplete: (Boolean) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val result = repositoryCommitment.undoPayment(paymentId)
+            onComplete(result.isSuccess)
+        }
+    }
+
+    fun dismissSuggestion(commitmentId: Long, transactionId: Long) {
+        viewModelScope.launch {
+            repositoryCommitment.dismissSuggestion(commitmentId, transactionId)
+        }
+    }
+
+    suspend fun getCandidateTransactionsForCommitment(
+        searchQuery: String = "",
+        accountId: Long? = null,
+        limit: Int = 60
+    ): List<CandidateTransaction> = repositoryCommitment.getCandidateTransactions(searchQuery, accountId, limit)
+
+    fun refreshCommitments() {
+        repositoryCommitment.refresh()
+    }
+
+    // ==================== LOAN / EMI ACTIONS ====================
 
     fun createLoan(
         label: String,
@@ -203,8 +335,6 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
         startDate: Long,
         dueDayOfMonth: Int,
         linkedAccountId: Long?,
-        disbursalDate: Long = startDate,
-        firstEmiDate: Long = 0L,
         actualEmiAmount: Long? = null,
         emisAlreadyPaid: Int = 0,
         autoDebit: Boolean = false,
@@ -221,8 +351,7 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
                 tenureMonths = tenureMonths,
                 monthlyEmiAmount = emi,
                 startDate = startDate,
-                disbursalDate = disbursalDate,
-                firstEmiDate = firstEmiDate,
+                disbursalDate = startDate,
                 actualEmiAmount = actualEmiAmount,
                 dueDayOfMonth = dueDayOfMonth.coerceIn(1, 31),
                 linkedAccountId = linkedAccountId?.takeIf { it > 0 },
@@ -258,66 +387,6 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
         }
     }
 
-    fun closeLoan(loanId: Long, onComplete: () -> Unit = {}) {
-        viewModelScope.launch {
-            repositoryLoan.closeLoan(loanId)
-            onComplete()
-        }
-    }
-
-    fun deleteLoan(loanId: Long, onComplete: () -> Unit = {}) {
-        viewModelScope.launch {
-            repositoryLoan.deleteLoan(loanId)
-            if (_selectedLoanId.value == loanId) {
-                _selectedLoanId.update { null }
-            }
-            onComplete()
-        }
-    }
-
-    fun updateLoan(
-        loan: Loan,
-        customEmi: Long? = null,
-        recalculateRemaining: Boolean = false,
-        onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val result = repositoryLoan.updateLoan(loan, customEmi, recalculateRemaining)
-            onComplete(result.isSuccess)
-        }
-    }
-
-    suspend fun getHistoricalTransactionsForPlan(
-        templateId: Long,
-        accountId: Long,
-        emiAmount: Long
-    ): List<PastTransactionInfo> {
-        return repositoryLoan.getHistoricalTransactionsForPlan(templateId, accountId, emiAmount)
-    }
-
-    fun convertPlanToLoan(
-        loan: Loan,
-        templateId: Long,
-        customEmi: Long? = null,
-        emisAlreadyPaid: Int = 0,
-        linkedTransactions: List<Pair<Long, Long>> = emptyList(),
-        deletePlan: Boolean = true,
-        onSuccess: (Long) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val loanId = repositoryLoan.createLoanWithSchedule(
-                loan = loan,
-                customEmi = customEmi,
-                emisAlreadyPaid = emisAlreadyPaid,
-                linkedTransactions = linkedTransactions
-            )
-            if (deletePlan) {
-                repository.deleteTemplate(templateId)
-            }
-            onSuccess(loanId)
-        }
-    }
-
     fun linkTransactionToInstallment(
         installmentId: Long,
         transactionId: Long,
@@ -327,16 +396,6 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
         viewModelScope.launch {
             val res = repositoryLoan.linkTransactionToInstallment(installmentId, transactionId, paidDate)
             onComplete(res.isSuccess)
-        }
-    }
-
-    fun resyncAndMatchTransactions(
-        loanId: Long,
-        onComplete: (Int) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val res = repositoryLoan.resyncAndMatchTransactions(loanId)
-            onComplete(res.getOrDefault(0))
         }
     }
 
@@ -350,436 +409,209 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
         }
     }
 
-    suspend fun getCandidateTransactions(
+    fun closeLoan(loanId: Long, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repositoryLoan.closeLoan(loanId)
+            onComplete()
+        }
+    }
+
+    fun deleteLoan(loanId: Long, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repositoryLoan.deleteLoan(loanId)
+            if (_selectedLoanId.value == loanId) {
+                _selectedLoanId.value = null
+            }
+            onComplete()
+        }
+    }
+
+    suspend fun getCandidateTransactionsForLoan(
         accountId: Long,
-        limit: Int = 100
-    ): List<PastTransactionInfo> {
-        return repositoryLoan.getCandidateTransactions(accountId, limit)
-    }
+        limit: Int = 80
+    ): List<PastTransactionInfo> = repositoryLoan.getCandidateTransactions(accountId, limit)
 
-    val creditCardDetails: StateFlow<List<CreditCardDetail>> by lazy {
-        repositoryCreditCard.getAllCreditCardDetails()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
-    }
+    // ==================== UPCOMING RUNWAY COMPUTATION ====================
 
-    fun saveCreditCardDetail(detail: CreditCardDetail, onComplete: () -> Unit = {}) {
-        viewModelScope.launch {
-            repositoryCreditCard.saveCreditCardDetail(detail)
-            onComplete()
-        }
-    }
+    private fun buildUpcomingMonthState(
+        month: YearMonth,
+        commitments: List<RecurringCommitment>,
+        paymentsInMonth: List<RecurringPayment>,
+        loansWithInsts: List<Pair<Loan, List<EmiInstallment>>>,
+        accountList: List<AccountMinimal>,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): UpcomingMonthUiState {
+        val today = LocalDate.now(zoneId)
+        val currentMonth = YearMonth.from(today)
+        val startOfTodayMillis = CommitmentSchedule.toStartOfDayMillis(today, zoneId)
+        val monthStartMillis = month.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val monthEndMillis = month.atEndOfMonth().atTime(LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
 
-    fun updateCreditCardStatement(
-        accountId: Long,
-        totalDue: Long,
-        minDue: Long,
-        unbilled: Long,
-        statementDate: Long? = null,
-        dueDate: Long? = null,
-        onComplete: () -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            repositoryCreditCard.updateCreditCardStatement(accountId, totalDue, minDue, unbilled, statementDate, dueDate)
-            onComplete()
-        }
-    }
+        val accountLabels = accountList.associate { it.id to it.label }
+        val commitmentById = commitments.associateBy { it.id }
 
-    fun settleCreditCardDue(
-        creditCardAccountId: Long,
-        fromAccountId: Long,
-        amount: Long,
-        onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val result = repositoryCreditCard.settleCreditCardDue(creditCardAccountId, fromAccountId, amount)
-            if (result.isSuccess) {
-                resyncAllCommitments()
-                repositoryCreditCard.refresh()
-            }
-            onComplete(result.isSuccess)
-        }
-    }
+        val overdue = mutableListOf<UpcomingRow>()
+        val due = mutableListOf<UpcomingRow>()
+        val paid = mutableListOf<UpcomingRow>()
 
-    val creditCardDues: StateFlow<List<CreditCardDueInfo>> by lazy {
-        repositoryCreditCard.getCreditCardDues()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
-    }
-
-    val commitmentItems: StateFlow<List<CommitmentItem>> by lazy {
-        repositoryCommitment.getAllCommitmentItems()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
-    }
-
-    val commitmentsSummary: StateFlow<CommitmentsSummary> by lazy {
-        repositoryCommitment.getCommitmentsSummary()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, CommitmentsSummary())
-    }
-
-    val paidPaymentsThisMonth: StateFlow<List<PaidCommitmentInfo>> by lazy {
-        repositoryCommitment.getPaidPaymentsThisMonth()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
-    }
-
-    val insurancePolicies: StateFlow<List<InsurancePolicy>> by lazy {
-        repositoryCommitment.getAllInsurancePolicies()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
-    }
-
-    val subscriptions: StateFlow<List<Subscription>> by lazy {
-        repositoryCommitment.getAllSubscriptions()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
-    }
-
-    val mobilePlanTrackers: StateFlow<List<MobilePlanTracker>> by lazy {
-        val calendar = java.util.Calendar.getInstance()
-        calendar.set(java.util.Calendar.DAY_OF_MONTH, 1)
-        calendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
-        calendar.set(java.util.Calendar.MINUTE, 0)
-        calendar.set(java.util.Calendar.SECOND, 0)
-        calendar.set(java.util.Calendar.MILLISECOND, 0)
-        val startOfMonth = calendar.timeInMillis
-        calendar.add(java.util.Calendar.MONTH, 1)
-        val endOfMonth = calendar.timeInMillis - 1
-
-        repositoryCommitment.getMobilePlanTrackers(startOfMonth, endOfMonth)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
-    }
-
-    val mobilePlanTracker: StateFlow<MobilePlanTracker?> by lazy {
-        mobilePlanTrackers.map { it.firstOrNull() }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, null)
-    }
-
-    fun updateMobilePlan(
-        transactionId: Long,
-        validityDays: Int,
-        phoneNumber: String?,
-        onComplete: () -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            repositoryCommitment.updateMobilePlan(transactionId, validityDays, phoneNumber)
-            onComplete()
-        }
-    }
-
-    fun createInsurancePolicy(
-        policy: InsurancePolicy,
-        onComplete: (Long) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val id = repositoryCommitment.createInsurancePolicy(policy)
-            onComplete(id)
-        }
-    }
-
-    fun updateInsurancePolicy(
-        policy: InsurancePolicy,
-        onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val ok = repositoryCommitment.updateInsurancePolicy(policy)
-            onComplete(ok)
-        }
-    }
-
-    fun deleteInsurancePolicy(
-        id: Long,
-        onComplete: () -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            repositoryCommitment.deleteInsurancePolicy(id)
-            onComplete()
-        }
-    }
-
-    fun cancelInsurancePolicy(
-        id: Long,
-        onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val ok = repositoryCommitment.cancelInsurancePolicy(id)
-            resyncAllCommitments()
-            onComplete(ok)
-        }
-    }
-
-    fun reactivateInsurancePolicy(
-        id: Long,
-        onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val ok = repositoryCommitment.reactivateInsurancePolicy(id)
-            resyncAllCommitments()
-            onComplete(ok)
-        }
-    }
-
-    fun getCommitmentAttachments(type: String, id: Long): Flow<List<CommitmentAttachment>> =
-        repositoryCommitment.getCommitmentAttachments(type, id)
-
-    fun saveCommitmentAttachments(type: String, id: Long, uris: List<Uri>, label: String? = null, onComplete: () -> Unit = {}) {
-        viewModelScope.launch {
-            repositoryCommitment.saveCommitmentAttachments(type, id, uris, label)
-            onComplete()
-        }
-    }
-
-    fun deleteCommitmentAttachment(id: Long, onComplete: () -> Unit = {}) {
-        viewModelScope.launch {
-            repositoryCommitment.deleteCommitmentAttachment(id)
-            onComplete()
-        }
-    }
-
-    fun createSubscription(
-        subscription: Subscription,
-        onComplete: (Long) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val id = repositoryCommitment.createSubscription(subscription)
-            onComplete(id)
-        }
-    }
-
-    fun updateSubscription(
-        subscription: Subscription,
-        onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val ok = repositoryCommitment.updateSubscription(subscription)
-            resyncAllCommitments()
-            onComplete(ok)
-        }
-    }
-
-    fun cancelSubscription(
-        id: Long,
-        onComplete: () -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            repositoryCommitment.cancelSubscription(id)
-            resyncAllCommitments()
-            onComplete()
-        }
-    }
-
-    fun reactivateSubscription(
-        id: Long,
-        onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val ok = repositoryCommitment.reactivateSubscription(id)
-            resyncAllCommitments()
-            onComplete(ok)
-        }
-    }
-
-    fun deleteSubscription(
-        id: Long,
-        onComplete: () -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            repositoryCommitment.deleteSubscription(id)
-            resyncAllCommitments()
-            onComplete()
-        }
-    }
-
-    fun getMetersForSubscription(subscriptionId: Long): Flow<List<UtilityMeter>> =
-        repositoryCommitment.getMetersForSubscription(subscriptionId)
-
-    fun saveUtilityMeters(
-        subscriptionId: Long,
-        meters: List<UtilityMeter>,
-        onComplete: () -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            repositoryCommitment.saveUtilityMeters(subscriptionId, meters)
-            resyncAllCommitments()
-            onComplete()
-        }
-    }
-
-    fun addUtilityMeter(
-        subscriptionId: Long,
-        meter: UtilityMeter,
-        onComplete: (Long) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val id = repositoryCommitment.addUtilityMeter(subscriptionId, meter)
-            resyncAllCommitments()
-            onComplete(id)
-        }
-    }
-
-    fun updateUtilityMeter(
-        meter: UtilityMeter,
-        onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val ok = repositoryCommitment.updateUtilityMeter(meter)
-            resyncAllCommitments()
-            onComplete(ok)
-        }
-    }
-
-    fun toggleMeterActiveStatus(
-        meterId: Long,
-        isActive: Boolean,
-        onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val ok = repositoryCommitment.toggleMeterActiveStatus(meterId, isActive)
-            resyncAllCommitments()
-            onComplete(ok)
-        }
-    }
-
-    fun deleteUtilityMeter(
-        meterId: Long,
-        onComplete: () -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            repositoryCommitment.deleteUtilityMeter(meterId)
-            resyncAllCommitments()
-            onComplete()
-        }
-    }
-
-    fun payMeter(
-        meter: UtilityMeter,
-        subscription: Subscription,
-        fromAccountId: Long?,
-        amount: Long = meter.estimatedAmount,
-        paidDate: Long = System.currentTimeMillis(),
-        attachmentUri: Uri? = null,
-        onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val res = repositoryCommitment.payMeter(
-                meter = meter,
-                subscription = subscription,
-                fromAccountId = fromAccountId,
-                amount = amount,
-                paidDate = paidDate,
-                attachmentUri = attachmentUri
-            )
-            onComplete(res.isSuccess)
-        }
-    }
-
-    fun payCommitment(
-        paymentId: Long,
-        paidDate: Long = System.currentTimeMillis(),
-        createTransaction: Boolean = true,
-        payer: String = "SELF",
-        notes: String = "",
-        attachmentUri: Uri? = null,
-        onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val res = repositoryCommitment.markCommitmentPaid(
-                paymentId,
-                paidDate = paidDate,
-                createTransaction = createTransaction,
-                payer = payer,
-                notes = notes,
-                attachmentUri = attachmentUri
-            )
-            onComplete(res.isSuccess)
-        }
-    }
-
-    fun getPaymentsForCommitment(type: String, id: Long): Flow<List<CommitmentPayment>> =
-        repositoryCommitment.getPaymentsForCommitmentFlow(type, id)
-
-    fun resyncCommitment(
-        type: String,
-        id: Long,
-        onComplete: () -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            repositoryCommitment.resyncCommitment(type, id)
-            onComplete()
-        }
-    }
-
-    fun resyncAllCommitments(onComplete: () -> Unit = {}) {
-        viewModelScope.launch {
-            repositoryCommitment.resyncAllCommitments()
-            onComplete()
-        }
-    }
-
-    fun convertTemplateToInsurance(
-        template: Template,
-        insurerName: String = "LIC",
-        frequency: PremiumFrequency = PremiumFrequency.MONTHLY,
-        insuranceType: InsuranceType = InsuranceType.LIFE,
-        onComplete: (Long) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            try {
-                val policy = InsurancePolicy(
-                    policyName = template.title,
-                    insurerName = insurerName,
-                    insuranceType = insuranceType,
-                    premiumAmount = kotlin.math.abs(template.amount),
-                    frequency = frequency,
-                    startDate = System.currentTimeMillis(),
-                    dueDayOfMonth = 5,
-                    linkedAccountId = if (template.accountId > 0) template.accountId else null,
-                    templateId = template.id,
-                    autoDebit = false
+        // 1. Recurring commitment paid records in selected month
+        for (p in paymentsInMonth) {
+            if (p.status != PaymentRecordStatus.PAID) continue
+            val c = commitmentById[p.commitmentId] ?: continue
+            paid.add(
+                UpcomingRow.RecurringRow(
+                    commitment = c,
+                    dueDate = p.paidDate,
+                    amount = p.amount,
+                    isEstimated = false,
+                    status = UpcomingStatus.PAID,
+                    payment = p
                 )
-                val policyId = repositoryCommitment.createInsurancePolicy(policy, autoMatch = true)
-                if (policyId > 0) {
-                    repository.deleteTemplate(template.id, deletePlan = true)
-                }
-                onComplete(policyId)
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to convert template to insurance policy")
-            }
+            )
         }
-    }
 
-    fun convertTemplateToSubscription(
-        template: Template,
-        billingCycle: BillingCycle = BillingCycle.MONTHLY,
-        onComplete: (Long) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            try {
-                val cleanName = template.title
-                    .replace("subscription", "", ignoreCase = true)
-                    .replace("sub", "", ignoreCase = true)
-                    .trim()
-                    .ifEmpty { template.title }
+        // 2. Active recurring commitments (Overdue + Due/Projected in selected month)
+        val activeScheduled = commitments.filter {
+            it.status == CommitmentStatus.ACTIVE &&
+                it.cycle != RecurringCycle.ON_DEMAND &&
+                it.nextDueDate != null
+        }
 
-                val sub = Subscription(
-                    serviceName = cleanName,
-                    billingCycle = billingCycle,
-                    amount = kotlin.math.abs(template.amount),
-                    categoryId = template.categoryId,
-                    startDate = System.currentTimeMillis(),
-                    nextRenewalDate = System.currentTimeMillis(),
-                    linkedAccountId = if (template.accountId > 0) template.accountId else null,
-                    templateId = template.id,
-                    autoDebit = false
+        for (c in activeScheduled) {
+            val nextDue = c.nextDueDate!!
+            if (month == currentMonth) {
+                if (nextDue < startOfTodayMillis) {
+                    overdue.add(
+                        UpcomingRow.RecurringRow(
+                            commitment = c,
+                            dueDate = nextDue,
+                            amount = c.displayAmount,
+                            isEstimated = c.isEstimatedAmount,
+                            status = UpcomingStatus.OVERDUE
+                        )
+                    )
+                } else if (nextDue in startOfTodayMillis..monthEndMillis) {
+                    due.add(
+                        UpcomingRow.RecurringRow(
+                            commitment = c,
+                            dueDate = nextDue,
+                            amount = c.displayAmount,
+                            isEstimated = c.isEstimatedAmount,
+                            status = UpcomingStatus.DUE
+                        )
+                    )
+                }
+            } else if (month.isAfter(currentMonth)) {
+                val projected = CommitmentSchedule.projectDueDatesInMonth(
+                    nextDueMillis = nextDue,
+                    cycle = c.cycle,
+                    customIntervalDays = c.customIntervalDays,
+                    targetMonth = month,
+                    zoneId = zoneId
                 )
-                val subId = repositoryCommitment.createSubscription(sub, autoMatch = true)
-                if (subId > 0) {
-                    repository.deleteTemplate(template.id, deletePlan = true)
+                for (dueMillis in projected) {
+                    due.add(
+                        UpcomingRow.RecurringRow(
+                            commitment = c,
+                            dueDate = dueMillis,
+                            amount = c.displayAmount,
+                            isEstimated = c.isEstimatedAmount,
+                            status = UpcomingStatus.DUE,
+                            isProjected = dueMillis != nextDue
+                        )
+                    )
                 }
-                onComplete(subId)
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to convert template to subscription")
+            } else {
+                // Past month: only show unlinked overdue items whose due date actually fell in that past month
+                if (nextDue in monthStartMillis..monthEndMillis) {
+                    overdue.add(
+                        UpcomingRow.RecurringRow(
+                            commitment = c,
+                            dueDate = nextDue,
+                            amount = c.displayAmount,
+                            isEstimated = c.isEstimatedAmount,
+                            status = UpcomingStatus.OVERDUE
+                        )
+                    )
+                }
             }
         }
+
+        // 3. Loan EMI installments
+        for ((loan, installments) in loansWithInsts) {
+            val accLabel = loan.linkedAccountId?.let { accountLabels[it] }
+            for (inst in installments) {
+                if (inst.status == InstallmentStatus.PAID) {
+                    val effectiveDate = inst.paidDate ?: inst.dueDate
+                    if (effectiveDate in monthStartMillis..monthEndMillis) {
+                        paid.add(
+                            UpcomingRow.LoanEmiRow(
+                                loan = loan,
+                                installment = inst,
+                                dueDate = effectiveDate,
+                                amount = inst.totalAmount,
+                                status = UpcomingStatus.PAID,
+                                accountLabel = accLabel
+                            )
+                        )
+                    }
+                } else if (loan.status == LoanStatus.ACTIVE) {
+                    if (month == currentMonth && inst.dueDate < startOfTodayMillis) {
+                        overdue.add(
+                            UpcomingRow.LoanEmiRow(
+                                loan = loan,
+                                installment = inst,
+                                dueDate = inst.dueDate,
+                                amount = inst.totalAmount,
+                                status = UpcomingStatus.OVERDUE,
+                                accountLabel = accLabel
+                            )
+                        )
+                    } else if (inst.dueDate in monthStartMillis..monthEndMillis) {
+                        val isPastDue = inst.dueDate < startOfTodayMillis
+                        val target = if (isPastDue) overdue else due
+                        target.add(
+                            UpcomingRow.LoanEmiRow(
+                                loan = loan,
+                                installment = inst,
+                                dueDate = inst.dueDate,
+                                amount = inst.totalAmount,
+                                status = if (isPastDue) UpcomingStatus.OVERDUE else UpcomingStatus.DUE,
+                                accountLabel = accLabel
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        // 4. Watchlist: active items flagged "Cancel before renewal"
+        val watchlist = commitments.filter {
+            it.status == CommitmentStatus.ACTIVE && it.cancelBeforeRenewal
+        }.sortedBy { it.nextDueDate ?: Long.MAX_VALUE }
+
+        overdue.sortBy { it.dueDate }
+        due.sortBy { it.dueDate }
+        paid.sortByDescending { it.dueDate }
+
+        val remainingRows = overdue + due
+        val summary = MonthlyRunwaySummary(
+            paidTotal = paid.sumOf { it.amount },
+            remainingFixedTotal = remainingRows.filter { !it.isEstimated }.sumOf { it.amount },
+            remainingEstimatedTotal = remainingRows.filter { it.isEstimated }.sumOf { it.amount },
+            overdueCount = overdue.size,
+            dueCount = due.size,
+            paidCount = paid.size
+        )
+
+        return UpcomingMonthUiState(
+            month = month,
+            isCurrentMonth = month == currentMonth,
+            summary = summary,
+            watchlist = watchlist,
+            overdue = overdue,
+            dueThisMonth = due,
+            paidThisMonth = paid
+        )
     }
-
-    fun getCurrencyUnit(currencyCode: String): CurrencyUnit = currencyContext[currencyCode]
-
-    val defaultCurrency: CurrencyUnit
-        get() = currencyContext.homeCurrencyUnit
 }
