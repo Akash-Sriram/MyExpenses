@@ -3117,6 +3117,7 @@ fun AttachmentSquareStrip(
     val pdfBgColor = if (isDarkTheme) Color(0xFF3A1A1E) else Color(0xFFFFEBEE)
     val pdfBorderColor = if (isDarkTheme) Color(0xFF7F333B) else Color(0xFFFFCDD2)
     val pdfAccentColor = if (isDarkTheme) Color(0xFFEF9A9A) else Color(0xFFD32F2F)
+    var previewImageUri by remember { mutableStateOf<Uri?>(null) }
 
     Row(
         modifier = modifier
@@ -3145,102 +3146,120 @@ fun AttachmentSquareStrip(
             val isImage = mimeType.startsWith("image")
 
             Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (isImage) MaterialTheme.colorScheme.surfaceContainerHighest else pdfBgColor)
-                    .border(
-                        1.dp,
-                        if (isImage) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f) else pdfBorderColor,
-                        RoundedCornerShape(8.dp)
-                    )
-                    .clickable {
-                        try {
-                            val viewIntent = SystemViewIntentProvider().getViewIntent(context, normalizedUri, mimeType)
-                            context.startActivity(viewIntent)
-                        } catch (e: Exception) {
-                            Timber.e(e, "Failed to open attachment viewer")
-                        }
-                    },
-                contentAlignment = Alignment.Center
+                modifier = Modifier.size(54.dp)
             ) {
-                if (isImage) {
-                    var thumbnail by remember(normalizedUri) { mutableStateOf<Bitmap?>(null) }
-                    var isLoading by remember(normalizedUri) { mutableStateOf(true) }
-
-                    LaunchedEffect(normalizedUri) {
-                        isLoading = true
-                        withContext(Dispatchers.IO) {
-                            try {
-                                val decoded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                                    val source = ImageDecoder.createSource(context.contentResolver, normalizedUri)
-                                    ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
-                                        decoder.setTargetSampleSize(4)
-                                    }
-                                } else {
-                                    context.contentResolver.openInputStream(normalizedUri)?.use {
-                                        BitmapFactory.decodeStream(it)
-                                    }
-                                }
-                                thumbnail = decoded
-                            } catch (_: Exception) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (isImage) MaterialTheme.colorScheme.surfaceContainerHighest else pdfBgColor)
+                        .border(
+                            1.dp,
+                            if (isImage) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f) else pdfBorderColor,
+                            RoundedCornerShape(8.dp)
+                        )
+                        .clickable {
+                            if (isImage) {
+                                previewImageUri = normalizedUri
+                            } else {
                                 try {
-                                    val file = PictureDirHelper.getFileForUri(context, normalizedUri)
-                                    if (file.exists() && file.length() > 0) {
-                                        thumbnail = BitmapFactory.decodeFile(file.absolutePath)
+                                    val viewIntent = SystemViewIntentProvider().getViewIntent(context, normalizedUri, mimeType).apply {
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        if (context !is Activity) {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
                                     }
-                                } catch (_: Exception) {}
-                            } finally {
-                                isLoading = false
+                                    context.startActivity(viewIntent)
+                                } catch (e: Exception) {
+                                    Timber.e(e, "Failed to open attachment viewer")
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "No app found to open this file",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isImage) {
+                        var thumbnail by remember(normalizedUri) { mutableStateOf<Bitmap?>(null) }
+                        var isLoading by remember(normalizedUri) { mutableStateOf(true) }
+
+                        LaunchedEffect(normalizedUri) {
+                            isLoading = true
+                            withContext(Dispatchers.IO) {
+                                try {
+                                    val decoded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                        val source = ImageDecoder.createSource(context.contentResolver, normalizedUri)
+                                        ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                                            decoder.setTargetSampleSize(4)
+                                        }
+                                    } else {
+                                        context.contentResolver.openInputStream(normalizedUri)?.use {
+                                            BitmapFactory.decodeStream(it)
+                                        }
+                                    }
+                                    thumbnail = decoded
+                                } catch (_: Exception) {
+                                    try {
+                                        val file = PictureDirHelper.getFileForUri(context, normalizedUri)
+                                        if (file.exists() && file.length() > 0) {
+                                            thumbnail = BitmapFactory.decodeFile(file.absolutePath)
+                                        }
+                                    } catch (_: Exception) {}
+                                } finally {
+                                    isLoading = false
+                                }
                             }
                         }
-                    }
 
-                    when {
-                        isLoading -> CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        thumbnail != null -> Image(
-                            bitmap = thumbnail!!.asImageBitmap(),
-                            contentDescription = "Receipt thumbnail",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        else -> Icon(
-                            imageVector = Icons.Default.Image,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                } else {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Description,
-                            contentDescription = "PDF Document",
-                            tint = pdfAccentColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = "PDF",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = pdfAccentColor
+                        when {
+                            isLoading -> CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            thumbnail != null -> Image(
+                                bitmap = thumbnail!!.asImageBitmap(),
+                                contentDescription = "Receipt thumbnail",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
-                        )
+                            else -> Icon(
+                                imageVector = Icons.Default.Image,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    } else {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Description,
+                                contentDescription = "PDF Document",
+                                tint = pdfAccentColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "PDF",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = pdfAccentColor
+                                )
+                            )
+                        }
                     }
                 }
 
-                // Tiny remove badge on top-right
+                // Separate corner remove badge so tapping thumbnail reliably expands it
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(2.dp)
-                        .size(16.dp)
+                        .size(18.dp)
                         .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.65f))
+                        .background(Color.Black.copy(alpha = 0.72f))
                         .clickable { onRemove(uri) },
                     contentAlignment = Alignment.Center
                 ) {
@@ -3248,7 +3267,7 @@ fun AttachmentSquareStrip(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Remove attachment",
                         tint = Color.White,
-                        modifier = Modifier.size(10.dp)
+                        modifier = Modifier.size(11.dp)
                     )
                 }
             }
@@ -3257,7 +3276,7 @@ fun AttachmentSquareStrip(
         // Add attachment [+] square tile
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .border(
@@ -3283,6 +3302,35 @@ fun AttachmentSquareStrip(
                 modifier = Modifier
                     .clickable(onClick = onAddAttachment)
                     .padding(start = 4.dp)
+            )
+        }
+    }
+
+    // In-place fullscreen zoomable image preview so tapping an attached image works reliably inside the editor Dialog
+    previewImageUri?.let { uriToPreview ->
+        Dialog(
+            onDismissRequest = { previewImageUri = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            org.totschnig.myexpenses.activity.SimpleImageViewerScreen(
+                uri = uriToPreview,
+                onBack = { previewImageUri = null },
+                onShare = {
+                    try {
+                        val shareUri = org.totschnig.myexpenses.util.AppDirHelper.ensureContentUri(uriToPreview, context)
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "image/*"
+                            putExtra(Intent.EXTRA_STREAM, shareUri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        val chooser = Intent.createChooser(shareIntent, context.getString(R.string.share)).apply {
+                            if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(chooser)
+                    } catch (e: Exception) {
+                        Timber.e(e, "Failed to share attachment")
+                    }
+                }
             )
         }
     }

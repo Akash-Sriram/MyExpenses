@@ -1622,8 +1622,11 @@ open class MyExpensesV2ViewModel(
 
                     val autoFillCategory = payeeId?.let { getAutofillCategoryForPayee(it) }
 
-                    val methodId = findMethodIdForLabel("UPI") ?: findMethodIdForLabel("Electronic payment")
-                    val methodLabel = if (methodId != null) "UPI" else null
+                    val hintedMethod = receipt.paymentMethodHint
+                    val methodId = hintedMethod?.let { findMethodIdForLabel(it) }
+                        ?: findMethodIdForLabel("UPI")
+                        ?: findMethodIdForLabel("Electronic payment")
+                    val methodLabel = if (methodId != null) (hintedMethod ?: "UPI") else null
 
                     val amountMinor = receipt.amount?.let {
                         it.movePointRight(currency.fractionDigits).toLong()

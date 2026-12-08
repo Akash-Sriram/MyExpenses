@@ -110,8 +110,10 @@ object UpiReceiptParser {
             .replace('\u202F', ' ')
             .replace('\u00A0', ' ')
             .replace(Regex("""(?i)\bpaidat(?=\d|\b)"""), "Paid at ")
+            .replace(Regex("""(?i)'?(\d{2})[1Il]ST\b"""), " $1 IST")
             .replace(Regex("""(?i)'?(\d{2,4})IST\b"""), " $1 IST")
             .replace(Regex("""(?i)'(\d{2,4})"""), " $1 ")
+            .replace(Regex("""(?i)([a-z0-9.\-_]{2,})[®©](icici|okaxis|okicici|okhdfcbank|oksbi|okbizaxis|ybl|ibl|axl|paytm|pty|ptys|ptyes|hdfcbank|sbi|axisbank|upi|pingpay|rapl|indus|airtel|mairtel|rxairtel|rxaxis|yespay|pineaxis|payuaxis|barodampay|kotak|federal|idfcfirst)\b"""), "$1@$2")
             .replace(Regex("""(?i)\b[oO\u09e6\u0966](\d:[0-5]\d)"""), "0$1")
             .replace(Regex("""(?i)\b([0-2])[oO\u09e6\u0966]:([0-5]\d)"""), "$10:$2")
             .replace(Regex("""(?i)\b(\d{1,2}):[oO\u09e6\u0966](\d)\b"""), "$1:0$2")
@@ -291,6 +293,8 @@ object UpiReceiptParser {
                lower.contains("ref no") || lower.contains("ref.") || lower.startsWith("ref") ||
                lower.contains("utr") || lower.contains("rrn") || lower.contains("txn id") ||
                lower.contains("transaction id") || lower.contains("tr. id") || lower.contains("tr id") ||
+               lower.contains("from upi") || lower.contains("from upl") || lower.contains("to upi") ||
+               lower.contains("paid in ") || Regex("""\*{2,}|\*\s+\*|x{4,}""").containsMatchIn(lower) ||
                lower.contains("sba-") || lower.contains("a/c") ||
                lower.contains("acc no") || lower.contains("account no") || lower.contains("sent from") ||
                lower.contains("paid from") || lower.contains("debited from") ||
@@ -556,8 +560,31 @@ object UpiReceiptParser {
                         candidate.contains("@pingpay", ignoreCase = true)
 
                 if (!isUserSenderVpa) {
-                    // Filter out non-UPI email addresses if possible
-                    if (!candidate.endsWith(".com") || candidate.contains("@axb") || candidate.contains("@upi") || candidate.contains("@hdfcbank") || candidate.contains("@icici") || candidate.contains("@sbi") || candidate.contains("@okhdfcbank") || candidate.contains("@okaxis") || candidate.contains("@okicici") || candidate.contains("@oksbi") || candidate.contains("@paytm") || candidate.contains("@ybl") || candidate.contains("@ibl")) {
+                    // Filter out non-UPI email addresses (including wrapped emails like user@gmail where .com is on the next line)
+                    val emailHandles = setOf(
+                        "gmail", "yahoo", "outlook", "hotmail", "icloud", "live", "msn",
+                        "proton", "protonmail", "rediffmail", "ymail", "aol", "mail", "zoho"
+                    )
+                    val domainPart = candidate.substringAfter("@").lowercase(Locale.ROOT)
+                    val domainRoot = domainPart.substringBefore(".")
+                    val isKnownUpiHandle = candidate.contains("@axb", ignoreCase = true) ||
+                        candidate.contains("@upi", ignoreCase = true) ||
+                        candidate.contains("@hdfcbank", ignoreCase = true) ||
+                        candidate.contains("@icici", ignoreCase = true) ||
+                        candidate.contains("@sbi", ignoreCase = true) ||
+                        candidate.contains("@okhdfcbank", ignoreCase = true) ||
+                        candidate.contains("@okaxis", ignoreCase = true) ||
+                        candidate.contains("@okicici", ignoreCase = true) ||
+                        candidate.contains("@oksbi", ignoreCase = true) ||
+                        candidate.contains("@paytm", ignoreCase = true) ||
+                        candidate.contains("@ybl", ignoreCase = true) ||
+                        candidate.contains("@ibl", ignoreCase = true)
+                    val isEmailAddress = domainRoot in emailHandles ||
+                        domainPart.endsWith(".com") ||
+                        domainPart.endsWith(".org") ||
+                        domainPart.endsWith(".net") ||
+                        domainPart.endsWith(".co.in")
+                    if (!isEmailAddress || isKnownUpiHandle) {
                         candidates.add(candidate)
                     }
                 }
@@ -790,8 +817,24 @@ object UpiReceiptParser {
         // (e.g. gas cylinder icon read as "Ö Bharat Gas" → "Bharat Gas", copyright icon "© Hathway" → "Hathway")
         cleaned = cleaned.replace(Regex("""^[^a-zA-Z0-9\s(]{1,3}\s*"""), "").trim()
 
+        // Strip leading circular icon misreads like "O Tamil Nadu Power Distribution Corporation"
+        cleaned = cleaned.replace(Regex("""^[Oo0]\s+(?=[A-Z][a-z]{2,})"""), "").trim()
+
         // Strip trailing non-word / isolated non-Latin symbols (e.g. OCR misreading checkmarks as Indic digits like "Zepto ৩")
         cleaned = cleaned.replace(Regex("""(?:\s+[\W\u0900-\u09FF\u2000-\u2BFF]+)+$"""), "").trim()
+
+        // Strip trailing verified-checkmark OCR misread as " 3" (e.g. "THREE STAR HOTEL 3", "MEERA SUPER STORES 3")
+        if (cleaned.length >= 6) {
+            cleaned = cleaned.replace(Regex("""\s+3$"""), "").trim()
+        }
+
+        // Normalize common OCR typos for prominent billers/merchants
+        if (Regex("""(?i)^b[o0]c?[o0]kmysh[o0]w$""").matches(cleaned.replace(" ", ""))) {
+            return "BookMyShow"
+        }
+        if (Regex("""(?i)life\s+insur\w+\s+corpor\w+\s+of\s+indi\w+""").containsMatchIn(cleaned)) {
+            return "Life Insurance Corporation of India"
+        }
 
         // Strip trailing conjunctions from truncated receipt text (e.g. "TAMILNADU MUTTON AND" -> "TAMILNADU MUTTON")
         cleaned = cleaned.replace(Regex("""(?i)\s+(?:and|&)\s*$"""), "").trim()
@@ -1010,7 +1053,13 @@ object UpiReceiptParser {
 
     private fun parseYear(rawYear: String?, fallbackYear: Int): Int {
         val y = rawYear?.replace("'", "")?.trim()?.toIntOrNull() ?: return fallbackYear
-        return if (y < 100) 2000 + y else y
+        return when {
+            y in 0..99 -> 2000 + y
+            y in 2000..2099 -> y
+            // Recover 3-digit OCR glue like "261" from "'261ST" -> 2026
+            y in 200..299 -> 2000 + (y / 10)
+            else -> fallbackYear
+        }
     }
 
     private fun parseMonth(name: String?): Int? {
@@ -1128,22 +1177,37 @@ object UpiReceiptParser {
 
     private fun containsRefundOrIncome(text: String): Boolean {
         val lower = text.lowercase(Locale.ROOT)
-        return lower.contains("received from") ||
-                lower.contains("payment received") ||
-                lower.contains("money received") ||
-                lower.contains("amount received") ||
-                lower.contains("credited to") ||
-                lower.contains("credited") ||
-                lower.contains("credit to") ||
-                lower.contains("deposit") ||
-                lower.contains("cashback received") ||
-                lower.contains("cashback") ||
-                lower.contains("refund") ||
-                lower.contains("reward") ||
-                lower.contains("received with google pay") ||
-                lower.contains("received on phonepe") ||
-                lower.contains("received in paytm") ||
-                lower.contains("incoming payment")
+        // BHIM expanded receipts show a "Process details" timeline containing "Payment received by <Merchant>"
+        // alongside "Debited account", "Send Money", and "Payment transferred from <User>'s account".
+        // Strip merchant "payment received by ..." lines before checking for incoming payment keywords.
+        val scrubbed = lower.replace(Regex("""payment\s+received\s+by\b[^\n]*"""), "")
+        val hasExplicitDebit = lower.contains("debited account") ||
+            lower.contains("send money") ||
+            lower.contains("payment transferred from")
+        if (hasExplicitDebit &&
+            !scrubbed.contains("refund") &&
+            !scrubbed.contains("cashback") &&
+            !scrubbed.contains("received from") &&
+            !scrubbed.contains("credited to")
+        ) {
+            return false
+        }
+        return scrubbed.contains("received from") ||
+                scrubbed.contains("payment received") ||
+                scrubbed.contains("money received") ||
+                scrubbed.contains("amount received") ||
+                scrubbed.contains("credited to") ||
+                scrubbed.contains("credited") ||
+                scrubbed.contains("credit to") ||
+                scrubbed.contains("deposit") ||
+                scrubbed.contains("cashback received") ||
+                scrubbed.contains("cashback") ||
+                scrubbed.contains("refund") ||
+                scrubbed.contains("reward") ||
+                scrubbed.contains("received with google pay") ||
+                scrubbed.contains("received on phonepe") ||
+                scrubbed.contains("received in paytm") ||
+                scrubbed.contains("incoming payment")
     }
 
     fun isUserRecipient(

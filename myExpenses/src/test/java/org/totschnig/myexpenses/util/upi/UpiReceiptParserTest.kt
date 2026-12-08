@@ -1617,6 +1617,185 @@ class UpiReceiptParserTest {
         assertFalse(result.isExpense)
         assertTrue(result.suggestedTags.contains("refund"))
     }
+
+    @Test
+    fun testParseBhimExpandedOptivalReceipt() {
+        val rawText = """
+            BHIM - Bharat's Own Payments App
+            Banking Name
+            ₹3,111.10
+            Transaction ID
+            OPTIVAL HEALTH SOLUT
+            To UPI ID
+            212251623593 G
+            Paid in 1.06 Seconds
+            OPTIVALHEAL
+            THSOLUTION
+            .payu@mairtel
+            Debited account
+            ICICI Bank
+            XXXXX07
+            Payment instrument
+            Bank account
+            Date & Time
+            4th Dec 26,
+            09:22 pm
+            From UPI ID
+            ******8355@u
+            pi
+            Remarks
+            UPIIntent
+            Payment initiated by G AKASH
+            Payment mode
+            Send Money
+            Payment transferred from G AKASH
+            SRIRAM's account
+            Payment received by OPTIVAL
+            HEALTH SOLUT
+            Hide details ↑
+            Share
+            POWERED BY BHIM UPI
+        """.trimIndent()
+
+        val result = UpiReceiptParser.parse(rawText)
+
+        assertTrue(result.isExpense)
+        assertEquals(BigDecimal("3111.10"), result.amount)
+        assertEquals("OPTIVAL HEALTH SOLUT", result.payeeName)
+        assertEquals("OPTIVALHEALTHSOLUTION.payu@mairtel", result.upiId)
+        assertEquals("212251623593", result.referenceNumber)
+        assertEquals(LocalDateTime.of(2026, 12, 4, 21, 22), result.dateTime)
+    }
+
+    @Test
+    fun testParseBhimExpandedZeptoReversedVpaAndMaskedFromUpi() {
+        val rawText = """
+            BHIM - Bharat's Own Payments App
+            Banking Name
+            Zepto
+            Transaction ID
+            272.00
+            To UPI ID
+            095336821386 !
+            @ybl
+            ZEPTOONLINE
+            Paid in 1.37 Seconds
+            Debited account
+            ICICI Bank
+            XXXXX07
+            Payment instrument
+            Bank account
+            Date & Time
+            Hide details ↑
+            4th Dec 26,
+            09:53 am
+            From UPI ID
+            * * * * * *৪355Gu
+            pi
+            Remarks
+            NO REMARKS
+            Payment initiated by G AKASH
+            Payment mode
+            Send Money
+            Payment transferred from G AKASH
+            SRIRAM's account
+            Payment received by Zepto
+        """.trimIndent()
+
+        val result = UpiReceiptParser.parse(rawText)
+
+        assertTrue(result.isExpense)
+        assertEquals(BigDecimal("272.00"), result.amount)
+        assertEquals("Zepto", result.payeeName)
+        assertEquals("ZEPTOONLINE@ybl", result.upiId)
+        assertEquals("095336821386", result.referenceNumber)
+        assertEquals(LocalDateTime.of(2026, 12, 4, 9, 53), result.dateTime)
+    }
+
+    @Test
+    fun testParseIMobileYear261StGluedAndLicGmailExcluded() {
+        val tncmText = """
+            ICICI Bank
+            Paid successfully!
+            ₹1,165
+            To THE TAMILNADU CO OPERATIVE
+            thetamilnaducoo231927.rzp@rxairtel
+            From G AKASH SRIRAM
+            Paid at 10:20AM, 06 Dec '261ST
+            Tr. ID: 111393558626
+        """.trimIndent()
+        val tncm = UpiReceiptParser.parse(tncmText)
+        assertEquals(BigDecimal("1165"), tncm.amount)
+        assertEquals(LocalDateTime.of(2026, 12, 6, 10, 20), tncm.dateTime)
+
+        val licText = """
+            ICICI Bank
+            Bill payment successful!
+            ₹953
+            টিLife Insurdnce Corporgtion of Indig
+            705158420, ganapathysanthanam1959@gmail
+            .com, 24/11/1959, S Ganapathy
+            From G Akash Sriram
+            ICICI Bank 2407 Savings a/c
+            via iMobile
+            Paid at 11:01 PM, 5 Dec '26 IST
+            B-Connect Txn ID: IC31633900000024ZTB6
+        """.trimIndent()
+        val lic = UpiReceiptParser.parse(licText)
+        assertEquals(BigDecimal("953"), lic.amount)
+        assertEquals("Life Insurance Corporation of India", lic.payeeName)
+        assertNull("Email address must not be captured as UPI VPA", lic.upiId)
+        assertEquals("IC31633900000024ZTB6", lic.referenceNumber)
+        assertEquals("Bill Payment", lic.paymentMethodHint)
+    }
+
+    @Test
+    fun testParseIMobileTnebIconPrefixAndBookMyShowTypoAndSamsungRegisteredAt() {
+        val tnebText = """
+            ICICI Bank
+            Bill payment successful!
+            ₹5,715
+            O Tamil Nadu Power Distribution Corporation
+            09335218689, S.GANAPATHY
+            From G Akash Sriram
+            via iMobile
+            Paid at 11:01 PM, 5 Dec '26 IST
+            B-Connect Txn ID: IC31633900000024ZTAO
+        """.trimIndent()
+        val tneb = UpiReceiptParser.parse(tnebText)
+        assertEquals("Tamil Nadu Power Distribution Corporation", tneb.payeeName)
+
+        val bmsText = """
+            ICICI Bank
+            Paid successfully!
+            ₹419
+            To BOCOKMYSHOW
+            bookmyshow@yespay
+            Paid at 05:19PM, 06 Dec '26 IST
+            Tr. ID: 111397171942
+        """.trimIndent()
+        val bms = UpiReceiptParser.parse(bmsText)
+        assertEquals("BookMyShow", bms.payeeName)
+
+        val swiggyText = """
+            Paid from
+            Samsung Wallet
+            SWIGGY
+            swiggydinein®icici
+            ICICI Bank
+            06 DEC 2026, 07:15 PM
+            ₹681.00
+            Sent
+            Sent from: asg98@pingpay
+            Transaction ID: 658614593406
+        """.trimIndent()
+        val swiggy = UpiReceiptParser.parse(swiggyText)
+        assertEquals("Swiggy", swiggy.payeeName)
+        assertEquals("swiggydinein@icici", swiggy.upiId)
+
+        assertEquals("THREE STAR HOTEL", UpiReceiptParser.cleanPayee("THREE STAR HOTEL 3"))
+        assertEquals("MEERA SUPER STORES", UpiReceiptParser.cleanPayee("MEERA SUPER STORES 3"))
+    }
 }
 
 

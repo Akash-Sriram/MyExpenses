@@ -12,6 +12,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.math.BigDecimal
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
@@ -40,36 +41,54 @@ object UpiOcrScanner {
             val userPhone = prefHandler?.getString(UpiReceiptParser.PREF_KEY_USER_PROFILE_PHONE, UpiReceiptParser.DEFAULT_USER_PHONE) ?: UpiReceiptParser.DEFAULT_USER_PHONE
             val userVpa = prefHandler?.getString(UpiReceiptParser.PREF_KEY_USER_PROFILE_VPA, UpiReceiptParser.DEFAULT_USER_VPA) ?: UpiReceiptParser.DEFAULT_USER_VPA
 
-            var textResult = recognizeText(image)
-            var parsed = UpiReceiptParser.parse(
-                rawText = textResult,
-                userName = userName,
-                userPhone = userPhone,
-                userVpa = userVpa
+            // 1. Run ML Kit Latin primary: crisp English letters, digits (no '8'->'৪'->'4'), '@' signs, dates, and merchant names
+            val latinText = runRecognizerSafely(
+                label = "Latin",
+                client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS),
+                image = image
             )
-
-            // If Devanagari yielded no valid details (e.g. amount or payee couldn't be parsed), try Latin recognizer
-            if (!parsed.isValid) {
-                try {
-                    val latinClient = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                    val latinText = processWithRecognizer(latinClient, image)
-                    if (latinText.isNotBlank() && latinText != textResult) {
-                        val latinParsed = UpiReceiptParser.parse(
-                            rawText = latinText,
-                            userName = userName,
-                            userPhone = userPhone,
-                            userVpa = userVpa
-                        )
-                        if (latinParsed.isValid) {
-                            textResult = latinText
-                            parsed = latinParsed
-                            Log.i("UpiOcrScanner", "Latin OCR fallback successfully parsed receipt: amount=${parsed.amount}, payee=${parsed.payeeName}")
-                        }
-                    }
-                } catch (e: Exception) {
-                    Timber.w(e, "Latin OCR secondary attempt failed: %s", e.message)
-                }
+            val latinParsed = latinText?.takeIf { it.isNotBlank() }?.let {
+                Log.i("UpiOcrScanner", "Raw ML Kit Latin OCR Text:\n$it")
+                Timber.d("Raw ML Kit Latin OCR Text:\n%s", it)
+                UpiReceiptParser.parse(
+                    rawText = it,
+                    userName = userName,
+                    userPhone = userPhone,
+                    userVpa = userVpa
+                )
             }
+
+            // 2. Run ML Kit Devanagari secondary: helps recover Rupee symbol ('₹'/'३') or Indic script when Latin drops '₹' or misses a field
+            val needsDevanagariCheck = latinParsed == null ||
+                !latinParsed.isValid ||
+                latinParsed.amount == null ||
+                latinParsed.payeeName.isNullOrBlank() ||
+                latinParsed.dateTime == null ||
+                latinParsed.referenceNumber.isNullOrBlank() ||
+                // Also double-check when Latin amount could have been affected by missing '₹' (e.g. 2-digit/3-digit integer or leading 3/7)
+                (latinText != null && !latinText.contains("₹") && !latinText.contains("Rs", ignoreCase = true) && !latinText.contains("INR", ignoreCase = true))
+
+            val devanagariText = if (needsDevanagariCheck) {
+                runRecognizerSafely(
+                    label = "Devanagari",
+                    client = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build()),
+                    image = image
+                )
+            } else null
+
+            val devParsed = devanagariText?.takeIf { it.isNotBlank() }?.let {
+                Log.i("UpiOcrScanner", "Raw ML Kit Devanagari OCR Text:\n$it")
+                Timber.d("Raw ML Kit Devanagari OCR Text:\n%s", it)
+                UpiReceiptParser.parse(
+                    rawText = it,
+                    userName = userName,
+                    userPhone = userPhone,
+                    userVpa = userVpa
+                )
+            }
+
+            val parsed = mergeParsedResults(latinParsed, devParsed, latinText, devanagariText)
+                ?: throw IllegalStateException("Both Latin and Devanagari ML Kit OCR produced no text")
 
             Log.i("UpiOcrScanner", "UPI receipt parsed via ML Kit: amount=${parsed.amount}, payee=${parsed.payeeName}, dt=${parsed.dateTime}, utr=${parsed.referenceNumber}")
             Timber.d(
@@ -89,34 +108,77 @@ object UpiOcrScanner {
         }
     }
 
-    private suspend fun recognizeText(image: InputImage): String {
-        // 1. Try Devanagari first (supports both Devanagari script and Latin digits/characters)
-        val devanagariText = try {
-            val devanagariClient = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
-            processWithRecognizer(devanagariClient, image)
-        } catch (e: Exception) {
-            Timber.w(e, "Devanagari OCR recognizer unavailable or failed, falling back to Latin")
-            Log.w("UpiOcrScanner", "Devanagari OCR failed: ${e.message}")
-            null
+    internal fun mergeParsedResults(
+        latin: UpiReceiptData?,
+        dev: UpiReceiptData?,
+        latinRaw: String?,
+        devRaw: String?
+    ): UpiReceiptData? {
+        if (latin == null) return dev
+        if (dev == null) return latin
+        if (!latin.isValid && dev.isValid) return dev
+
+        val bestAmount = resolveBestAmount(latin.amount, dev.amount, latinRaw, devRaw)
+
+        return latin.copy(
+            amount = bestAmount,
+            payeeName = latin.payeeName?.takeIf { it.isNotBlank() } ?: dev.payeeName,
+            recipientName = latin.recipientName?.takeIf { it.isNotBlank() } ?: dev.recipientName,
+            upiId = latin.upiId?.takeIf { it.isNotBlank() } ?: dev.upiId,
+            dateTime = latin.dateTime ?: dev.dateTime,
+            referenceNumber = latin.referenceNumber?.takeIf { it.isNotBlank() } ?: dev.referenceNumber,
+            comment = latin.comment?.takeIf { it.isNotBlank() } ?: dev.comment,
+            accountOrBankHint = latin.accountOrBankHint?.takeIf { it.isNotBlank() } ?: dev.accountOrBankHint,
+            paymentMethodHint = latin.paymentMethodHint ?: dev.paymentMethodHint
+        )
+    }
+
+    private fun resolveBestAmount(
+        latinAmt: BigDecimal?,
+        devAmt: BigDecimal?,
+        latinRaw: String?,
+        devRaw: String?
+    ): BigDecimal? {
+        if (latinAmt == null) return devAmt
+        if (devAmt == null) return latinAmt
+        if (latinAmt.compareTo(devAmt) == 0) return latinAmt
+
+        val latinStr = latinAmt.stripTrailingZeros().toPlainString()
+        val devStr = devAmt.stripTrailingZeros().toPlainString()
+
+        // Case 1: Latin lost a leading '3' or '7' because Latin dropped '₹' and stripMisreadDigitRupee stripped a real digit
+        // (e.g., receipt is ₹396 -> Latin reads "396" -> stripped to "96", while Devanagari reads "३396" -> "396")
+        val devHasExplicitRupee = devRaw != null && (devRaw.contains("₹") || devRaw.contains('\u0969'))
+        if (devHasExplicitRupee && (devStr == "3$latinStr" || devStr == "7$latinStr")) {
+            return devAmt
         }
 
-        // 2. If Devanagari succeeded and produced text, return it
-        if (!devanagariText.isNullOrBlank()) {
-            Log.i("UpiOcrScanner", "Raw ML Kit Devanagari OCR Text:\n$devanagariText")
-            Timber.d("Raw ML Kit OCR Text:\n%s", devanagariText)
-            return devanagariText
+        // Case 2: Devanagari prepended a misread '₹' digit ('7' or '3') onto the real amount
+        // (e.g., receipt is ₹3,111.10 -> Latin reads "3,111.10", Devanagari reads "73,111.10")
+        if (devStr == "7$latinStr" || devStr == "3$latinStr") {
+            return latinAmt
         }
 
-        // 3. Fallback to standard Latin recognizer
+        // Case 3: Latin prepended a misread '₹' digit ('2', '3', '7', '1') while Devanagari saw explicit '₹'/'३' cleanly
+        if (devHasExplicitRupee && (latinStr == "2$devStr" || latinStr == "3$devStr" || latinStr == "7$devStr")) {
+            return devAmt
+        }
+
+        // Default: trust Latin (immune to Bengali '8'->'৪'->'4' digit corruption)
+        return latinAmt
+    }
+
+    private suspend fun runRecognizerSafely(
+        label: String,
+        client: TextRecognizer,
+        image: InputImage
+    ): String? {
         return try {
-            val latinClient = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-            val latinText = processWithRecognizer(latinClient, image)
-            Log.i("UpiOcrScanner", "Raw ML Kit Latin OCR Text:\n$latinText")
-            Timber.d("Raw ML Kit Latin OCR Text:\n%s", latinText)
-            latinText
+            processWithRecognizer(client, image)
         } catch (e: Exception) {
-            Timber.e(e, "Latin OCR recognizer failed: %s", e.message)
-            devanagariText ?: throw e
+            Timber.w(e, "%s OCR recognizer unavailable or failed: %s", label, e.message)
+            Log.w("UpiOcrScanner", "$label OCR failed: ${e.message}")
+            null
         }
     }
 
