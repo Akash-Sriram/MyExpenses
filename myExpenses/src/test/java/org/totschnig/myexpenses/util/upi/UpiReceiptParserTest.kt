@@ -1795,6 +1795,7 @@ class UpiReceiptParserTest {
 
         assertEquals("THREE STAR HOTEL", UpiReceiptParser.cleanPayee("THREE STAR HOTEL 3"))
         assertEquals("MEERA SUPER STORES", UpiReceiptParser.cleanPayee("MEERA SUPER STORES 3"))
+        assertEquals("MEERA SUPER STORES", UpiOcrScanner.resolveBestPayee("MEERA SUPER STORESO", "MEERA SUPER STORES"))
     }
 }
 

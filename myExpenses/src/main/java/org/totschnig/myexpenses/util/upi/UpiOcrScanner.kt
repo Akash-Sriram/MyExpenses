@@ -1,10 +1,16 @@
 package org.totschnig.myexpenses.util.upi
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.ImageDecoder
+import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
 import android.util.Log
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
@@ -16,8 +22,13 @@ import java.math.BigDecimal
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
+import kotlin.math.abs
 
 object UpiOcrScanner {
+
+    private val LEADING_MISREAD_RUPEE_AMOUNT_REGEX = Regex(
+        """^([37])([0-9]{1,2}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?|[0-9]{2,}(?:\.[0-9]{1,2})?)$"""
+    )
 
     suspend fun scanReceipt(context: Context, uri: Uri): Result<UpiReceiptData> = withContext(Dispatchers.IO) {
         scanWithMlKit(context, uri)
@@ -25,14 +36,11 @@ object UpiOcrScanner {
 
     private suspend fun scanWithMlKit(context: Context, uri: Uri): Result<UpiReceiptData> {
         return try {
-            val image = try {
+            val bitmap = loadSoftwareBitmap(context, uri)
+            val image = if (bitmap != null) {
+                InputImage.fromBitmap(bitmap, 0)
+            } else {
                 InputImage.fromFilePath(context, uri)
-            } catch (e: Exception) {
-                Timber.w(e, "InputImage.fromFilePath failed, attempting stream decoding")
-                val stream = context.contentResolver.openInputStream(uri)
-                val bmp = BitmapFactory.decodeStream(stream)
-                stream?.close()
-                if (bmp != null) InputImage.fromBitmap(bmp, 0) else throw e
             }
 
             val app = context.applicationContext as? org.totschnig.myexpenses.MyApplication
@@ -42,11 +50,14 @@ object UpiOcrScanner {
             val userVpa = prefHandler?.getString(UpiReceiptParser.PREF_KEY_USER_PROFILE_VPA, UpiReceiptParser.DEFAULT_USER_VPA) ?: UpiReceiptParser.DEFAULT_USER_VPA
 
             // 1. Run ML Kit Latin primary: crisp English letters, digits (no '8'->'৪'->'4'), '@' signs, dates, and merchant names
-            val latinText = runRecognizerSafely(
+            val latinVision = runRecognizerSafely(
                 label = "Latin",
                 client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS),
                 image = image
             )
+            val latinText = latinVision?.let { vt ->
+                if (bitmap != null) repairMisreadRupeeSymbols(vt, bitmap) else vt.text
+            }
             val latinParsed = latinText?.takeIf { it.isNotBlank() }?.let {
                 Log.i("UpiOcrScanner", "Raw ML Kit Latin OCR Text:\n$it")
                 Timber.d("Raw ML Kit Latin OCR Text:\n%s", it)
@@ -58,23 +69,27 @@ object UpiOcrScanner {
                 )
             }
 
-            // 2. Run ML Kit Devanagari secondary: helps recover Rupee symbol ('₹'/'३') or Indic script when Latin drops '₹' or misses a field
+            // 2. Run ML Kit Devanagari secondary: helps recover Rupee symbol ('₹'/'३') or clean trailing badge artifacts when Latin misses them
             val needsDevanagariCheck = latinParsed == null ||
                 !latinParsed.isValid ||
                 latinParsed.amount == null ||
                 latinParsed.payeeName.isNullOrBlank() ||
                 latinParsed.dateTime == null ||
                 latinParsed.referenceNumber.isNullOrBlank() ||
-                // Also double-check when Latin amount could have been affected by missing '₹' (e.g. 2-digit/3-digit integer or leading 3/7)
+                (latinParsed.payeeName?.endsWith("O") == true) ||
                 (latinText != null && !latinText.contains("₹") && !latinText.contains("Rs", ignoreCase = true) && !latinText.contains("INR", ignoreCase = true))
 
-            val devanagariText = if (needsDevanagariCheck) {
+            val devVision = if (needsDevanagariCheck) {
                 runRecognizerSafely(
                     label = "Devanagari",
                     client = TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build()),
                     image = image
                 )
             } else null
+
+            val devanagariText = devVision?.let { vt ->
+                if (bitmap != null) repairMisreadRupeeSymbols(vt, bitmap) else vt.text
+            }
 
             val devParsed = devanagariText?.takeIf { it.isNotBlank() }?.let {
                 Log.i("UpiOcrScanner", "Raw ML Kit Devanagari OCR Text:\n$it")
@@ -108,6 +123,157 @@ object UpiOcrScanner {
         }
     }
 
+    private fun loadSoftwareBitmap(context: Context, uri: Uri): Bitmap? {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val source = if (uri.scheme == "file" && uri.path != null) {
+                    ImageDecoder.createSource(java.io.File(uri.path!!))
+                } else {
+                    ImageDecoder.createSource(context.contentResolver, uri)
+                }
+                ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    decoder.isMutableRequired = false
+                }
+            } else {
+                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+            }
+        } catch (e: Exception) {
+            Timber.w(e, "loadSoftwareBitmap failed for %s, falling back to stream", uri)
+            try {
+                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    /**
+     * Reconstructs OCR text from ML Kit Vision [Text] blocks, inspecting the pixel bounding box
+     * of any amount-like token starting with '7' or '3' (without '₹').
+     *
+     * Visually, the Indian Rupee symbol ('₹') has 2-3 full-width horizontal bar bands in its top 58%,
+     * whereas genuine digits '7' and '3' have at most 1 full-width left-to-right horizontal bar in that region.
+     * Replacing verified misread '₹' glyphs directly with '₹' fixes cases like "73,111.10" -> "₹3,111.10"
+     * without ever corrupting genuine ₹70,000+ or ₹300+ amounts.
+     */
+    private fun repairMisreadRupeeSymbols(visionText: Text, bitmap: Bitmap): String {
+        val outLines = mutableListOf<String>()
+        for (block in visionText.textBlocks) {
+            for (line in block.lines) {
+                val elements = line.elements
+                if (elements.isEmpty()) {
+                    outLines += line.text
+                    continue
+                }
+                val rebuilt = StringBuilder()
+                for ((idx, element) in elements.withIndex()) {
+                    if (idx > 0) rebuilt.append(' ')
+                    val text = element.text
+                    val match = LEADING_MISREAD_RUPEE_AMOUNT_REGEX.matchEntire(text)
+                    val prevEndsWithCurrency = idx > 0 && elements[idx - 1].text.let {
+                        it.contains("₹") || it.equals("Rs", true) || it.equals("Rs.", true) || it.equals("INR", true)
+                    }
+                    if (match != null && !prevEndsWithCurrency) {
+                        val glyphBox = element.symbols.firstOrNull()?.boundingBox ?: element.boundingBox?.let { eb ->
+                            val approxCharW = (eb.width() / text.length.coerceAtLeast(1)).coerceAtLeast(6)
+                            Rect(eb.left, eb.top, (eb.left + approxCharW).coerceAtMost(eb.right), eb.bottom)
+                        }
+                        if (glyphBox != null && isRupeeGlyphPixels(bitmap, glyphBox)) {
+                            val repaired = "₹${match.groupValues[2]}"
+                            Log.i("UpiOcrScanner", "Pixel rupee glyph verified: '$text' -> '$repaired'")
+                            rebuilt.append(repaired)
+                            continue
+                        }
+                    }
+                    rebuilt.append(text)
+                }
+                outLines += rebuilt.toString()
+            }
+        }
+        return outLines.joinToString("\n")
+    }
+
+    private fun isRupeeGlyphPixels(bitmap: Bitmap, box: Rect): Boolean {
+        val pad = 2
+        val left = (box.left - pad).coerceIn(0, bitmap.width - 1)
+        val top = (box.top - pad).coerceIn(0, bitmap.height - 1)
+        val right = (box.right + pad).coerceIn(left + 1, bitmap.width)
+        val bottom = (box.bottom + pad).coerceIn(top + 1, bitmap.height)
+        val w = right - left
+        val h = bottom - top
+        if (w < 6 || h < 8) return false
+
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, left, top, w, h)
+
+        fun luma(px: Int): Int {
+            val r = Color.red(px)
+            val g = Color.green(px)
+            val b = Color.blue(px)
+            return (299 * r + 587 * g + 114 * b) / 1000
+        }
+
+        val corners = intArrayOf(
+            luma(pixels[0]),
+            luma(pixels[w - 1]),
+            luma(pixels[(h - 1) * w]),
+            luma(pixels[h * w - 1])
+        ).apply { sort() }
+        val bg = corners[1]
+        val diffThreshold = 45
+
+        var minX = w
+        var maxX = -1
+        var minY = h
+        var maxY = -1
+        for (y in 0 until h) {
+            val rowOff = y * w
+            for (x in 0 until w) {
+                if (abs(luma(pixels[rowOff + x]) - bg) > diffThreshold) {
+                    if (x < minX) minX = x
+                    if (x > maxX) maxX = x
+                    if (y < minY) minY = y
+                    if (y > maxY) maxY = y
+                }
+            }
+        }
+        if (maxX <= minX || maxY <= minY) return false
+
+        val gw = maxX - minX + 1
+        val gh = maxY - minY + 1
+        if (gw < 5 || gh < 8) return false
+
+        val topH = (gh * 0.58f).toInt().coerceAtLeast(1)
+        val leftSpan = (gw / 4).coerceAtLeast(1)
+        val rightStart = (gw * 0.60f).toInt().coerceAtMost(gw - 1)
+
+        var bars = 0
+        var inBar = false
+        for (dy in 0 until topH) {
+            val rowOff = (minY + dy) * w
+            var fgCount = 0
+            var touchesLeft = false
+            var touchesRight = false
+            for (dx in 0 until gw) {
+                if (abs(luma(pixels[rowOff + minX + dx]) - bg) > diffThreshold) {
+                    fgCount++
+                    if (dx < leftSpan) touchesLeft = true
+                    if (dx >= rightStart) touchesRight = true
+                }
+            }
+            val coverage = fgCount.toFloat() / gw.toFloat()
+            val isBarRow = coverage >= 0.55f && touchesLeft && touchesRight
+            if (isBarRow && !inBar) {
+                bars++
+                inBar = true
+            } else if (!isBarRow && coverage < 0.45f) {
+                inBar = false
+            }
+        }
+        return bars >= 2
+    }
+
     internal fun mergeParsedResults(
         latin: UpiReceiptData?,
         dev: UpiReceiptData?,
@@ -119,10 +285,11 @@ object UpiOcrScanner {
         if (!latin.isValid && dev.isValid) return dev
 
         val bestAmount = resolveBestAmount(latin.amount, dev.amount, latinRaw, devRaw)
+        val bestPayee = resolveBestPayee(latin.payeeName, dev.payeeName)
 
         return latin.copy(
             amount = bestAmount,
-            payeeName = latin.payeeName?.takeIf { it.isNotBlank() } ?: dev.payeeName,
+            payeeName = bestPayee,
             recipientName = latin.recipientName?.takeIf { it.isNotBlank() } ?: dev.recipientName,
             upiId = latin.upiId?.takeIf { it.isNotBlank() } ?: dev.upiId,
             dateTime = latin.dateTime ?: dev.dateTime,
@@ -131,6 +298,22 @@ object UpiOcrScanner {
             accountOrBankHint = latin.accountOrBankHint?.takeIf { it.isNotBlank() } ?: dev.accountOrBankHint,
             paymentMethodHint = latin.paymentMethodHint ?: dev.paymentMethodHint
         )
+    }
+
+    internal fun resolveBestPayee(latinPayee: String?, devPayee: String?): String? {
+        val l = latinPayee?.takeIf { it.isNotBlank() }
+        val d = devPayee?.takeIf { it.isNotBlank() }
+        if (l == null) return d
+        if (d == null) return l
+        // Samsung Wallet verified green checkmark circle is sometimes glued by Latin OCR as a trailing 'O'/'0'/'Q'
+        // (e.g. Latin "MEERA SUPER STORESO" vs Devanagari cleaned "MEERA SUPER STORES")
+        if (l.length == d.length + 1 &&
+            l.startsWith(d, ignoreCase = true) &&
+            l.last() in setOf('O', 'o', '0', 'Q', 'D')
+        ) {
+            return d
+        }
+        return l
     }
 
     private fun resolveBestAmount(
@@ -147,24 +330,21 @@ object UpiOcrScanner {
         val devStr = devAmt.stripTrailingZeros().toPlainString()
 
         // Case 1: Latin lost a leading '3' or '7' because Latin dropped '₹' and stripMisreadDigitRupee stripped a real digit
-        // (e.g., receipt is ₹396 -> Latin reads "396" -> stripped to "96", while Devanagari reads "३396" -> "396")
         val devHasExplicitRupee = devRaw != null && (devRaw.contains("₹") || devRaw.contains('\u0969'))
         if (devHasExplicitRupee && (devStr == "3$latinStr" || devStr == "7$latinStr")) {
             return devAmt
         }
 
         // Case 2: Devanagari prepended a misread '₹' digit ('7' or '3') onto the real amount
-        // (e.g., receipt is ₹3,111.10 -> Latin reads "3,111.10", Devanagari reads "73,111.10")
         if (devStr == "7$latinStr" || devStr == "3$latinStr") {
             return latinAmt
         }
 
-        // Case 3: Latin prepended a misread '₹' digit ('2', '3', '7', '1') while Devanagari saw explicit '₹'/'३' cleanly
+        // Case 3: Latin prepended a misread '₹' digit ('2', '3', '7') while Devanagari saw explicit '₹'/'३' cleanly
         if (devHasExplicitRupee && (latinStr == "2$devStr" || latinStr == "3$devStr" || latinStr == "7$devStr")) {
             return devAmt
         }
 
-        // Default: trust Latin (immune to Bengali '8'->'৪'->'4' digit corruption)
         return latinAmt
     }
 
@@ -172,7 +352,7 @@ object UpiOcrScanner {
         label: String,
         client: TextRecognizer,
         image: InputImage
-    ): String? {
+    ): Text? {
         return try {
             processWithRecognizer(client, image)
         } catch (e: Exception) {
@@ -182,11 +362,11 @@ object UpiOcrScanner {
         }
     }
 
-    private suspend fun processWithRecognizer(recognizer: TextRecognizer, image: InputImage): String {
+    private suspend fun processWithRecognizer(recognizer: TextRecognizer, image: InputImage): Text {
         return suspendCoroutine { cont ->
             recognizer.process(image)
                 .addOnSuccessListener { visionText ->
-                    cont.resume(visionText.text)
+                    cont.resume(visionText)
                 }
                 .addOnFailureListener { e ->
                     cont.resumeWithException(e)
