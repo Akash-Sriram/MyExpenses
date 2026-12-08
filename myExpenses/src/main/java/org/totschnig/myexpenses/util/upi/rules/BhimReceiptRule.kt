@@ -31,6 +31,7 @@ object BhimReceiptRule : ReceiptParserRule {
         fun isAmountOrIdNoise(raw: String): Boolean {
             val trimmed = raw.trim()
             if (trimmed.isEmpty()) return true
+            if (trimmed.startsWith("-") && trimmed.length >= 4 && trimmed.substring(1).all { it.isDigit() }) return false
             if (Regex("""(?i)^paid\s+in\s+[0-9.]+\s*seconds?$""").matches(trimmed)) return true
             if (Regex("""^\d{10,24}(?:\s*[^\w\s]|(?:\s+[A-Za-z]))?$""").matches(trimmed)) return true
             val amtCleaned = UpiReceiptParser.cleanAmountCandidate(trimmed).replace(",", "")
