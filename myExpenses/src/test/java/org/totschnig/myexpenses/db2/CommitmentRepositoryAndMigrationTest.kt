@@ -61,12 +61,10 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
         val id = repositoryCommitment.saveCommitment(
             RecurringCommitment(
                 name = "Utility Meter Alpha",
-                type = RecurringType.UTILITY,
+                type = RecurringType.BILL,
                 cycle = RecurringCycle.MONTHLY,
                 amountMode = AmountMode.VARIABLE,
                 amount = 45_000L, // Should be sanitized to 0L for VARIABLE
-                dueDayOfMonth = 5,
-                startDate = initialDue,
                 nextDueDate = initialDue,
                 linkedAccountId = account1,
                 status = CommitmentStatus.ACTIVE
@@ -118,8 +116,6 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
                 cycle = RecurringCycle.MONTHLY,
                 amountMode = AmountMode.FIXED,
                 amount = 99_900L,
-                dueDayOfMonth = 10,
-                startDate = initialDue,
                 nextDueDate = initialDue,
                 linkedAccountId = account1
             )
@@ -177,8 +173,6 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
                 cycle = RecurringCycle.MONTHLY,
                 amountMode = AmountMode.FIXED,
                 amount = 15_000L,
-                dueDayOfMonth = 15,
-                startDate = nowMillis,
                 nextDueDate = nowMillis,
                 linkedAccountId = account1
             )
@@ -214,18 +208,18 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
         ).getOrThrow()
 
         val defaultCandidates = repositoryCommitment.getCandidateTransactions()
-        assertThat(defaultCandidates.map { it.transactionId }).containsExactly(unlinkedOtherAccTxId)
+        assertThat(defaultCandidates.map { it.id }).containsExactly(unlinkedOtherAccTxId)
 
         val withArchived = repositoryCommitment.getCandidateTransactions(includeArchivedAccounts = true)
-        assertThat(withArchived.map { it.transactionId }).containsExactly(unlinkedOtherAccTxId, archivedTxId)
+        assertThat(withArchived.map { it.id }).containsExactly(unlinkedOtherAccTxId, archivedTxId)
 
         val withLinked = repositoryCommitment.getCandidateTransactions(includeLinked = true)
-        assertThat(withLinked.map { it.transactionId }).containsExactly(linkedTxId, unlinkedOtherAccTxId)
-        assertThat(withLinked.first { it.transactionId == linkedTxId }.linkedCommitmentName)
+        assertThat(withLinked.map { it.id }).containsExactly(linkedTxId, unlinkedOtherAccTxId)
+        assertThat(withLinked.first { it.id == linkedTxId }.linkedCommitmentName)
             .isEqualTo("Cloud Storage")
 
         val searchByAmount = repositoryCommitment.getCandidateTransactions(searchQuery = "571.5")
-        assertThat(searchByAmount.map { it.transactionId }).containsExactly(unlinkedOtherAccTxId)
+        assertThat(searchByAmount.map { it.id }).containsExactly(unlinkedOtherAccTxId)
     }
 
     @Test
@@ -236,12 +230,10 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
         val c1 = repositoryCommitment.saveCommitment(
             RecurringCommitment(
                 name = "Utility One",
-                type = RecurringType.UTILITY,
+                type = RecurringType.BILL,
                 cycle = RecurringCycle.MONTHLY,
                 amountMode = AmountMode.VARIABLE,
                 amount = 0L,
-                dueDayOfMonth = 5,
-                startDate = nowMillis,
                 nextDueDate = nowMillis,
                 linkedAccountId = account1
             )
@@ -249,12 +241,10 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
         val c2 = repositoryCommitment.saveCommitment(
             RecurringCommitment(
                 name = "Utility Two",
-                type = RecurringType.UTILITY,
+                type = RecurringType.BILL,
                 cycle = RecurringCycle.MONTHLY,
                 amountMode = AmountMode.VARIABLE,
                 amount = 0L,
-                dueDayOfMonth = 5,
-                startDate = nowMillis,
                 nextDueDate = nowMillis,
                 linkedAccountId = account2
             )
@@ -296,8 +286,6 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
                 cycle = RecurringCycle.MONTHLY,
                 amountMode = AmountMode.FIXED,
                 amount = 10_000L,
-                dueDayOfMonth = 1,
-                startDate = nowMillis,
                 nextDueDate = nowMillis,
                 payeeId = payeeId
             )
@@ -306,12 +294,10 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
         val cByRef = repositoryCommitment.saveCommitment(
             RecurringCommitment(
                 name = "Meter Reference Bill",
-                type = RecurringType.UTILITY,
+                type = RecurringType.BILL,
                 cycle = RecurringCycle.MONTHLY,
                 amountMode = AmountMode.VARIABLE,
                 amount = 0L,
-                dueDayOfMonth = 5,
-                startDate = nowMillis,
                 nextDueDate = nowMillis,
                 referenceNumber = "METER-9988"
             )
@@ -346,8 +332,6 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
                 cycle = RecurringCycle.MONTHLY,
                 amountMode = AmountMode.FIXED,
                 amount = 12_000L,
-                dueDayOfMonth = 2,
-                startDate = nowMillis,
                 nextDueDate = nowMillis
             )
         )
@@ -356,13 +340,13 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
         ).getOrThrow()
 
         val matches = repositoryCommitment.observeSuggestedMatches(lookbackDays = 30).first()
-        assertThat(matches.any { it.commitment.id == cByPayee && it.transactionId == txPayee && it.matchReason.contains("Payee") }).isTrue()
-        assertThat(matches.any { it.commitment.id == cByRef && it.transactionId == txRef && it.matchReason.contains("Reference") }).isTrue()
+        assertThat(matches.any { it.commitmentId == cByPayee && it.transactionId == txPayee }).isTrue()
+        assertThat(matches.any { it.commitmentId == cByRef && it.transactionId == txRef }).isTrue()
         assertThat(matches.none { it.transactionId == txAlreadyLinked }).isTrue()
 
         repositoryCommitment.dismissSuggestion(cByRef, txRef)
         val afterDismiss = repositoryCommitment.observeSuggestedMatches(lookbackDays = 30).first()
-        assertThat(afterDismiss.none { it.commitment.id == cByRef && it.transactionId == txRef }).isTrue()
+        assertThat(afterDismiss.none { it.commitmentId == cByRef && it.transactionId == txRef }).isTrue()
     }
 
     @Test
@@ -476,14 +460,14 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
 
         val migrated = runBlocking { repositoryCommitment.observeAllCommitments().first() }
         val health = migrated.first { it.name == "Health Cover" }
-        val healthDueYear = Instant.ofEpochMilli(health.nextDueDate).atZone(ZoneOffset.UTC).year
+        val healthDueYear = Instant.ofEpochMilli(health.nextDueDate!!).atZone(ZoneOffset.UTC).year
         assertThat(healthDueYear).isLessThan(2030)
         assertThat(activeInsId).isGreaterThan(0L)
 
         // Cancelled policy's stale PENDING payment is dropped
         val oldPolicy = migrated.first { it.name == "Old Policy" }
         val oldPolicyPayments = runBlocking { repositoryCommitment.observePaymentsForCommitment(oldPolicy.id).first() }
-        assertThat(oldPolicyPayments.none { it.status == PaymentRecordStatus.PENDING }).isTrue()
+        assertThat(oldPolicyPayments).isEmpty()
 
         // Two flat variable commitments created for the two meters (amount sanitized to 0)
         val meterOne = migrated.first { it.referenceNumber == "MTR-111" }
