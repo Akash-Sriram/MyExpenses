@@ -8,8 +8,8 @@ plugins {
 }
 
 extra["resConfig"] = listOf("en")
-extra["versionCode"] = 901
-extra["versionName"] = "1.0.15"
+extra["versionCode"] = 902
+extra["versionName"] = "1.0.16"
 extra["compileSdkVersion"] = 37
 extra["minSdkVersion"] = 35
 extra["targetSdkVersion"] = 35
