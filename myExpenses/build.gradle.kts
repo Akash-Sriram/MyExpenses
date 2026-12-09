@@ -199,6 +199,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.runtime.livedata)
     debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.paging.compose)
     implementation(libs.accompanist.drawablepainter)

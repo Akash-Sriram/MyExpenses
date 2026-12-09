@@ -1,0 +1,311 @@
+package org.totschnig.myexpenses.compose.commitments
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.totschnig.myexpenses.domain.commitment.AmountMode
+import org.totschnig.myexpenses.domain.commitment.CandidateTransaction
+import org.totschnig.myexpenses.domain.commitment.CommitmentStatus
+import org.totschnig.myexpenses.domain.commitment.MonthlyRunwaySummary
+import org.totschnig.myexpenses.domain.commitment.RecurringCommitment
+import org.totschnig.myexpenses.domain.commitment.RecurringCycle
+import org.totschnig.myexpenses.domain.commitment.RecurringType
+import org.totschnig.myexpenses.domain.commitment.SuggestedTransactionMatch
+import org.totschnig.myexpenses.domain.commitment.UpcomingRow
+import org.totschnig.myexpenses.domain.commitment.UpcomingStatus
+import org.totschnig.myexpenses.viewmodel.UpcomingMonthUiState
+import org.totschnig.myexpenses.viewmodel.data.AccountMinimal
+import java.time.YearMonth
+
+@RunWith(AndroidJUnit4::class)
+class CommitmentsComposeTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val bankAccount = AccountMinimal(1L, "Bank A", "INR", null, null)
+    private val walletAccount = AccountMinimal(2L, "Wallet B", "INR", null, null)
+    private val archivedAccount = AccountMinimal(3L, "Old Card", "INR", null, null)
+
+    @Test
+    fun addEditDialog_variableHidesAmountInput_andFixedSavesParsedAmount() {
+        var savedCommitment: RecurringCommitment? = null
+
+        composeRule.setContent {
+            MaterialTheme {
+                AddEditCommitmentDialog(
+                    initial = null,
+                    accounts = listOf(bankAccount),
+                    categories = emptyList(),
+                    payees = emptyList(),
+                    onDismiss = {},
+                    onSave = { savedCommitment = it }
+                )
+            }
+        }
+
+        // Fixed mode shows Amount input by default, and Add is disabled until Name is entered
+        composeRule.onNodeWithText("Amount (₹)").assertExists()
+        composeRule.onNodeWithText("Add").assertIsNotEnabled()
+
+        // Switching to Variable removes the estimated amount input
+        composeRule.onNodeWithText("Variable").performClick()
+        composeRule.onNodeWithText("Amount (₹)").assertDoesNotExist()
+
+        // Switching back to Fixed allows entering Name + Amount and saving
+        composeRule.onNodeWithText("Fixed").performClick()
+        composeRule.onNodeWithText("Amount (₹)").assertExists()
+        composeRule.onNodeWithText("Name").performTextInput("Fiber Net")
+        composeRule.onNodeWithText("Amount (₹)").performTextInput("799")
+        composeRule.onNodeWithText("Add").assertIsEnabled().performClick()
+
+        assertThat(savedCommitment).isNotNull()
+        assertThat(savedCommitment!!.name).isEqualTo("Fiber Net")
+        assertThat(savedCommitment!!.amountMode).isEqualTo(AmountMode.FIXED)
+        assertThat(savedCommitment!!.amount).isEqualTo(79_900L)
+    }
+
+    @Test
+    fun payCommitmentDialog_requiresPositiveAmountAndConfirms() {
+        var confirmedAmount: Long? = null
+
+        composeRule.setContent {
+            MaterialTheme {
+                PayCommitmentDialog(
+                    title = "Utility Bill",
+                    initialAmountPaise = 0L,
+                    defaultAccountId = bankAccount.id,
+                    accounts = listOf(bankAccount, walletAccount),
+                    onDismiss = {},
+                    onConfirm = { amountPaise, _, _, _, _ -> confirmedAmount = amountPaise }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Confirm Paid").assertIsNotEnabled()
+        composeRule.onNodeWithText("Amount (₹)").performTextInput("451")
+        composeRule.onNodeWithText("Confirm Paid").assertIsEnabled().performClick()
+
+        assertThat(confirmedAmount).isEqualTo(45_100L)
+    }
+
+    @Test
+    fun linkTransactionDialog_togglesArchivedAndLinked_andSelectsCandidate() {
+        val nowMillis = System.currentTimeMillis()
+        val unlinked = CandidateTransaction(101L, nowMillis, 49_800L, "Wallet B", "Vendor One", comment = "Power bill")
+        val archivedTx = CandidateTransaction(102L, nowMillis, 12_000L, "Old Card", "Vendor Two", comment = "Archived bill")
+        val linkedTx = CandidateTransaction(103L, nowMillis, 99_900L, "Bank A", "Vendor Three", linkedCommitmentName = "Existing Plan")
+
+        var selected: CandidateTransaction? = null
+
+        composeRule.setContent {
+            MaterialTheme {
+                LinkTransactionDialog(
+                    title = "Power Utility",
+                    activeAccounts = listOf(bankAccount, walletAccount),
+                    allAccounts = listOf(bankAccount, walletAccount, archivedAccount),
+                    loadCandidates = { _, _, includeArchived, includeLinked ->
+                        buildList {
+                            add(unlinked)
+                            if (includeArchived) add(archivedTx)
+                            if (includeLinked) add(linkedTx)
+                        }
+                    },
+                    onDismiss = {},
+                    onSelect = { selected = it }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Bank A").assertExists()
+        composeRule.onNodeWithText("Wallet B").assertExists()
+        composeRule.onNodeWithText("Old Card").assertDoesNotExist()
+        composeRule.onNodeWithText("Vendor One").assertExists()
+        composeRule.onNodeWithText("Vendor Two").assertDoesNotExist()
+        composeRule.onNodeWithText("Vendor Three").assertDoesNotExist()
+
+        // Toggle Archived (1) chip
+        composeRule.onNodeWithText("Archived (1)").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Hide Archived").assertExists()
+        composeRule.onNodeWithText("Old Card").assertExists()
+        composeRule.onNodeWithText("Vendor Two").assertExists()
+
+        // Toggle Include Linked chip and select already-linked row
+        composeRule.onNodeWithText("Include Linked").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Vendor Three").assertExists().performClick()
+
+        assertThat(selected?.id).isEqualTo(linkedTx.id)
+    }
+
+    @Test
+    fun upcomingTab_rendersSuggestionsAndVariableWithoutEstimate_andTriggersActions() {
+        val nowMillis = System.currentTimeMillis()
+        val overdueCommitment = RecurringCommitment(
+            id = 1L,
+            name = "Overdue Fixed",
+            type = RecurringType.SUBSCRIPTION,
+            cycle = RecurringCycle.MONTHLY,
+            amountMode = AmountMode.FIXED,
+            amount = 50_000L,
+            nextDueDate = nowMillis - 86_400_000L
+        )
+        val variableCommitment = RecurringCommitment(
+            id = 2L,
+            name = "Variable Bill",
+            type = RecurringType.BILL,
+            cycle = RecurringCycle.MONTHLY,
+            amountMode = AmountMode.VARIABLE,
+            amount = 0L,
+            nextDueDate = nowMillis
+        )
+        val suggestion = SuggestedTransactionMatch(
+            commitmentId = 2L,
+            commitmentName = "Variable Bill",
+            commitmentType = RecurringType.BILL,
+            transactionId = 501L,
+            transactionDateMillis = nowMillis,
+            transactionAmount = 31_200L,
+            payeeName = "Utility Co"
+        )
+
+        var linkedMatch: SuggestedTransactionMatch? = null
+        var dismissedMatch: SuggestedTransactionMatch? = null
+        var paidTarget: RecurringCommitment? = null
+
+        val uiState = UpcomingMonthUiState(
+            month = YearMonth.now(),
+            isCurrentMonth = true,
+            summary = MonthlyRunwaySummary(
+                paidTotal = 0L,
+                remainingFixedTotal = 50_000L,
+                overdueCount = 1,
+                dueCount = 1,
+                paidCount = 0
+            ),
+            overdue = listOf(
+                UpcomingRow.RecurringRow(
+                    commitment = overdueCommitment,
+                    dueDate = nowMillis - 86_400_000L,
+                    amount = 50_000L,
+                    isEstimated = false,
+                    status = UpcomingStatus.OVERDUE
+                )
+            ),
+            dueThisMonth = listOf(
+                UpcomingRow.RecurringRow(
+                    commitment = variableCommitment,
+                    dueDate = nowMillis,
+                    amount = 0L,
+                    isEstimated = false,
+                    status = UpcomingStatus.DUE
+                )
+            )
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                CommitmentsUpcomingTab(
+                    state = uiState,
+                    suggestedMatches = listOf(suggestion),
+                    onPreviousMonth = {},
+                    onNextMonth = {},
+                    onResetMonth = {},
+                    onPayRecurring = { paidTarget = it },
+                    onOpenCommitment = {},
+                    onPayLoanEmi = { _, _ -> },
+                    onOpenLoan = {},
+                    onConfirmSuggestion = { linkedMatch = it },
+                    onDismissSuggestion = { dismissedMatch = it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Suggested Matches").assertExists()
+        composeRule.onNodeWithText("Overdue").assertExists()
+        composeRule.onNodeWithText("Due This Month").assertExists()
+        composeRule.onNodeWithText("Overdue Fixed").assertExists()
+        composeRule.onNodeWithText("Variable").assertExists()
+
+        composeRule.onNodeWithText("Link").performClick()
+        assertThat(linkedMatch?.transactionId).isEqualTo(501L)
+
+        composeRule.onNodeWithContentDescription("Dismiss suggestion").performClick()
+        assertThat(dismissedMatch?.transactionId).isEqualTo(501L)
+
+        // Tap Pay on the overdue row (first Pay button)
+        composeRule.onAllNodes(androidx.compose.ui.test.hasText("Pay"))[0].performClick()
+        assertThat(paidTarget?.id).isEqualTo(overdueCommitment.id)
+    }
+
+    @Test
+    fun allTab_filtersByChipAndTogglesArchived() {
+        val activeBill = RecurringCommitment(
+            id = 1L,
+            name = "Active Bill",
+            type = RecurringType.BILL,
+            status = CommitmentStatus.ACTIVE,
+            amountMode = AmountMode.VARIABLE
+        )
+        val activeSub = RecurringCommitment(
+            id = 2L,
+            name = "Active Streaming",
+            type = RecurringType.SUBSCRIPTION,
+            status = CommitmentStatus.ACTIVE,
+            amountMode = AmountMode.FIXED,
+            amount = 29_900L
+        )
+        val cancelledIns = RecurringCommitment(
+            id = 3L,
+            name = "Cancelled Policy",
+            type = RecurringType.INSURANCE,
+            status = CommitmentStatus.CANCELLED,
+            amountMode = AmountMode.FIXED,
+            amount = 100_000L
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                CommitmentsAllTab(
+                    commitments = listOf(activeBill, activeSub, cancelledIns),
+                    activeLoansWithProgress = emptyList(),
+                    allLoans = emptyList(),
+                    onOpenCommitment = {},
+                    onOpenLoan = {},
+                    onPayLoanEmi = { _, _ -> },
+                    onAddCommitment = {}
+                )
+            }
+        }
+
+        // Default shows active items, hides cancelled until Archived chip toggled
+        composeRule.onNodeWithText("Active Bill").assertExists()
+        composeRule.onNodeWithText("Active Streaming").assertExists()
+        composeRule.onNodeWithText("Cancelled Policy").assertDoesNotExist()
+        composeRule.onNodeWithText("Insurance").assertDoesNotExist()
+
+        // Filter by Subscriptions
+        composeRule.onNodeWithText("Subscriptions").performClick()
+        composeRule.onNodeWithText("Active Streaming").assertExists()
+        composeRule.onNodeWithText("Active Bill").assertDoesNotExist()
+
+        // Reset to All and toggle Archived (1)
+        composeRule.onNodeWithText("All").performClick()
+        composeRule.onNodeWithText("Archived (1)").performClick()
+        composeRule.onNodeWithText("Showing Archived (1)").assertExists()
+        composeRule.onNodeWithText("Insurance").assertExists()
+        composeRule.onNodeWithText("Cancelled Policy").assertExists()
+    }
+}
