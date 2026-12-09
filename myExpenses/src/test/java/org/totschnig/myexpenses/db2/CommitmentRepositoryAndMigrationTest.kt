@@ -46,10 +46,6 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
         account1 = insertAccount("Primary Account", openingBalance = 100_000L)
         account2 = insertAccount("Secondary Account", openingBalance = 100_000L)
         archivedAccount = insertAccount("Archived Account", openingBalance = 50_000L)
-
-        provider.openHelperForTest.writableDatabase.execSQL(
-            "UPDATE $TABLE_ACCOUNTS SET $KEY_SEALED = 1 WHERE $KEY_ROWID = $archivedAccount"
-        )
     }
 
     @Test
@@ -203,6 +199,10 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
             date = nowLocal,
             comment = "Archived receipt"
         ).id
+        // Seal after inserting historical transaction (sealed trigger forbids inserting new txns)
+        provider.openHelperForTest.writableDatabase.execSQL(
+            "UPDATE $TABLE_ACCOUNTS SET $KEY_SEALED = 1 WHERE $KEY_ROWID = $archivedAccount"
+        )
 
         repositoryCommitment.linkExistingTransaction(
             commitmentId = commitmentId,
@@ -479,13 +479,15 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
         val oldPolicyPayments = runBlocking { repositoryCommitment.observePaymentsForCommitment(oldPolicy.id).first() }
         assertThat(oldPolicyPayments).isEmpty()
 
-        // Two flat variable commitments created for the two meters (amount sanitized to 0)
+        // Two flat variable commitments created for the two meters (no estimated display amount)
         val meterOne = migrated.first { it.referenceNumber == "MTR-111" }
         val meterTwo = migrated.first { it.referenceNumber == "MTR-222" }
         assertThat(meterOne.amountMode).isEqualTo(AmountMode.VARIABLE)
         assertThat(meterTwo.amountMode).isEqualTo(AmountMode.VARIABLE)
-        assertThat(meterOne.amount).isEqualTo(0L)
-        assertThat(meterTwo.amount).isEqualTo(0L)
+        assertThat(meterOne.displayAmount).isEqualTo(0L)
+        assertThat(meterOne.isEstimatedAmount).isFalse()
+        assertThat(meterTwo.displayAmount).isEqualTo(0L)
+        assertThat(meterTwo.isEstimatedAmount).isFalse()
 
         // Two unassigned PAID payments distributed across the two meters rather than colliding on one
         val m1Payments = runBlocking { repositoryCommitment.observePaymentsForCommitment(meterOne.id).first() }
