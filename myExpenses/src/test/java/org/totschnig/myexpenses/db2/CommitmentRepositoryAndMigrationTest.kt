@@ -53,7 +53,8 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
     }
 
     @Test
-    fun variableCommitment_keepsZeroAmountAndNoEstimateAfterPayment() = runBlocking {
+    fun variableCommitment_keepsZeroAmountAndNoEstimateAfterPayment() {
+        runBlocking {
         val zone = ZoneId.of("UTC")
         val initialDue = LocalDate.now(zone).withDayOfMonth(5)
             .atStartOfDay(zone).toInstant().toEpochMilli()
@@ -101,10 +102,12 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
         assertThat(payments.first().status).isEqualTo(PaymentRecordStatus.PAID)
         assertThat(payments.first().amount).isEqualTo(32_500L)
         assertThat(payments.first().transactionId).isEqualTo(createdTxId)
+        }
     }
 
     @Test
-    fun fixedCommitment_recordSkipAndUndoLifecycle() = runBlocking {
+    fun fixedCommitment_recordSkipAndUndoLifecycle() {
+        runBlocking {
         val zone = ZoneId.of("UTC")
         val initialDue = LocalDate.of(2026, 6, 10)
             .atStartOfDay(zone).toInstant().toEpochMilli()
@@ -159,10 +162,12 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
         // Undoing payment unlinks commitment log but preserves user's underlying transaction
         assertThat(repository.loadTransaction(txId).data.amount).isEqualTo(-99_900L)
         assertThat(repositoryCommitment.getLinkedCommitmentForTransaction(txId)).isNull()
+        }
     }
 
     @Test
-    fun getCandidateTransactions_filtersArchivedAndLinkedAcrossAccounts() = runBlocking {
+    fun getCandidateTransactions_filtersArchivedAndLinkedAcrossAccounts() {
+        runBlocking {
         val nowLocal = LocalDateTime.now().minusDays(2)
         val nowMillis = System.currentTimeMillis()
 
@@ -220,10 +225,12 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
 
         val searchByAmount = repositoryCommitment.getCandidateTransactions(searchQuery = "571.5")
         assertThat(searchByAmount.map { it.id }).containsExactly(unlinkedOtherAccTxId)
+        }
     }
 
     @Test
-    fun linkExistingTransaction_reassignsCommitmentAndPopulatesTransactionProjection() = runBlocking {
+    fun linkExistingTransaction_reassignsCommitmentAndPopulatesTransactionProjection() {
+        runBlocking {
         val nowLocal = LocalDateTime.now().minusDays(1)
         val nowMillis = System.currentTimeMillis()
 
@@ -271,10 +278,12 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
         repositoryCommitment.unlinkTransactionFromAllCommitments(txId)
         assertThat(repositoryCommitment.getLinkedCommitmentForTransaction(txId)).isNull()
         assertThat(queryTransactionCommitmentName(txId)).isNull()
+        }
     }
 
     @Test
-    fun suggestedMatches_matchesPayeeAndReferenceNumber_andRespectsDismiss() = runBlocking {
+    fun suggestedMatches_matchesPayeeAndReferenceNumber_andRespectsDismiss() {
+        runBlocking {
         val nowLocal = LocalDateTime.now().minusDays(3)
         val nowMillis = System.currentTimeMillis()
         val payeeId = repository.requireParty("Vendor Alpha")
@@ -347,6 +356,7 @@ class CommitmentRepositoryAndMigrationTest : BaseTestWithRepository() {
         repositoryCommitment.dismissSuggestion(cByRef, txRef)
         val afterDismiss = repositoryCommitment.observeSuggestedMatches(lookbackDays = 30).first()
         assertThat(afterDismiss.none { it.commitmentId == cByRef && it.transactionId == txRef }).isTrue()
+        }
     }
 
     @Test
