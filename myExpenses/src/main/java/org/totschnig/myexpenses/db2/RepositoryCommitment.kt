@@ -43,6 +43,7 @@ import org.totschnig.myexpenses.provider.KEY_PAID_DATE
 import org.totschnig.myexpenses.provider.KEY_PARENTID
 import org.totschnig.myexpenses.provider.KEY_PAYEEID
 import org.totschnig.myexpenses.provider.KEY_PAYEE_NAME
+import org.totschnig.myexpenses.provider.KEY_REFERENCE_NUMBER
 import org.totschnig.myexpenses.provider.KEY_ROWID
 import org.totschnig.myexpenses.provider.KEY_SEALED
 import org.totschnig.myexpenses.provider.KEY_STATUS
@@ -499,6 +500,35 @@ class RepositoryCommitment @Inject constructor(
         }
     }
 
+    suspend fun getLinkedCommitmentForTransaction(transactionId: Long): Pair<Long, String>? = withContext(coroutineDispatcher) {
+        val db = openHelper.readableDatabase
+        CommitmentMigrationHelper.ensureTablesAndMigrate(db)
+        db.query(
+            """
+            SELECT rc.$KEY_ROWID, rc.name
+            FROM $TABLE_RECURRING_PAYMENTS rp
+            JOIN $TABLE_RECURRING_COMMITMENTS rc ON rp.$KEY_COMMITMENT_ID = rc.$KEY_ROWID
+            WHERE rp.$KEY_TRANSACTION_ID = ?
+            LIMIT 1
+            """.trimIndent(),
+            arrayOf(transactionId.toString())
+        ).use { c ->
+            if (c.moveToFirst()) c.getLong(0) to c.getString(1) else null
+        }
+    }
+
+    suspend fun unlinkTransactionFromAllCommitments(transactionId: Long) = withContext(coroutineDispatcher) {
+        val db = openHelper.readableDatabase
+        CommitmentMigrationHelper.ensureTablesAndMigrate(db)
+        val paymentIds = db.query(
+            "SELECT $KEY_ROWID FROM $TABLE_RECURRING_PAYMENTS WHERE $KEY_TRANSACTION_ID = ?",
+            arrayOf(transactionId.toString())
+        ).useAndMapToList { it.getLong(0) }
+        for (pid in paymentIds) {
+            undoPayment(pid)
+        }
+    }
+
     // ==================== NON-MUTATING 1-TAP SUGGESTIONS & PICKER ====================
 
     /**
@@ -787,7 +817,8 @@ class RepositoryCommitment @Inject constructor(
         val cutoffSeconds = (System.currentTimeMillis() - lookbackDays.toLong() * 86_400_000L) / 1000L
 
         val commitments = loadAllCommitmentsInternal().filter {
-            it.status == CommitmentStatus.ACTIVE && (it.payeeId != null || it.categoryId != null)
+            it.status == CommitmentStatus.ACTIVE &&
+                (it.payeeId != null || it.categoryId != null || !it.referenceNumber.isNullOrBlank())
         }
         if (commitments.isEmpty()) return emptyList()
 
@@ -807,17 +838,27 @@ class RepositoryCommitment @Inject constructor(
             )
             val args = mutableListOf(minSeconds.toString(), c.id.toString())
 
+            val matchConditions = mutableListOf<String>()
+            val ref = c.referenceNumber?.trim()?.takeIf { it.length >= 3 }
+            if (ref != null) {
+                val likeRef = "%${ref.lowercase()}%"
+                matchConditions.add("(LOWER(COALESCE(t.$KEY_COMMENT, '')) LIKE ? OR LOWER(COALESCE(t.$KEY_REFERENCE_NUMBER, '')) LIKE ?)")
+                args.add(likeRef)
+                args.add(likeRef)
+            }
             if (c.payeeId != null && c.categoryId != null) {
-                where.add("t.$KEY_PAYEEID = ? AND t.$KEY_CATID = ?")
+                matchConditions.add("(t.$KEY_PAYEEID = ? AND t.$KEY_CATID = ?)")
                 args.add(c.payeeId.toString())
                 args.add(c.categoryId.toString())
             } else if (c.payeeId != null) {
-                where.add("t.$KEY_PAYEEID = ?")
+                matchConditions.add("t.$KEY_PAYEEID = ?")
                 args.add(c.payeeId.toString())
             } else if (c.categoryId != null) {
-                where.add("t.$KEY_CATID = ?")
+                matchConditions.add("t.$KEY_CATID = ?")
                 args.add(c.categoryId.toString())
             }
+            if (matchConditions.isEmpty()) continue
+            where.add("(${matchConditions.joinToString(" OR ")})")
 
             val sql = """
                 SELECT t.$KEY_ROWID, t.$KEY_DATE, ABS(t.$KEY_AMOUNT),

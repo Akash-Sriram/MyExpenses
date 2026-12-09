@@ -97,6 +97,8 @@ data class TransactionEditData(
     val attachments: List<Uri> = emptyList(),
     val eventId: Long? = null,
     val eventName: String? = null,
+    val commitmentId: Long? = null,
+    val commitmentName: String? = null,
     val awaitingRefund: Boolean = false,
     val linkedRefundClaimId: Long? = null,
     val refundStatus: String? = null,

@@ -84,7 +84,9 @@ import androidx.compose.material.icons.filled.Payment
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.HourglassTop
+import org.totschnig.myexpenses.domain.commitment.RecurringCommitment
 import org.totschnig.myexpenses.viewmodel.data.TripEvent
 import org.totschnig.myexpenses.viewmodel.data.RefundClaim
 import org.totschnig.myexpenses.util.formatMoney
@@ -273,6 +275,7 @@ fun ExpenseEditScreen(
     accounts: List<Account>,
     availableMethods: List<PaymentMethod> = emptyList(),
     availableTrips: List<TripEvent> = emptyList(),
+    availableCommitments: List<RecurringCommitment> = emptyList(),
     pendingRefunds: List<RefundClaim> = emptyList(),
     quickCategories: List<QuickCategory> = emptyList(),
     allCategories: List<Category> = emptyList(),
@@ -496,6 +499,12 @@ fun ExpenseEditScreen(
     var selectedEventName by rememberSaveable {
         mutableStateOf(initialData?.eventName)
     }
+    var selectedCommitmentId by rememberSaveable {
+        mutableStateOf(initialData?.commitmentId)
+    }
+    var selectedCommitmentName by rememberSaveable {
+        mutableStateOf(initialData?.commitmentName)
+    }
     var awaitingRefund by rememberSaveable {
         mutableStateOf(initialData?.awaitingRefund ?: false)
     }
@@ -512,6 +521,7 @@ fun ExpenseEditScreen(
         mutableStateOf(initialData?.linkedClaimPayeeName)
     }
     var showTripDialog by remember { mutableStateOf(false) }
+    var showCommitmentDialog by remember { mutableStateOf(false) }
     var showRefundLinkDialog by remember { mutableStateOf(false) }
     var showAttachmentSourceDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -603,6 +613,8 @@ fun ExpenseEditScreen(
             pictureUri = initialData.pictureUri ?: initialData.allAttachments.firstOrNull()
             selectedEventId = initialData.eventId
             selectedEventName = initialData.eventName
+            selectedCommitmentId = initialData.commitmentId
+            selectedCommitmentName = initialData.commitmentName
             awaitingRefund = initialData.awaitingRefund
             linkedRefundClaimId = initialData.linkedRefundClaimId
             refundStatus = initialData.refundStatus
@@ -640,7 +652,8 @@ fun ExpenseEditScreen(
 
     val isDirty = remember(
         amount, payeeText, comment, referenceNumber, upiId,
-        selectedCategoryId, selectedTags, attachments, selectedType, selectedAccountId, transferAccountId
+        selectedCategoryId, selectedTags, attachments, selectedType, selectedAccountId, transferAccountId,
+        selectedEventId, selectedCommitmentId
     ) {
         val initialAmt = initialData?.amount?.amountMajor?.abs() ?: BigDecimal.ZERO
         val currentTagIds = selectedTags.map { it.id }.toSet()
@@ -656,6 +669,8 @@ fun ExpenseEditScreen(
         (selectedCategoryId != initialData?.categoryId) ||
         (currentTagIds != initialTagIds) ||
         (currentAttachmentUris != initialAttachmentUris) ||
+        (selectedEventId != initialData?.eventId) ||
+        (selectedCommitmentId != initialData?.commitmentId) ||
         (initialData != null && selectedAccountId != initialData.accountId)
     }
 
@@ -711,6 +726,8 @@ fun ExpenseEditScreen(
             attachments = attachments,
             eventId = selectedEventId,
             eventName = selectedEventName,
+            commitmentId = if (selectedType == TransactionTypeOption.EXPENSE) selectedCommitmentId else null,
+            commitmentName = if (selectedType == TransactionTypeOption.EXPENSE) selectedCommitmentName else null,
             awaitingRefund = awaitingRefund,
             linkedRefundClaimId = if (selectedType == TransactionTypeOption.INCOME) linkedRefundClaimId else null,
             refundStatus = refundStatus,
@@ -813,6 +830,95 @@ fun ExpenseEditScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showTripDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+
+    if (showCommitmentDialog) {
+        var commitmentQuery by remember { mutableStateOf("") }
+        val filteredCommitments = availableCommitments.filter { c ->
+            val q = commitmentQuery.trim()
+            q.isEmpty() ||
+                c.name.contains(q, ignoreCase = true) ||
+                c.type.label.contains(q, ignoreCase = true) ||
+                (c.referenceNumber?.contains(q, ignoreCase = true) == true)
+        }
+        AlertDialog(
+            onDismissRequest = { showCommitmentDialog = false },
+            title = { Text("Link to Commitment", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (availableCommitments.isEmpty()) {
+                        Text(
+                            text = "No active commitments found. Add one from the Commitments tab.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = commitmentQuery,
+                            onValueChange = { commitmentQuery = it },
+                            placeholder = { Text("Search bill, sub, meter #…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 320.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            filteredCommitments.forEach { commitment ->
+                                val isSelected = commitment.id == selectedCommitmentId
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedCommitmentId = commitment.id
+                                            selectedCommitmentName = commitment.name
+                                            showCommitmentDialog = false
+                                        },
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+                                    ),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    ) {
+                                        Text(
+                                            text = commitment.name,
+                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = buildList {
+                                                add(commitment.type.label)
+                                                add(commitment.cycleLabel)
+                                                commitment.referenceNumber?.takeIf { it.isNotBlank() }?.let { add("#$it") }
+                                            }.joinToString(" • "),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCommitmentDialog = false }) {
                     Text("Close")
                 }
             }
@@ -2094,6 +2200,59 @@ fun ExpenseEditScreen(
                                     shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier.height(28.dp)
                                 )
+                            }
+
+                            // Commitment Link Chip (for expenses)
+                            if (selectedType == TransactionTypeOption.EXPENSE) {
+                                val commSelectedBg = if (isDarkTheme) Color(0xFF281D42) else Color(0xFFEDE7F6)
+                                val commSelectedFg = if (isDarkTheme) Color(0xFFB39DDB) else Color(0xFF4527A0)
+                                if (selectedCommitmentId != null) {
+                                    InputChip(
+                                        selected = true,
+                                        onClick = {
+                                            selectedCommitmentId = null
+                                            selectedCommitmentName = null
+                                        },
+                                        label = {
+                                            Text(
+                                                text = "🔁 ${selectedCommitmentName ?: "Commitment"}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        trailingIcon = {
+                                            Icon(
+                                                Icons.Default.Close,
+                                                contentDescription = "Unlink commitment",
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        },
+                                        colors = InputChipDefaults.inputChipColors(
+                                            selectedContainerColor = commSelectedBg,
+                                            selectedLabelColor = commSelectedFg,
+                                            selectedTrailingIconColor = commSelectedFg
+                                        ),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.height(28.dp)
+                                    )
+                                } else {
+                                    InputChip(
+                                        selected = false,
+                                        onClick = { showCommitmentDialog = true },
+                                        label = { Text("🔁 Link Commitment", style = MaterialTheme.typography.labelSmall) },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.Repeat,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(12.dp),
+                                                tint = commSelectedFg
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.height(28.dp)
+                                    )
+                                }
                             }
 
                             // Optional on-demand Reference Number trigger for Cash / None

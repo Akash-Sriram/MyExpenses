@@ -77,6 +77,9 @@ import android.content.ContentUris
 import org.totschnig.myexpenses.viewmodel.data.PaymentMethod
 import org.totschnig.myexpenses.viewmodel.data.RefundClaim
 import org.totschnig.myexpenses.viewmodel.data.TripEvent
+import org.totschnig.myexpenses.domain.commitment.CommitmentStatus
+import org.totschnig.myexpenses.domain.commitment.RecurringCommitment
+import java.time.ZoneId
 import org.totschnig.myexpenses.provider.KEY_DEBIT_TX_ID
 import org.totschnig.myexpenses.provider.KEY_CREDIT_TX_ID
 import org.totschnig.myexpenses.provider.KEY_EXPECTED_AMOUNT
@@ -908,11 +911,15 @@ open class MyExpensesV2ViewModel(
                     }
                 }
 
+                val linkedCommitment = repositoryCommitment.getLinkedCommitmentForTransaction(transactionId)
+
                 _transactionToEdit.value = editData.copy(
                     pictureUri = picUri,
                     attachments = attachments,
                     eventId = eventId,
                     eventName = eventName,
+                    commitmentId = linkedCommitment?.first,
+                    commitmentName = linkedCommitment?.second,
                     awaitingRefund = awaitingRefund,
                     linkedRefundClaimId = linkedRefundClaimId,
                     refundStatus = refundStatus,
@@ -1115,6 +1122,10 @@ open class MyExpensesV2ViewModel(
             val effectiveData = data.copy(party = resolvedParty)
             val repoTx = mapTransaction(effectiveData)
             val effectiveAttachments = effectiveData.allAttachments
+            val previousCommitmentId = if (data.id != 0L) {
+                repositoryCommitment.getLinkedCommitmentForTransaction(data.id)?.first
+            } else null
+
             val txId = if (data.id != 0L) {
                 repository.updateTransaction(repoTx)
                 try {
@@ -1217,6 +1228,21 @@ open class MyExpensesV2ViewModel(
                     "$KEY_CREDIT_TX_ID = ?",
                     arrayOf(txId.toString())
                 )
+            }
+
+            if (effectiveData.type == FLAG_EXPENSE && effectiveData.commitmentId != null && effectiveData.commitmentId > 0L) {
+                if (effectiveData.commitmentId != previousCommitmentId) {
+                    val paidMillis = effectiveData.date.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    repositoryCommitment.linkExistingTransaction(
+                        commitmentId = effectiveData.commitmentId,
+                        transactionId = txId,
+                        amount = kotlin.math.abs(effectiveData.amount.amountMinor),
+                        paidDateMillis = paidMillis,
+                        advanceNextDue = true
+                    )
+                }
+            } else if (data.id != 0L && previousCommitmentId != null) {
+                repositoryCommitment.unlinkTransactionFromAllCommitments(txId)
             }
 
             contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null, 0)
@@ -1473,6 +1499,16 @@ open class MyExpensesV2ViewModel(
             .mapToList { cursor ->
                 TripEvent.fromCursor(cursor)
             }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyList()
+            )
+    }
+
+    val activeCommitments: StateFlow<List<RecurringCommitment>> by lazy {
+        repositoryCommitment.observeAllCommitments()
+            .map { list -> list.filter { it.status == CommitmentStatus.ACTIVE } }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5000),
