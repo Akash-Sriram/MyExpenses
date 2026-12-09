@@ -3,7 +3,9 @@ package org.totschnig.myexpenses.compose.commitments
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -137,14 +139,18 @@ class CommitmentsComposeTest {
 
         // Toggle Archived (1) chip
         composeRule.onNodeWithText("Archived (1)").performClick()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(hasText("Vendor Two")).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Hide Archived").assertExists()
         composeRule.onNodeWithText("Old Card").assertExists()
         composeRule.onNodeWithText("Vendor Two").assertExists()
 
         // Toggle Include Linked chip and select already-linked row
         composeRule.onNodeWithText("Include Linked").performClick()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(hasText("Vendor Three")).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Vendor Three").assertExists().performClick()
 
         assertThat(selected?.id).isEqualTo(linkedTx.id)
@@ -233,9 +239,9 @@ class CommitmentsComposeTest {
             }
         }
 
-        composeRule.onNodeWithText("Suggested Matches").assertExists()
-        composeRule.onNodeWithText("Overdue").assertExists()
-        composeRule.onNodeWithText("Due This Month").assertExists()
+        composeRule.onNodeWithText("Suggested Matches (1)").assertExists()
+        composeRule.onNodeWithText("Overdue (1)").assertExists()
+        composeRule.onNodeWithText("Due This Month (1)").assertExists()
         composeRule.onNodeWithText("Overdue Fixed").assertExists()
         composeRule.onNodeWithText("Variable").assertExists()
 
@@ -305,7 +311,8 @@ class CommitmentsComposeTest {
         composeRule.onNodeWithText("All").performClick()
         composeRule.onNodeWithText("Archived (1)").performClick()
         composeRule.onNodeWithText("Showing Archived (1)").assertExists()
-        composeRule.onNodeWithText("Insurance").assertExists()
+        // "Insurance" appears in both the filter chip and the card's type badge
+        composeRule.onAllNodes(hasText("Insurance")).onFirst().assertExists()
         composeRule.onNodeWithText("Cancelled Policy").assertExists()
     }
 }
