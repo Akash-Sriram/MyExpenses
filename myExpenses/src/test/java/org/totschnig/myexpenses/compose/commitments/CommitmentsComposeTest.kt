@@ -3,12 +3,15 @@ package org.totschnig.myexpenses.compose.commitments
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
@@ -137,17 +140,18 @@ class CommitmentsComposeTest {
         composeRule.onNodeWithText("Vendor Two").assertDoesNotExist()
         composeRule.onNodeWithText("Vendor Three").assertDoesNotExist()
 
-        // Toggle Archived (1) chip
-        composeRule.onNodeWithText("Archived (1)").performClick()
+        // Toggle Archived (1) chip (scroll horizontally inside AlertDialog chip row first)
+        composeRule.onNodeWithText("Archived (1)").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Hide Archived").assertExists()
+        composeRule.onNodeWithText("Old Card").performScrollTo().assertExists()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodes(hasText("Vendor Two")).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Hide Archived").assertExists()
-        composeRule.onNodeWithText("Old Card").assertExists()
         composeRule.onNodeWithText("Vendor Two").assertExists()
 
         // Toggle Include Linked chip and select already-linked row
-        composeRule.onNodeWithText("Include Linked").performClick()
+        composeRule.onNodeWithText("Include Linked").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodes(hasText("Vendor Three")).fetchSemanticsNodes().isNotEmpty()
         }
@@ -241,9 +245,7 @@ class CommitmentsComposeTest {
 
         composeRule.onNodeWithText("Suggested Matches (1)").assertExists()
         composeRule.onNodeWithText("Overdue (1)").assertExists()
-        composeRule.onNodeWithText("Due This Month (1)").assertExists()
         composeRule.onNodeWithText("Overdue Fixed").assertExists()
-        composeRule.onNodeWithText("Variable").assertExists()
 
         composeRule.onNodeWithText("Link").performClick()
         assertThat(linkedMatch?.transactionId).isEqualTo(501L)
@@ -251,9 +253,17 @@ class CommitmentsComposeTest {
         composeRule.onNodeWithContentDescription("Dismiss suggestion").performClick()
         assertThat(dismissedMatch?.transactionId).isEqualTo(501L)
 
-        // Tap Pay on the overdue row (first Pay button)
-        composeRule.onAllNodes(androidx.compose.ui.test.hasText("Pay"))[0].performClick()
+        // Tap Pay on the overdue row (first Pay button visible above fold)
+        composeRule.onAllNodes(hasText("Pay"))[0].performClick()
         assertThat(paidTarget?.id).isEqualTo(overdueCommitment.id)
+
+        // Scroll LazyColumn down to Due This Month section and verify Variable label (no "~₹")
+        composeRule.onNode(hasScrollToIndexAction())
+            .performScrollToNode(hasText("Due This Month (1)"))
+        composeRule.onNodeWithText("Due This Month (1)").assertExists()
+        composeRule.onNode(hasScrollToIndexAction())
+            .performScrollToNode(hasText("Variable"))
+        composeRule.onNodeWithText("Variable").assertExists()
     }
 
     @Test
