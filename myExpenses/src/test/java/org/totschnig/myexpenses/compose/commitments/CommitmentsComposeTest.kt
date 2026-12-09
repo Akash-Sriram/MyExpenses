@@ -146,15 +146,17 @@ class CommitmentsComposeTest {
         composeRule.onNodeWithText("Hide Archived").assertExists()
         composeRule.onNodeWithText("Old Card").performScrollTo().assertExists()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText("Vendor Two")).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodes(hasText("2 transactions", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Vendor Two"))
         composeRule.onNodeWithText("Vendor Two").assertExists()
 
         // Toggle Include Linked chip and select already-linked row
         composeRule.onNodeWithText("Include Linked").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(hasText("Vendor Three")).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodes(hasText("3 transactions", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Vendor Three"))
         composeRule.onNodeWithText("Vendor Three").assertExists().performClick()
 
         assertThat(selected?.id).isEqualTo(linkedTx.id)
