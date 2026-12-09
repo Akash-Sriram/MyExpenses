@@ -79,7 +79,6 @@ import org.totschnig.myexpenses.viewmodel.data.RefundClaim
 import org.totschnig.myexpenses.viewmodel.data.TripEvent
 import org.totschnig.myexpenses.domain.commitment.CommitmentStatus
 import org.totschnig.myexpenses.domain.commitment.RecurringCommitment
-import java.time.ZoneId
 import org.totschnig.myexpenses.provider.KEY_DEBIT_TX_ID
 import org.totschnig.myexpenses.provider.KEY_CREDIT_TX_ID
 import org.totschnig.myexpenses.provider.KEY_EXPECTED_AMOUNT
