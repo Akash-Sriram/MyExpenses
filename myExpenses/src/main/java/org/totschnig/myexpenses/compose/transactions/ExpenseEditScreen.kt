@@ -140,6 +140,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -171,8 +172,13 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.totschnig.myexpenses.R
+import org.totschnig.myexpenses.compose.reconcile.PdfPasswordDialog
+import org.totschnig.myexpenses.model.PREDEFINED_NAME_CCARD
+import org.totschnig.myexpenses.reconcile.BillPdfHelper
+import org.totschnig.myexpenses.reconcile.BillPdfResult
 import org.totschnig.myexpenses.activity.Action as ManageAction
 import org.totschnig.myexpenses.activity.ManageCategories
 import org.totschnig.myexpenses.compose.LocalColors
@@ -312,6 +318,7 @@ fun ExpenseEditScreen(
     }
 
     val selectedAccount = accounts.find { it.id == selectedAccountId } ?: accounts.firstOrNull()
+    val isCreditCardAccount = selectedAccount?.type?.name == PREDEFINED_NAME_CCARD
     val transferAccount = accounts.find { it.id == transferAccountId } ?: accounts.getOrNull(1)
     val currentCurrency = selectedAccount?.currency ?: CurrencyUnit("INR", "₹", 2)
 
@@ -526,6 +533,44 @@ fun ExpenseEditScreen(
     var showAttachmentSourceDialog by rememberSaveable { mutableStateOf(false) }
 
     var tempCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var pendingLockedPdfUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var pendingLockedPdfName by rememberSaveable { mutableStateOf("") }
+    var pendingLockedPdfError by rememberSaveable { mutableStateOf<String?>(null) }
+    val coroutineScope = rememberCoroutineScope()
+
+    val attachPdfWithOptionalPassword: (Uri, String?) -> Unit = { sourceUri, password ->
+        coroutineScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                BillPdfHelper.inspectAndUnlockPdf(context, sourceUri, password = password, saveUnlockedCopy = true)
+            }
+            when (res) {
+                is BillPdfResult.Success -> {
+                    val finalUri = if (res.wasEncrypted) res.unlockedUri else copyUriToAppStorage(context, sourceUri)
+                    attachments = attachments + finalUri
+                    pictureUri = attachments.firstOrNull()
+                    if (amount == BigDecimal.ZERO && res.summary.totalAmountDuePaise != null && res.summary.totalAmountDuePaise > 0L) {
+                        val frac = selectedAccount?.currency?.fractionDigits ?: 2
+                        val bd = BigDecimal.valueOf(res.summary.totalAmountDuePaise, frac)
+                        amount = bd
+                        amountText = bd.stripTrailingZeros().toPlainString()
+                    }
+                    pendingLockedPdfUri = null
+                    pendingLockedPdfError = null
+                }
+                is BillPdfResult.PasswordRequired -> {
+                    pendingLockedPdfUri = res.uri
+                    pendingLockedPdfName = res.fileName
+                    pendingLockedPdfError = res.errorMessage
+                }
+                is BillPdfResult.Error -> {
+                    val copied = withContext(Dispatchers.IO) { copyUriToAppStorage(context, sourceUri) }
+                    attachments = attachments + copied
+                    pictureUri = attachments.firstOrNull()
+                    pendingLockedPdfUri = null
+                }
+            }
+        }
+    }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetMultipleContents()
@@ -550,9 +595,18 @@ fun ExpenseEditScreen(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
-            val copiedUris = uris.map { copyUriToAppStorage(context, it) }
-            attachments = attachments + copiedUris
-            pictureUri = attachments.firstOrNull()
+            uris.forEach { pickedUri ->
+                val mime = context.contentResolver.getType(pickedUri) ?: ""
+                val isPdf = mime.equals("application/pdf", ignoreCase = true) ||
+                    (pickedUri.lastPathSegment?.endsWith(".pdf", ignoreCase = true) == true)
+                if (isPdf) {
+                    attachPdfWithOptionalPassword(pickedUri, null)
+                } else {
+                    val copied = copyUriToAppStorage(context, pickedUri)
+                    attachments = attachments + copied
+                    pictureUri = attachments.firstOrNull()
+                }
+            }
         }
     }
 
@@ -737,6 +791,20 @@ fun ExpenseEditScreen(
         )
 
         onSave(resultData)
+    }
+
+    if (pendingLockedPdfUri != null) {
+        PdfPasswordDialog(
+            fileName = pendingLockedPdfName.ifBlank { "statement.pdf" },
+            errorMessage = pendingLockedPdfError,
+            onUnlock = { pwd ->
+                pendingLockedPdfUri?.let { uri -> attachPdfWithOptionalPassword(uri, pwd) }
+            },
+            onDismiss = {
+                pendingLockedPdfUri = null
+                pendingLockedPdfError = null
+            }
+        )
     }
 
     if (showDiscardDialog) {
@@ -1429,7 +1497,11 @@ fun ExpenseEditScreen(
                                         .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
                                 ) {
                                     Text(
-                                        text = if (selectedType == TransactionTypeOption.INCOME) stringResource(R.string.payer) else stringResource(R.string.payee),
+                                        text = when {
+                                            selectedType == TransactionTypeOption.INCOME -> stringResource(R.string.payer)
+                                            isCreditCardAccount -> "Merchant / Payee"
+                                            else -> stringResource(R.string.payee)
+                                        },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1782,7 +1854,7 @@ fun ExpenseEditScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
 
-                    // Payment Method Row
+                    // Payment Method Row (hidden on Credit Card accounts to keep card spend entry clean)
                     val filteredMethods = remember(availableMethods, selectedAccount, selectedType) {
                         availableMethods.filter { method ->
                             val matchesAccount = selectedAccount == null || (
@@ -1805,7 +1877,8 @@ fun ExpenseEditScreen(
                     val currentMethod = availableMethods.find { it.id == selectedMethodId }
                     val methodLabel = currentMethod?.label ?: stringResource(R.string.none)
 
-                    Box(modifier = Modifier.fillMaxWidth()) {
+                    if (!isCreditCardAccount) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1904,6 +1977,7 @@ fun ExpenseEditScreen(
                             )
                         }
                     }
+                    }
 
                     val isUpiMethod = currentMethod?.icon == "mobile" ||
                         currentMethod?.label?.contains("UPI", ignoreCase = true) == true
@@ -1921,10 +1995,11 @@ fun ExpenseEditScreen(
                             currentMethod.label.contains("Debit", ignoreCase = true) ||
                             currentMethod.label.contains("Deposit", ignoreCase = true)
                         )
-                    val showUpiRow = selectedType != TransactionTypeOption.TRANSFER &&
+                    val showUpiRow = !isCreditCardAccount &&
+                        selectedType != TransactionTypeOption.TRANSFER &&
                         (isUpiMethod || upiId.isNotBlank())
                     val showReferenceRow = selectedType != TransactionTypeOption.TRANSFER &&
-                        (isElectronicOrNumberedMethod || referenceNumber.isNotBlank() || showManualReference)
+                        (referenceNumber.isNotBlank() || showManualReference || (!isCreditCardAccount && isElectronicOrNumberedMethod))
 
                     val upiBadgeTint = if (isDarkTheme) Color(0xFF4DB6AC) else Color(0xFF00796B)
                     val refBadgeTint = if (isDarkTheme) Color(0xFFBCAAA4) else Color(0xFF5D4037)
