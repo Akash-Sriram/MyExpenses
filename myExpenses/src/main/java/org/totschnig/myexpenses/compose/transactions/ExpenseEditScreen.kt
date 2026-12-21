@@ -520,12 +520,12 @@ fun ExpenseEditScreen(
     var linkedClaimPayeeName by rememberSaveable {
         mutableStateOf(initialData?.linkedClaimPayeeName)
     }
-    var showTripDialog by remember { mutableStateOf(false) }
-    var showCommitmentDialog by remember { mutableStateOf(false) }
-    var showRefundLinkDialog by remember { mutableStateOf(false) }
+    var showTripDialog by rememberSaveable { mutableStateOf(false) }
+    var showCommitmentDialog by rememberSaveable { mutableStateOf(false) }
+    var showRefundLinkDialog by rememberSaveable { mutableStateOf(false) }
     var showAttachmentSourceDialog by rememberSaveable { mutableStateOf(false) }
 
-    var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var tempCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetMultipleContents()
@@ -639,8 +639,8 @@ fun ExpenseEditScreen(
     }
 
     // Dialog & Picker States
-    var showDatePicker by remember { mutableStateOf(false) }
-    var showTimePicker by remember { mutableStateOf(false) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showTimePicker by rememberSaveable { mutableStateOf(false) }
     var showAccountMenu by remember { mutableStateOf(false) }
     var showTransferAccountMenu by remember { mutableStateOf(false) }
     var showMethodMenu by remember { mutableStateOf(false) }
@@ -2753,8 +2753,8 @@ fun CategoryPickerDialog(
     onDismissRequest: () -> Unit,
     onOpenManageCategories: () -> Unit
 ) {
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedTypeFilter by remember { mutableStateOf<Byte?>(currentType) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedTypeFilter by rememberSaveable { mutableStateOf<Byte?>(currentType) }
     val expandedIds = remember { mutableStateListOf<Long>() }
 
     val allFlat = remember(categories) {
