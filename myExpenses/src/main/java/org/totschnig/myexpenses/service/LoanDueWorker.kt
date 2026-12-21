@@ -12,6 +12,7 @@ import androidx.work.WorkerParameters
 import org.totschnig.myexpenses.MyApplication
 import org.totschnig.myexpenses.R
 import org.totschnig.myexpenses.activity.LoansActivity
+import org.totschnig.myexpenses.compose.commitments.formatCommitmentAmount
 import org.totschnig.myexpenses.util.NotificationBuilderWrapper
 import timber.log.Timber
 import java.time.LocalDate
@@ -230,8 +231,7 @@ class LoanDueWorker(
         notificationManager.notify(NOTIFICATION_SUMMARY_ID, notification.build())
     }
 
-    private fun formatRupees(minorUnits: Long): String =
-        if (minorUnits % 100L == 0L) "₹${minorUnits / 100L}" else "₹%.2f".format(minorUnits / 100.0)
+    private fun formatRupees(minorUnits: Long): String = formatCommitmentAmount(minorUnits)
 
     companion object {
         private const val WORK_NAME = "LoanDueWorker"

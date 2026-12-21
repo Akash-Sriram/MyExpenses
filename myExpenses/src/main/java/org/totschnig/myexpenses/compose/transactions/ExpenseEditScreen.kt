@@ -837,91 +837,15 @@ fun ExpenseEditScreen(
     }
 
     if (showCommitmentDialog) {
-        var commitmentQuery by remember { mutableStateOf("") }
-        val filteredCommitments = availableCommitments.filter { c ->
-            val q = commitmentQuery.trim()
-            q.isEmpty() ||
-                c.name.contains(q, ignoreCase = true) ||
-                c.type.label.contains(q, ignoreCase = true) ||
-                (c.referenceNumber?.contains(q, ignoreCase = true) == true)
-        }
-        AlertDialog(
-            onDismissRequest = { showCommitmentDialog = false },
-            title = { Text("Link to Commitment", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (availableCommitments.isEmpty()) {
-                        Text(
-                            text = "No active commitments found. Add one from the Commitments tab.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        OutlinedTextField(
-                            value = commitmentQuery,
-                            onValueChange = { commitmentQuery = it },
-                            placeholder = { Text("Search bill, sub, meter #…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 320.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            filteredCommitments.forEach { commitment ->
-                                val isSelected = commitment.id == selectedCommitmentId
-                                Card(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            selectedCommitmentId = commitment.id
-                                            selectedCommitmentName = commitment.name
-                                            showCommitmentDialog = false
-                                        },
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-                                    ),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                                    ) {
-                                        Text(
-                                            text = commitment.name,
-                                            fontWeight = FontWeight.SemiBold,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = buildList {
-                                                add(commitment.type.label)
-                                                add(commitment.cycleLabel)
-                                                commitment.referenceNumber?.takeIf { it.isNotBlank() }?.let { add("#$it") }
-                                            }.joinToString(" • "),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+        CommitmentPickerDialog(
+            commitments = availableCommitments,
+            selectedCommitmentId = selectedCommitmentId,
+            onSelect = { commitment ->
+                selectedCommitmentId = commitment.id
+                selectedCommitmentName = commitment.name
+                showCommitmentDialog = false
             },
-            confirmButton = {
-                TextButton(onClick = { showCommitmentDialog = false }) {
-                    Text("Close")
-                }
-            }
+            onDismiss = { showCommitmentDialog = false }
         )
     }
 

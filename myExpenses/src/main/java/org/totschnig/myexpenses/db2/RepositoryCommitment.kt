@@ -3,6 +3,7 @@ package org.totschnig.myexpenses.db2
 import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +83,19 @@ class RepositoryCommitment @Inject constructor(
     private val coroutineDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     private val _invalidation = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    @Volatile
+    private var migrationEnsured = false
+
+    private fun ensureReady(db: SupportSQLiteDatabase) {
+        if (!migrationEnsured) {
+            synchronized(this) {
+                if (!migrationEnsured) {
+                    CommitmentMigrationHelper.ensureTablesAndMigrate(db)
+                    migrationEnsured = true
+                }
+            }
+        }
+    }
 
     fun refresh() {
         _invalidation.tryEmit(Unit)
@@ -104,7 +118,7 @@ class RepositoryCommitment @Inject constructor(
 
     suspend fun getCommitmentById(id: Long): RecurringCommitment? = withContext(coroutineDispatcher) {
         val db = openHelper.readableDatabase
-        CommitmentMigrationHelper.ensureTablesAndMigrate(db)
+        ensureReady(db)
         db.query(
             "$COMMITMENT_SELECT_BASE WHERE c.$KEY_ROWID = ?",
             arrayOf(id.toString())
@@ -113,7 +127,7 @@ class RepositoryCommitment @Inject constructor(
 
     suspend fun saveCommitment(commitment: RecurringCommitment): Long = withContext(coroutineDispatcher) {
         val db = openHelper.writableDatabase
-        CommitmentMigrationHelper.ensureTablesAndMigrate(db)
+        ensureReady(db)
 
         val effectiveNextDue = if (
             commitment.status == CommitmentStatus.ACTIVE &&
@@ -237,7 +251,7 @@ class RepositoryCommitment @Inject constructor(
         .map {
             withContext(coroutineDispatcher) {
                 val db = openHelper.readableDatabase
-                CommitmentMigrationHelper.ensureTablesAndMigrate(db)
+                ensureReady(db)
                 db.query(
                     """
                     SELECT $KEY_ROWID, $KEY_COMMITMENT_ID, $KEY_DUE_DATE, $KEY_PAID_DATE,
@@ -257,7 +271,7 @@ class RepositoryCommitment @Inject constructor(
         .map {
             withContext(coroutineDispatcher) {
                 val db = openHelper.readableDatabase
-                CommitmentMigrationHelper.ensureTablesAndMigrate(db)
+                ensureReady(db)
                 db.query(
                     """
                     SELECT $KEY_ROWID, $KEY_COMMITMENT_ID, $KEY_DUE_DATE, $KEY_PAID_DATE,
@@ -502,7 +516,7 @@ class RepositoryCommitment @Inject constructor(
 
     suspend fun getLinkedCommitmentForTransaction(transactionId: Long): Pair<Long, String>? = withContext(coroutineDispatcher) {
         val db = openHelper.readableDatabase
-        CommitmentMigrationHelper.ensureTablesAndMigrate(db)
+        ensureReady(db)
         db.query(
             """
             SELECT rc.$KEY_ROWID, rc.name
@@ -519,7 +533,7 @@ class RepositoryCommitment @Inject constructor(
 
     suspend fun unlinkTransactionFromAllCommitments(transactionId: Long) = withContext(coroutineDispatcher) {
         val db = openHelper.readableDatabase
-        CommitmentMigrationHelper.ensureTablesAndMigrate(db)
+        ensureReady(db)
         val paymentIds = db.query(
             "SELECT $KEY_ROWID FROM $TABLE_RECURRING_PAYMENTS WHERE $KEY_TRANSACTION_ID = ?",
             arrayOf(transactionId.toString())
@@ -562,7 +576,7 @@ class RepositoryCommitment @Inject constructor(
         limit: Int = 120
     ): List<CandidateTransaction> = withContext(coroutineDispatcher) {
         val db = openHelper.readableDatabase
-        CommitmentMigrationHelper.ensureTablesAndMigrate(db)
+        ensureReady(db)
 
         val whereParts = mutableListOf(
             "t.$KEY_AMOUNT < 0",
@@ -602,7 +616,7 @@ class RepositoryCommitment @Inject constructor(
         val sql = """
             SELECT t.$KEY_ROWID, t.$KEY_DATE, ABS(t.$KEY_AMOUNT),
                    a.$KEY_LABEL, p.$KEY_PAYEE_NAME,
-                   CASE WHEN pcat.$KEY_LABEL IS NOT NULL THEN pcat.$KEY_LABEL || ' > ' || cat.$KEY_LABEL ELSE cat.$KEY_LABEL END,
+                   $CATEGORY_FULL_PATH_EXPR,
                    t.$KEY_COMMENT,
                    (SELECT rc.name FROM $TABLE_RECURRING_PAYMENTS rp2
                     JOIN $TABLE_RECURRING_COMMITMENTS rc ON rp2.$KEY_COMMITMENT_ID = rc.$KEY_ROWID
@@ -612,8 +626,7 @@ class RepositoryCommitment @Inject constructor(
             LEFT JOIN $TABLE_ACCOUNTS a ON t.$KEY_ACCOUNTID = a.$KEY_ROWID
             LEFT JOIN $TABLE_ACCOUNT_FLAGS af ON a.flag = af.$KEY_ROWID
             LEFT JOIN $TABLE_PAYEES p ON t.$KEY_PAYEEID = p.$KEY_ROWID
-            LEFT JOIN $TABLE_CATEGORIES cat ON t.$KEY_CATID = cat.$KEY_ROWID
-            LEFT JOIN $TABLE_CATEGORIES pcat ON cat.$KEY_PARENTID = pcat.$KEY_ROWID
+            $CATEGORY_JOINS_FROM_TX
             WHERE ${whereParts.joinToString(" AND ")}
             ORDER BY t.$KEY_DATE DESC
             LIMIT ?
@@ -804,7 +817,7 @@ class RepositoryCommitment @Inject constructor(
 
     private fun loadAllCommitmentsInternal(): List<RecurringCommitment> {
         val db = openHelper.readableDatabase
-        CommitmentMigrationHelper.ensureTablesAndMigrate(db)
+        ensureReady(db)
         return db.query(
             "$COMMITMENT_SELECT_BASE ORDER BY CASE WHEN c.$KEY_STATUS = 'ACTIVE' THEN 0 WHEN c.$KEY_STATUS = 'PAUSED' THEN 1 ELSE 2 END, COALESCE(c.next_due_date, 9223372036854775807) ASC, c.name COLLATE NOCASE ASC",
             emptyArray()
@@ -813,7 +826,7 @@ class RepositoryCommitment @Inject constructor(
 
     private fun findSuggestedMatchesInternal(lookbackDays: Int): List<SuggestedTransactionMatch> {
         val db = openHelper.readableDatabase
-        CommitmentMigrationHelper.ensureTablesAndMigrate(db)
+        ensureReady(db)
         val cutoffSeconds = (System.currentTimeMillis() - lookbackDays.toLong() * 86_400_000L) / 1000L
 
         val commitments = loadAllCommitmentsInternal().filter {
@@ -863,12 +876,11 @@ class RepositoryCommitment @Inject constructor(
             val sql = """
                 SELECT t.$KEY_ROWID, t.$KEY_DATE, ABS(t.$KEY_AMOUNT),
                        p.$KEY_PAYEE_NAME,
-                       CASE WHEN pcat.$KEY_LABEL IS NOT NULL THEN pcat.$KEY_LABEL || ' > ' || cat.$KEY_LABEL ELSE cat.$KEY_LABEL END,
+                       $CATEGORY_FULL_PATH_EXPR,
                        a.$KEY_LABEL, t.$KEY_COMMENT
                 FROM $TABLE_TRANSACTIONS t
                 LEFT JOIN $TABLE_PAYEES p ON t.$KEY_PAYEEID = p.$KEY_ROWID
-                LEFT JOIN $TABLE_CATEGORIES cat ON t.$KEY_CATID = cat.$KEY_ROWID
-                LEFT JOIN $TABLE_CATEGORIES pcat ON cat.$KEY_PARENTID = pcat.$KEY_ROWID
+                $CATEGORY_JOINS_FROM_TX
                 LEFT JOIN $TABLE_ACCOUNTS a ON t.$KEY_ACCOUNTID = a.$KEY_ROWID
                 WHERE ${where.joinToString(" AND ")}
                 ORDER BY t.$KEY_DATE DESC
@@ -938,13 +950,20 @@ class RepositoryCommitment @Inject constructor(
     )
 
     companion object {
+        private const val CATEGORY_FULL_PATH_EXPR =
+            "CASE WHEN pcat.$KEY_LABEL IS NOT NULL THEN pcat.$KEY_LABEL || ' > ' || cat.$KEY_LABEL ELSE cat.$KEY_LABEL END"
+        private const val CATEGORY_JOINS_FROM_TX = """
+            LEFT JOIN $TABLE_CATEGORIES cat ON t.$KEY_CATID = cat.$KEY_ROWID
+            LEFT JOIN $TABLE_CATEGORIES pcat ON cat.$KEY_PARENTID = pcat.$KEY_ROWID
+        """
+
         private val COMMITMENT_SELECT_BASE = """
             SELECT c.$KEY_ROWID, c.name, c.$KEY_COMMITMENT_TYPE, c.$KEY_STATUS, c.cycle,
                    c.custom_interval_days, c.amount_mode, c.$KEY_AMOUNT, c.next_due_date,
                    c.reference_number, c.$KEY_LINKED_ACCOUNT_ID, c.$KEY_CATID, c.$KEY_PAYEEID,
                    c.$KEY_AUTO_DEBIT, c.cancel_before_renewal, c.$KEY_NOTES, c.$KEY_CREATED_AT,
                    a.$KEY_LABEL AS account_label,
-                   CASE WHEN pcat.$KEY_LABEL IS NOT NULL THEN pcat.$KEY_LABEL || ' > ' || cat.$KEY_LABEL ELSE cat.$KEY_LABEL END AS category_label,
+                   $CATEGORY_FULL_PATH_EXPR AS category_label,
                    p.$KEY_PAYEE_NAME AS payee_name,
                    (SELECT rp.$KEY_PAID_DATE FROM $TABLE_RECURRING_PAYMENTS rp
                     WHERE rp.$KEY_COMMITMENT_ID = c.$KEY_ROWID AND rp.$KEY_STATUS = 'PAID'

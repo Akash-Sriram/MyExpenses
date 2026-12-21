@@ -224,18 +224,23 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
         contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null, 0)
     }
 
+    private inline fun <T> launchWithTxRefresh(
+        crossinline action: suspend () -> T,
+        crossinline onDone: (T) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val result = action()
+            notifyTransactionsChanged()
+            onDone(result)
+        }
+    }
+
     // ==================== RECURRING COMMITMENT ACTIONS ====================
 
     fun saveCommitment(
         commitment: RecurringCommitment,
         onComplete: (Long) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val id = repositoryCommitment.saveCommitment(commitment)
-            notifyTransactionsChanged()
-            onComplete(id)
-        }
-    }
+    ) = launchWithTxRefresh({ repositoryCommitment.saveCommitment(commitment) }, onComplete)
 
     fun updateCommitmentStatus(
         commitmentId: Long,
@@ -252,13 +257,7 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
     fun deleteCommitment(
         commitmentId: Long,
         onComplete: () -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            repositoryCommitment.deleteCommitment(commitmentId)
-            notifyTransactionsChanged()
-            onComplete()
-        }
-    }
+    ) = launchWithTxRefresh({ repositoryCommitment.deleteCommitment(commitmentId) }) { onComplete() }
 
     fun recordCommitmentPayment(
         commitmentId: Long,
@@ -268,20 +267,16 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
         accountId: Long? = null,
         notes: String? = null,
         onComplete: (Result<Long?>) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val result = repositoryCommitment.recordPayment(
-                commitmentId = commitmentId,
-                amount = amount,
-                paidDateMillis = paidDateMillis,
-                createTransaction = createTransaction,
-                accountId = accountId,
-                notes = notes
-            )
-            notifyTransactionsChanged()
-            onComplete(result)
-        }
-    }
+    ) = launchWithTxRefresh({
+        repositoryCommitment.recordPayment(
+            commitmentId = commitmentId,
+            amount = amount,
+            paidDateMillis = paidDateMillis,
+            createTransaction = createTransaction,
+            accountId = accountId,
+            notes = notes
+        )
+    }, onComplete)
 
     fun linkTransactionToCommitment(
         commitmentId: Long,
@@ -290,19 +285,15 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
         paidDateMillis: Long,
         advanceNextDue: Boolean = true,
         onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val result = repositoryCommitment.linkExistingTransaction(
-                commitmentId = commitmentId,
-                transactionId = transactionId,
-                amount = amount,
-                paidDateMillis = paidDateMillis,
-                advanceNextDue = advanceNextDue
-            )
-            notifyTransactionsChanged()
-            onComplete(result.isSuccess)
-        }
-    }
+    ) = launchWithTxRefresh({
+        repositoryCommitment.linkExistingTransaction(
+            commitmentId = commitmentId,
+            transactionId = transactionId,
+            amount = amount,
+            paidDateMillis = paidDateMillis,
+            advanceNextDue = advanceNextDue
+        ).isSuccess
+    }, onComplete)
 
     fun skipCommitmentCycle(
         commitmentId: Long,
@@ -317,13 +308,7 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
     fun undoCommitmentPayment(
         paymentId: Long,
         onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val result = repositoryCommitment.undoPayment(paymentId)
-            notifyTransactionsChanged()
-            onComplete(result.isSuccess)
-        }
-    }
+    ) = launchWithTxRefresh({ repositoryCommitment.undoPayment(paymentId).isSuccess }, onComplete)
 
     fun dismissSuggestion(commitmentId: Long, transactionId: Long) {
         viewModelScope.launch {
@@ -400,43 +385,31 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
         attachmentUri: Uri? = null,
         accountId: Long? = null,
         onComplete: () -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            repositoryLoan.markInstallmentPaid(
-                installmentId = installmentId,
-                paidDate = paidDate,
-                createTransaction = createTransaction,
-                attachmentUri = attachmentUri,
-                accountId = accountId
-            )
-            notifyTransactionsChanged()
-            onComplete()
-        }
-    }
+    ) = launchWithTxRefresh({
+        repositoryLoan.markInstallmentPaid(
+            installmentId = installmentId,
+            paidDate = paidDate,
+            createTransaction = createTransaction,
+            attachmentUri = attachmentUri,
+            accountId = accountId
+        )
+    }) { onComplete() }
 
     fun linkTransactionToInstallment(
         installmentId: Long,
         transactionId: Long,
         paidDate: Long,
         onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val res = repositoryLoan.linkTransactionToInstallment(installmentId, transactionId, paidDate)
-            notifyTransactionsChanged()
-            onComplete(res.isSuccess)
-        }
-    }
+    ) = launchWithTxRefresh({
+        repositoryLoan.linkTransactionToInstallment(installmentId, transactionId, paidDate).isSuccess
+    }, onComplete)
 
     fun unlinkTransactionFromInstallment(
         installmentId: Long,
         onComplete: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val res = repositoryLoan.unlinkTransactionFromInstallment(installmentId)
-            notifyTransactionsChanged()
-            onComplete(res.isSuccess)
-        }
-    }
+    ) = launchWithTxRefresh({
+        repositoryLoan.unlinkTransactionFromInstallment(installmentId).isSuccess
+    }, onComplete)
 
     fun closeLoan(loanId: Long, onComplete: () -> Unit = {}) {
         viewModelScope.launch {

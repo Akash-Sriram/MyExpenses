@@ -93,20 +93,29 @@ fun CommitmentsScreen(
     val selectedLoanWithInstallments by viewModel.selectedLoanWithInstallments.collectAsState()
     val selectedCommitmentPayments by viewModel.selectedCommitmentPayments.collectAsState()
 
-    // Sheet & dialog state
-    var showAddChooser by remember { mutableStateOf(false) }
-    var showAddLoanDialog by remember { mutableStateOf(false) }
-    var editingCommitment by remember { mutableStateOf<RecurringCommitment?>(null) }
-    var showAddCommitmentDialog by remember { mutableStateOf(false) }
+    // Sheet & dialog state (saveable IDs/flags survive rotation)
+    var showAddChooser by rememberSaveable { mutableStateOf(false) }
+    var showAddLoanDialog by rememberSaveable { mutableStateOf(false) }
+    var editingCommitmentId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showAddCommitmentDialog by rememberSaveable { mutableStateOf(false) }
 
-    var activeCommitmentDetailId by remember { mutableStateOf<Long?>(null) }
-    var payingCommitment by remember { mutableStateOf<RecurringCommitment?>(null) }
-    var linkingCommitment by remember { mutableStateOf<RecurringCommitment?>(null) }
+    var activeCommitmentDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var payingCommitmentId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var linkingCommitmentId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     var payingLoanInstallment by remember { mutableStateOf<Pair<Loan, EmiInstallment>?>(null) }
     var linkingLoanInstallment by remember { mutableStateOf<Pair<Loan, EmiInstallment>?>(null) }
 
     val activeDetailCommitment = activeCommitmentDetailId?.let { id ->
+        allCommitments.find { it.id == id }
+    }
+    val editingCommitment = editingCommitmentId?.let { id ->
+        allCommitments.find { it.id == id }
+    }
+    val payingCommitment = payingCommitmentId?.let { id ->
+        allCommitments.find { it.id == id }
+    }
+    val linkingCommitment = linkingCommitmentId?.let { id ->
         allCommitments.find { it.id == id }
     }
 
@@ -177,7 +186,7 @@ fun CommitmentsScreen(
                     onPreviousMonth = viewModel::previousMonth,
                     onNextMonth = viewModel::nextMonth,
                     onResetMonth = viewModel::resetToCurrentMonth,
-                    onPayRecurring = { payingCommitment = it },
+                    onPayRecurring = { payingCommitmentId = it.id },
                     onOpenCommitment = {
                         activeCommitmentDetailId = it.id
                         viewModel.selectCommitmentForHistory(it.id)
@@ -230,7 +239,7 @@ fun CommitmentsScreen(
                             .fillMaxWidth()
                             .clickable {
                                 showAddChooser = false
-                                editingCommitment = null
+                                editingCommitmentId = null
                                 showAddCommitmentDialog = true
                             }
                     ) {
@@ -294,13 +303,13 @@ fun CommitmentsScreen(
             payees = payees,
             onDismiss = {
                 showAddCommitmentDialog = false
-                editingCommitment = null
+                editingCommitmentId = null
             },
             onSave = { saved ->
-                val wasEdit = editingCommitment != null
+                val wasEdit = editingCommitmentId != null
                 viewModel.saveCommitment(saved) {
                     showAddCommitmentDialog = false
-                    editingCommitment = null
+                    editingCommitmentId = null
                     showMessage(if (wasEdit) "Commitment updated" else "Commitment added")
                 }
             }
@@ -341,15 +350,15 @@ fun CommitmentsScreen(
                 activeCommitmentDetailId = null
                 viewModel.selectCommitmentForHistory(null)
             },
-            onPay = { payingCommitment = commitment },
-            onLinkTransaction = { linkingCommitment = commitment },
+            onPay = { payingCommitmentId = commitment.id },
+            onLinkTransaction = { linkingCommitmentId = commitment.id },
             onSkipCycle = {
                 viewModel.skipCommitmentCycle(commitment.id) { ok ->
                     if (ok) showMessage("Skipped current cycle")
                 }
             },
             onEdit = {
-                editingCommitment = commitment
+                editingCommitmentId = commitment.id
                 showAddCommitmentDialog = true
             },
             onUpdateStatus = { newStatus ->
@@ -407,7 +416,7 @@ fun CommitmentsScreen(
             defaultAccountId = commitment.linkedAccountId,
             accounts = accounts,
             allowEditAmount = true,
-            onDismiss = { payingCommitment = null },
+            onDismiss = { payingCommitmentId = null },
             onConfirm = { amountPaise, paidDate, createTx, accId, notes ->
                 viewModel.recordCommitmentPayment(
                     commitmentId = commitment.id,
@@ -417,7 +426,7 @@ fun CommitmentsScreen(
                     accountId = accId,
                     notes = notes
                 ) { res ->
-                    payingCommitment = null
+                    payingCommitmentId = null
                     if (res.isSuccess) showMessage("Payment recorded for ${commitment.name}")
                 }
             }
@@ -461,7 +470,7 @@ fun CommitmentsScreen(
                     includeLinked = includeLinked
                 )
             },
-            onDismiss = { linkingCommitment = null },
+            onDismiss = { linkingCommitmentId = null },
             onSelect = { tx ->
                 viewModel.linkTransactionToCommitment(
                     commitmentId = commitment.id,
@@ -470,7 +479,7 @@ fun CommitmentsScreen(
                     paidDateMillis = tx.dateMillis,
                     advanceNextDue = true
                 ) { ok ->
-                    linkingCommitment = null
+                    linkingCommitmentId = null
                     if (ok) showMessage("Linked transaction to ${commitment.name}")
                 }
             }
