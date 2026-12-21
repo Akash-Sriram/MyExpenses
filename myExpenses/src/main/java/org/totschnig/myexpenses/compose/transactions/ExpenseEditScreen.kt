@@ -768,19 +768,20 @@ fun ExpenseEditScreen(
     }
 
     if (showTripDialog) {
+        val activeTripsOnly = availableTrips.filter { it.status == "ACTIVE" }
         AlertDialog(
             onDismissRequest = { showTripDialog = false },
             title = { Text("Link to Trip / Event", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (availableTrips.isEmpty()) {
+                    if (activeTripsOnly.isEmpty()) {
                         Text(
-                            text = "No trips configured yet. Create a trip from 'More Features & Tools -> Trips & Events'.",
+                            text = "No active trips found. Create or reopen a trip from 'More Features & Tools -> Trips & Events'.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
-                        availableTrips.forEach { trip ->
+                        activeTripsOnly.forEach { trip ->
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
