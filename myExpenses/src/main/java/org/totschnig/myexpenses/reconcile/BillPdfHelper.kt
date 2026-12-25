@@ -4,8 +4,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.pdf.LoadParams
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import com.google.android.gms.tasks.Tasks
@@ -144,7 +146,7 @@ object BillPdfHelper {
 
                 // Fallback to Page-1 OCR when summary amount is font-obfuscated (e.g. Coral `UYZ.AA`)
                 if (summary.totalAmountDuePaise == null || summary.dueDateMillis == null || summary.statementDateMillis == null) {
-                    val ocrSummary = runPage1OcrFallback(context, outputUri, zoneId, fileName)
+                    val ocrSummary = runPage1OcrFallback(context, outputUri, uri, usedPassword, zoneId, fileName)
                     if (ocrSummary != null) {
                         summary = summary.copy(
                             dueDateMillis = summary.dueDateMillis ?: ocrSummary.dueDateMillis,
@@ -173,14 +175,36 @@ object BillPdfHelper {
         }
     }
 
+    private fun openPdfRenderer(
+        context: Context,
+        decryptedUri: Uri,
+        originalUri: Uri,
+        password: String?
+    ): PdfRenderer? {
+        if (Build.VERSION.SDK_INT >= 35 && !password.isNullOrBlank()) {
+            try {
+                val pfd = context.contentResolver.openFileDescriptor(originalUri, "r")
+                if (pfd != null) {
+                    return PdfRenderer(pfd, LoadParams.Builder().setPassword(password).build())
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("BillPdfHelper", "API35 LoadParams PdfRenderer failed, trying decryptedUri", e)
+            }
+        }
+        val pfd = context.contentResolver.openFileDescriptor(decryptedUri, "r") ?: return null
+        return PdfRenderer(pfd)
+    }
+
     private fun runPage1OcrFallback(
         context: Context,
         pdfUri: Uri,
+        originalUri: Uri,
+        password: String?,
         zoneId: ZoneId,
         fileNameFallback: String
     ): ParsedBillSummary? = try {
-        context.contentResolver.openFileDescriptor(pdfUri, "r")?.use { pfd ->
-            PdfRenderer(pfd).use { renderer ->
+        openPdfRenderer(context, pdfUri, originalUri, password)?.use { renderer ->
+                android.util.Log.i("BillPdfHelper", "PdfRenderer opened pageCount=${renderer.pageCount}")
                 if (renderer.pageCount <= 0) return null
                 renderer.openPage(0).use { page ->
                     val scale = 3
@@ -295,10 +319,9 @@ object BillPdfHelper {
                         cardLast4 = flatSummary.cardLast4
                     )
                 }
-            }
         }
     } catch (e: Exception) {
-        Timber.w(e, "Page-1 OCR fallback failed")
+        android.util.Log.e("BillPdfHelper", "Page-1 OCR fallback failed", e)
         null
     }
 
