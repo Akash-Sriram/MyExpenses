@@ -1235,7 +1235,7 @@ open class MyExpensesV2ViewModel(
                 )
             }
 
-            if ((effectiveData.type == FLAG_EXPENSE || effectiveData.type == FLAG_TRANSFER) &&
+            if ((effectiveData.type == FLAG_EXPENSE || effectiveData.isTransfer) &&
                 effectiveData.commitmentId != null && effectiveData.commitmentId > 0L
             ) {
                 if (effectiveData.commitmentId != previousCommitmentId) {
@@ -1252,7 +1252,7 @@ open class MyExpensesV2ViewModel(
                 repositoryCommitment.unlinkTransactionFromAllCommitments(txId)
             }
 
-            if (effectiveData.type == FLAG_TRANSFER &&
+            if (effectiveData.isTransfer &&
                 effectiveData.ccStatementId != null && effectiveData.ccStatementId > 0L
             ) {
                 if (effectiveData.ccStatementId != previousCcStatementId) {

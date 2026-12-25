@@ -801,7 +801,10 @@ fun ExpenseEditScreen(
             refundStatus = refundStatus,
             refundAmount = refundAmount,
             linkedClaimPayeeName = linkedClaimPayeeName,
-            transferEditData = if (isTransfer) TransferEditData(transferAccountId = transferAccountId) else null
+            transferEditData = if (isTransfer) {
+                initialData?.transferEditData?.copy(transferAccountId = transferAccountId)
+                    ?: TransferEditData(transferAccountId = transferAccountId)
+            } else null
         )
 
         onSave(resultData)
