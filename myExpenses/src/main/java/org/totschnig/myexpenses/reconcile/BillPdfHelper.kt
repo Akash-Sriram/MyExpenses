@@ -246,7 +246,7 @@ object BillPdfHelper {
         RegexOption.IGNORE_CASE
     )
 
-    private val maskedCardRegex = Regex("""\b\d{4}[Xx*]{4,8}(\d{4})\b""")
+    private val maskedCardRegex = Regex("""\b\d{4}[\s-]*[Xx*]{4}(?:[\s-]*[Xx*]{4})?[\s-]*(\d{4})(?!\d)""")
 
     fun parseStatementSummary(
         rawText: String,
