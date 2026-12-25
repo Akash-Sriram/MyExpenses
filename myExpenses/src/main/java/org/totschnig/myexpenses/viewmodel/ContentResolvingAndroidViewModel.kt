@@ -258,12 +258,15 @@ open class ContentResolvingAndroidViewModel(application: Application) :
         }
 
 
+    protected open suspend fun onBeforeDeleteTransactions(ids: Set<Long>) {}
+
     open fun deleteTransactions(ids: LongArray, markAsVoid: Boolean = false) {
         viewModelScope.launch(context = coroutineContext()) {
             val allIds = ids.toMutableSet()
             ids.forEach { id ->
                 repository.findSiblingParentId(id)?.let { allIds.add(it) }
             }
+            onBeforeDeleteTransactions(allIds)
             var success = 0
             var failure = 0
             val idsToDelete = allIds.toList()

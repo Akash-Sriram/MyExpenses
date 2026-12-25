@@ -2714,6 +2714,13 @@ open class MyExpensesV2ViewModel(
             repositoryCreditCard.saveStatement(statement)
         }
 
+    override suspend fun onBeforeDeleteTransactions(ids: Set<Long>) {
+        ids.forEach { id ->
+            runCatching { repositoryCommitment.unlinkTransactionFromAllCommitments(id) }
+            runCatching { repositoryCreditCard.unlinkTransactionFromAllStatements(id) }
+        }
+    }
+
     suspend fun payCreditCardStatement(
         statementId: Long,
         fromAccountId: Long,
