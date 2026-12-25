@@ -216,7 +216,8 @@ class RepositoryCreditCard @Inject constructor(
         fromAccountId: Long,
         amount: Long,
         date: Long = System.currentTimeMillis(),
-        referenceNumber: String? = null
+        referenceNumber: String? = null,
+        attachmentUri: android.net.Uri? = null
     ): Result<Long> = withContext(coroutineDispatcher) {
         runCatching {
             require(creditCardAccountId != fromAccountId) { "Cannot settle credit card from itself" }
@@ -254,6 +255,11 @@ class RepositoryCreditCard @Inject constructor(
                     "$KEY_ROWID = ? OR $KEY_TRANSFER_PEER = ?",
                     arrayOf(transferResult.id.toString(), transferResult.id.toString())
                 )
+            }
+            if (attachmentUri != null) {
+                runCatching {
+                    repository.addAttachments(transferResult.id, listOf(attachmentUri))
+                }
             }
 
             // Reduce total due on credit card
@@ -371,7 +377,8 @@ class RepositoryCreditCard @Inject constructor(
         fromAccountId: Long,
         amount: Long,
         paidDateMillis: Long = System.currentTimeMillis(),
-        referenceNumber: String? = null
+        referenceNumber: String? = null,
+        attachmentUri: android.net.Uri? = null
     ): Result<Long> = withContext(coroutineDispatcher) {
         runCatching {
             val db = openHelper.writableDatabase
@@ -397,7 +404,8 @@ class RepositoryCreditCard @Inject constructor(
                 fromAccountId = fromAccountId,
                 amount = amount,
                 date = paidDateMillis,
-                referenceNumber = referenceNumber
+                referenceNumber = referenceNumber,
+                attachmentUri = attachmentUri
             ).getOrThrow()
 
             val update = ContentValues().apply {

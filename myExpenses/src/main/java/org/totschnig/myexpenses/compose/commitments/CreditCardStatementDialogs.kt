@@ -310,7 +310,7 @@ fun PayCreditCardBillDialog(
     accounts: List<AccountMinimal>,
     onDismiss: () -> Unit,
     onLinkExisting: (() -> Unit)? = null,
-    onConfirm: (fromAccountId: Long, amountPaise: Long, paidDateMillis: Long, referenceNumber: String?) -> Unit
+    onConfirm: (fromAccountId: Long, amountPaise: Long, paidDateMillis: Long, referenceNumber: String?, attachmentUri: Uri?) -> Unit
 ) {
     val paymentSources = accounts.filter { it.id != statement.accountId }
 
@@ -324,6 +324,7 @@ fun PayCreditCardBillDialog(
         mutableStateOf(if (paymentSources.size == 1) paymentSources.first().id else null)
     }
     var refNumberText by rememberSaveable(statement.id) { mutableStateOf("") }
+    var screenshotUri by rememberSaveable(statement.id) { mutableStateOf<Uri?>(null) }
     var screenshotStatus by rememberSaveable(statement.id) { mutableStateOf<String?>(null) }
     var showDatePicker by rememberSaveable(statement.id) { mutableStateOf(false) }
 
@@ -333,6 +334,7 @@ fun PayCreditCardBillDialog(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
+            screenshotUri = uri
             scope.launch {
                 val parsed = withContext(Dispatchers.IO) {
                     BillPdfHelper.inspectPaymentScreenshot(context, uri)
@@ -449,7 +451,8 @@ fun PayCreditCardBillDialog(
                             srcId,
                             parsedAmountPaise,
                             paidDateMillis,
-                            refNumberText.trim().takeIf { it.isNotBlank() }
+                            refNumberText.trim().takeIf { it.isNotBlank() },
+                            screenshotUri
                         )
                     }
                 }

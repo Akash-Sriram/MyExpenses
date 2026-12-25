@@ -529,6 +529,17 @@ class RestoreViewModel(application: Application) : ContentResolvingAndroidViewMo
                         org.totschnig.myexpenses.util.AttachmentHealHelper.clearCache()
                     }
 
+                    val backupDocsDir = File(workingDir, ZipUtils.STATEMENT_DOCS)
+                    if (backupDocsDir.isDirectory) {
+                        val destDocsDir = File(application.filesDir, "attachments").apply { mkdirs() }
+                        backupDocsDir.listFiles()?.filter { it.isFile }?.forEach { src ->
+                            val dst = File(destDocsDir, src.name)
+                            if (FileCopyUtils.copy(src, dst)) {
+                                restoredPicturesCount++
+                            }
+                        }
+                    }
+
                     restoreSyncState().takeIf { it.isNotEmpty() }?.let { publishProgress(it) }
                     updateTransferShortcut()
 

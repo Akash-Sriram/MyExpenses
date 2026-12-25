@@ -374,6 +374,7 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
         amount: Long,
         paidDateMillis: Long = System.currentTimeMillis(),
         referenceNumber: String? = null,
+        attachmentUri: android.net.Uri? = null,
         onComplete: (Boolean) -> Unit = {}
     ) = launchWithTxRefresh({
         repositoryCreditCard.payStatement(
@@ -381,7 +382,8 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
             fromAccountId = fromAccountId,
             amount = amount,
             paidDateMillis = paidDateMillis,
-            referenceNumber = referenceNumber
+            referenceNumber = referenceNumber,
+            attachmentUri = attachmentUri
         ).isSuccess
     }, onComplete)
 

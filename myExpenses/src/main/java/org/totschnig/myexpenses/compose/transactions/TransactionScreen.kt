@@ -853,12 +853,12 @@ fun TransactionScreen(
                     statement = unpaidStmt,
                     accounts = minimalAccounts,
                     onDismiss = { payCcAccountId = null },
-                    onConfirm = { fromAccountId, amountPaise, paidDateMillis, _ ->
+                    onConfirm = { fromAccountId, amountPaise, paidDateMillis, refNum, attachmentUri ->
                         coroutineScope.launch {
                             if (unpaidStmt.id > 0L) {
-                                viewModel.payCreditCardStatement(unpaidStmt.id, fromAccountId, amountPaise, paidDateMillis)
+                                viewModel.payCreditCardStatement(unpaidStmt.id, fromAccountId, amountPaise, paidDateMillis, refNum, attachmentUri)
                             } else {
-                                viewModel.settleCreditCardDue(targetAcc.id, fromAccountId, amountPaise, paidDateMillis)
+                                viewModel.settleCreditCardDue(targetAcc.id, fromAccountId, amountPaise, paidDateMillis, refNum, attachmentUri)
                             }
                             payCcAccountId = null
                         }

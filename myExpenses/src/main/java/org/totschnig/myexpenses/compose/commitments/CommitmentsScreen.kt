@@ -607,13 +607,14 @@ fun CommitmentsScreen(
                 payingCcStatementId = null
                 linkingCcStatementId = stmt.id
             },
-            onConfirm = { fromAccId, amountPaise, paidMillis, refNum ->
+            onConfirm = { fromAccId, amountPaise, paidMillis, refNum, attachmentUri ->
                 viewModel.payCreditCardStatement(
                     statementId = stmt.id,
                     fromAccountId = fromAccId,
                     amount = amountPaise,
                     paidDateMillis = paidMillis,
-                    referenceNumber = refNum
+                    referenceNumber = refNum,
+                    attachmentUri = attachmentUri
                 ) { ok ->
                     payingCcStatementId = null
                     if (ok) showMessage("Card bill paid via transfer")

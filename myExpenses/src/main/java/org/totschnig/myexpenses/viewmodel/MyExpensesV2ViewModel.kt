@@ -2718,18 +2718,22 @@ open class MyExpensesV2ViewModel(
         statementId: Long,
         fromAccountId: Long,
         amount: Long,
-        paidDateMillis: Long
+        paidDateMillis: Long,
+        referenceNumber: String? = null,
+        attachmentUri: android.net.Uri? = null
     ): Result<Long> = withContext(coroutineDispatcher) {
-        repositoryCreditCard.payStatement(statementId, fromAccountId, amount, paidDateMillis)
+        repositoryCreditCard.payStatement(statementId, fromAccountId, amount, paidDateMillis, referenceNumber, attachmentUri)
     }
 
     suspend fun settleCreditCardDue(
         creditCardAccountId: Long,
         fromAccountId: Long,
         amount: Long,
-        date: Long
+        date: Long,
+        referenceNumber: String? = null,
+        attachmentUri: android.net.Uri? = null
     ): Result<Long> = withContext(coroutineDispatcher) {
-        repositoryCreditCard.settleCreditCardDue(creditCardAccountId, fromAccountId, amount, date)
+        repositoryCreditCard.settleCreditCardDue(creditCardAccountId, fromAccountId, amount, date, referenceNumber, attachmentUri)
     }
 
     suspend fun loadTransactionsForReconcile(accountId: Long): List<Transaction2> = withContext(coroutineDispatcher) {

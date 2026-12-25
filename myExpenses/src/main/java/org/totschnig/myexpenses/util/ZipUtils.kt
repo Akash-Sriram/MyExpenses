@@ -29,6 +29,7 @@ import java.util.zip.ZipOutputStream
 
 object ZipUtils {
     const val PICTURES = "Pictures"
+    const val STATEMENT_DOCS = "statement_docs"
 
     @Throws(IOException::class, GeneralSecurityException::class)
     fun zipDbSnapshot(
@@ -107,6 +108,16 @@ object ZipUtils {
                     }
                 }
             }
+
+        val statementDocsDir = File(context.filesDir, "attachments")
+        if (statementDocsDir.isDirectory) {
+            statementDocsDir.listFiles()?.filter { it.isFile }?.forEach { docFile ->
+                try {
+                    addFileToZip(STATEMENT_DOCS, docFile, zip)
+                } catch (_: Exception) {
+                }
+            }
+        }
         zip.flush()
         zip.close()
     }
