@@ -90,7 +90,7 @@ class AccountEditViewModel(application: Application, savedStateHandle: SavedStat
                 )
             }
             currencyUnit?.let { repository.storeCustomFractionDigits(it) }
-            account.id to account.uuid!!
+            account.id to (account.uuid ?: "")
         })
     }
 

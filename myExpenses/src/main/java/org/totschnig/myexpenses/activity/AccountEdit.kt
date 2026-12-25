@@ -237,7 +237,7 @@ class AccountEdit : ProtectedFragmentActivity(), OnDialogResultListener {
                     description = description,
                     type = accountType,
                     color = chosenColor,
-                    uuid = viewModel.uuid,
+                    uuid = account.uuid ?: viewModel.uuid,
                     syncAccountName = null, // stripped obsolete sync
                     criterion = criterionMinor,
                     excludeFromTotals = excludeFromTotals,
