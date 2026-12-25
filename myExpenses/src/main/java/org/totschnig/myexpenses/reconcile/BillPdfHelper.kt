@@ -129,6 +129,7 @@ object BillPdfHelper {
                 }
 
                 val stripper = PDFTextStripper().apply {
+                    sortByPosition = true
                     startPage = 1
                     endPage = minOf(2, document.numberOfPages.coerceAtLeast(1))
                 }
@@ -142,19 +143,26 @@ object BillPdfHelper {
                 }
 
                 // Fallback to Page-1 OCR when summary amount is font-obfuscated (e.g. Coral `UYZ.AA`)
-                if (summary.totalAmountDuePaise == null) {
-                    val ocrText = runPage1OcrFallback(context, outputUri)
-                    if (!ocrText.isNullOrBlank()) {
-                        val ocrSummary = parseStatementSummary(ocrText, zoneId, fileNameFallback = fileName)
+                if (summary.totalAmountDuePaise == null || summary.dueDateMillis == null || summary.statementDateMillis == null) {
+                    val ocrSummary = runPage1OcrFallback(context, outputUri, zoneId, fileName)
+                    if (ocrSummary != null) {
                         summary = summary.copy(
                             dueDateMillis = summary.dueDateMillis ?: ocrSummary.dueDateMillis,
                             statementDateMillis = summary.statementDateMillis ?: ocrSummary.statementDateMillis,
-                            totalAmountDuePaise = ocrSummary.totalAmountDuePaise,
+                            totalAmountDuePaise = summary.totalAmountDuePaise ?: ocrSummary.totalAmountDuePaise,
                             minimumAmountDuePaise = summary.minimumAmountDuePaise ?: ocrSummary.minimumAmountDuePaise,
                             cardLast4 = summary.cardLast4 ?: ocrSummary.cardLast4
                         )
                     }
                 }
+                Timber.i(
+                    "BillPdfHelper: parsed card=%s stmtDate=%s dueDate=%s total=%s min=%s",
+                    summary.cardLast4,
+                    summary.statementDateMillis != null,
+                    summary.dueDateMillis != null,
+                    summary.totalAmountDuePaise,
+                    summary.minimumAmountDuePaise
+                )
 
                 BillPdfResult.Success(
                     fileName = fileName,
@@ -169,7 +177,12 @@ object BillPdfHelper {
         }
     }
 
-    private fun runPage1OcrFallback(context: Context, pdfUri: Uri): String? = try {
+    private fun runPage1OcrFallback(
+        context: Context,
+        pdfUri: Uri,
+        zoneId: ZoneId,
+        fileNameFallback: String
+    ): ParsedBillSummary? = try {
         context.contentResolver.openFileDescriptor(pdfUri, "r")?.use { pfd ->
             PdfRenderer(pfd).use { renderer ->
                 if (renderer.pageCount <= 0) return null
@@ -183,7 +196,79 @@ object BillPdfHelper {
                     val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                     val visionText = Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)))
                     bitmap.recycle()
-                    visionText.text
+
+                    val ocrLines = visionText.textBlocks
+                        .flatMap { it.lines }
+                        .filter { it.text.isNotBlank() }
+
+                    Timber.i("BillPdfHelper: OCR extracted ${ocrLines.size} lines from page 1")
+
+                    val flatSummary = parseStatementSummary(visionText.text, zoneId, fileNameFallback)
+
+                    // Spatial column-aware matching handles multi-column layouts (e.g. maroon summary box on left)
+                    fun findNearbyAmount(labelPattern: Regex): Long? {
+                        val labelLine = ocrLines.firstOrNull { labelPattern.containsMatchIn(it.text) } ?: return null
+                        val labelBox = labelLine.boundingBox ?: return null
+                        val sameLineMatch = amountRegex.find(labelLine.text.replace(labelPattern, ""))
+                        if (sameLineMatch != null) {
+                            val v = sameLineMatch.groupValues[1].replace(",", "").toDoubleOrNull()
+                            if (v != null && v > 0.0) return (v * 100.0).roundToLong()
+                        }
+                        val labelCx = labelBox.exactCenterX()
+                        val candidates = ocrLines
+                            .filter { line ->
+                                val box = line.boundingBox ?: return@filter false
+                                val verticalOk = box.top >= labelBox.top - 12 && box.top - labelBox.bottom <= height * 0.14f
+                                val sameColOk = kotlin.math.abs(box.exactCenterX() - labelCx) <= width * 0.22f
+                                line !== labelLine && verticalOk && sameColOk
+                            }
+                            .sortedBy { it.boundingBox?.top ?: Int.MAX_VALUE }
+                        for (cand in candidates) {
+                            val match = amountRegex.find(cand.text) ?: continue
+                            val v = match.groupValues[1].replace(",", "").toDoubleOrNull() ?: continue
+                            if (v > 0.0) return (v * 100.0).roundToLong()
+                        }
+                        return null
+                    }
+
+                    fun findNearbyDate(labelPattern: Regex): Long? {
+                        val labelLine = ocrLines.firstOrNull { labelPattern.containsMatchIn(it.text) } ?: return null
+                        val labelBox = labelLine.boundingBox ?: return null
+                        val sameLineMatch = dateRegex.find(labelLine.text)
+                        if (sameLineMatch != null) {
+                            parseLocalDate(sameLineMatch.groupValues[1])?.let {
+                                return it.atStartOfDay(zoneId).toInstant().toEpochMilli()
+                            }
+                        }
+                        val labelCx = labelBox.exactCenterX()
+                        val candidates = ocrLines
+                            .filter { line ->
+                                val box = line.boundingBox ?: return@filter false
+                                val verticalOk = box.top >= labelBox.top - 12 && box.top - labelBox.bottom <= height * 0.14f
+                                val sameColOk = kotlin.math.abs(box.exactCenterX() - labelCx) <= width * 0.25f
+                                line !== labelLine && verticalOk && sameColOk
+                            }
+                            .sortedBy { it.boundingBox?.top ?: Int.MAX_VALUE }
+                        for (cand in candidates) {
+                            val match = dateRegex.find(cand.text) ?: continue
+                            val parsed = parseLocalDate(match.groupValues[1]) ?: continue
+                            return parsed.atStartOfDay(zoneId).toInstant().toEpochMilli()
+                        }
+                        return null
+                    }
+
+                    val totalLabel = Regex("""\b(total\s+amount\s+due|total\s+dues|total\s+due|amount\s+payable|net\s+payable)\b""", RegexOption.IGNORE_CASE)
+                    val minLabel = Regex("""\b(minimum\s+amount\s+due|min\.?\s+amount\s+due|minimum\s+due)\b""", RegexOption.IGNORE_CASE)
+                    val dueLabel = Regex("""\b(payment\s+due\s+date|due\s+date|due\s+on|pay\s+by)\b""", RegexOption.IGNORE_CASE)
+                    val stmtLabel = Regex("""\b(statement\s+date|bill\s+date)\b""", RegexOption.IGNORE_CASE)
+
+                    ParsedBillSummary(
+                        dueDateMillis = findNearbyDate(dueLabel) ?: flatSummary.dueDateMillis,
+                        statementDateMillis = findNearbyDate(stmtLabel) ?: flatSummary.statementDateMillis,
+                        totalAmountDuePaise = findNearbyAmount(totalLabel) ?: flatSummary.totalAmountDuePaise,
+                        minimumAmountDuePaise = findNearbyAmount(minLabel) ?: flatSummary.minimumAmountDuePaise,
+                        cardLast4 = flatSummary.cardLast4
+                    )
                 }
             }
         }
