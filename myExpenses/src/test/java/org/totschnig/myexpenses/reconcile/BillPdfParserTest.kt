@@ -87,4 +87,14 @@ class BillPdfParserTest {
         )
         assertThat(fallbackResult.cardLast4).isEqualTo("7003")
     }
+
+    @Test
+    fun sanitizeOcrMinimumDue_stripsMisreadRupeePrefixAndRejectsImpossibleValues() {
+        // "₹100.00" misread as "7100.00" when total due is ₹489.00 -> recovers ₹100.00
+        assertThat(BillPdfHelper.sanitizeOcrMinimumDue(710_000L, 48_900L)).isEqualTo(10_000L)
+        // Normal min due <= total due is untouched
+        assertThat(BillPdfHelper.sanitizeOcrMinimumDue(20_000L, 399_000L)).isEqualTo(20_000L)
+        // Impossible min due > total due without recoverable prefix is dropped
+        assertThat(BillPdfHelper.sanitizeOcrMinimumDue(90_000L, 48_900L)).isNull()
+    }
 }

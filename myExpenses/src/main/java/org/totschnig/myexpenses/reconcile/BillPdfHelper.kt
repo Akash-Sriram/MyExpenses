@@ -315,7 +315,7 @@ object BillPdfHelper {
                         dueDateMillis = findNearbyDate(ocrLines, dueLabel) ?: flatSummary.dueDateMillis,
                         statementDateMillis = findNearbyDate(ocrLines, stmtLabel) ?: flatSummary.statementDateMillis,
                         totalAmountDuePaise = totalDue,
-                        minimumAmountDuePaise = minDue,
+                        minimumAmountDuePaise = sanitizeOcrMinimumDue(minDue, totalDue),
                         cardLast4 = flatSummary.cardLast4
                     )
                 }
@@ -417,6 +417,22 @@ object BillPdfHelper {
             minimumAmountDuePaise = minDue,
             cardLast4 = cardLast4
         )
+    }
+
+    /**
+     * ML Kit OCR sometimes misreads the '₹' glyph on dark backgrounds as a leading '7'
+     * (e.g. "₹100.00" -> "7100.00"). Minimum due can never exceed total due, so recover
+     * the stripped amount when valid, or drop an impossible value.
+     */
+    internal fun sanitizeOcrMinimumDue(minDuePaise: Long?, totalDuePaise: Long?): Long? {
+        if (minDuePaise == null) return null
+        if (totalDuePaise == null || minDuePaise <= totalDuePaise) return minDuePaise
+        val rupeesStr = (minDuePaise / 100L).toString()
+        if (rupeesStr.length >= 4 && rupeesStr.startsWith("7")) {
+            val strippedPaise = minDuePaise - ("7" + "0".repeat(rupeesStr.length - 1)).toLong() * 100L
+            if (strippedPaise in 1L..totalDuePaise) return strippedPaise
+        }
+        return null
     }
 
     private fun findDateAfterLabel(
