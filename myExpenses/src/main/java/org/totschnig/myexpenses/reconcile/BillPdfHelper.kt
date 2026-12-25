@@ -393,7 +393,7 @@ object BillPdfHelper {
 
     // Matches 16-digit card numbers (spaced or hyphenated) and 12-digit bank account numbers in payment receipts
     private val fullCardNumberRegex = Regex("""\b\d{4}[\s-]+(?:\d{4}|[Xx*]{4})[\s-]+(?:\d{4}|[Xx*]{4})[\s-]+(\d{4})\b""")
-    private val bankAccNumberRegex = Regex("""\b\d{4}[\s-]+\d{4}[\s-]+(\d{4})\b""")
+    private val bankAccNumberRegex = Regex("""\b\d{4}[\s-]+\d{4}[\s-]+(\d{4})(?![\s-]*\d{4})\b""")
     private val receiptDateRegex = Regex(
         """\b(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+'?\d{2,4})\b""",
         RegexOption.IGNORE_CASE
