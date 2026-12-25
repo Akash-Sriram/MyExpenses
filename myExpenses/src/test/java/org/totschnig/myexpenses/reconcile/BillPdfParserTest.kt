@@ -81,8 +81,8 @@ class BillPdfParserTest {
 
         val textNoCard = "Total Amount Due: Rs. 750.00"
         val fallbackResult = BillPdfHelper.parseStatementSummary(
-            text = textNoCard,
-            zone = zone,
+            rawText = textNoCard,
+            zoneId = zone,
             fileNameFallback = "4315XXXXXXXX7003_12345_Retail_NORM.pdf"
         )
         assertThat(fallbackResult.cardLast4).isEqualTo("7003")

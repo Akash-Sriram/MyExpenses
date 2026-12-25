@@ -11,7 +11,8 @@ import org.robolectric.RobolectricTestRunner
 import org.totschnig.myexpenses.BaseTestWithRepository
 import org.totschnig.myexpenses.domain.loan.CreditCardDetail
 import org.totschnig.myexpenses.domain.loan.CreditCardStatement
-import org.totschnig.myexpenses.model.AccountType
+import org.totschnig.myexpenses.model.PREDEFINED_NAME_BANK
+import org.totschnig.myexpenses.model.PREDEFINED_NAME_CCARD
 import org.totschnig.myexpenses.provider.TransactionProvider
 
 @RunWith(RobolectricTestRunner::class)
@@ -29,12 +30,12 @@ class RepositoryCreditCardStatementTest : BaseTestWithRepository() {
         bankAccountId = insertAccount(
             label = "Primary Bank",
             openingBalance = 500_000L,
-            accountType = AccountType.BANK
+            accountType = PREDEFINED_NAME_BANK
         )
         cardAccountId = insertAccount(
             label = "Retail Card",
             openingBalance = -48_900L,
-            accountType = AccountType.CCARD
+            accountType = PREDEFINED_NAME_CCARD
         )
     }
 
@@ -43,8 +44,8 @@ class RepositoryCreditCardStatementTest : BaseTestWithRepository() {
         repositoryCreditCard.saveCreditCardDetail(
             CreditCardDetail(
                 accountId = cardAccountId,
-                statementDay = 12,
-                dueDay = 30,
+                statementDayOfMonth = 12,
+                dueDayOfMonth = 30,
                 creditLimit = 10_000_000L,
                 cardLast4 = "9001"
             )
@@ -82,7 +83,6 @@ class RepositoryCreditCardStatementTest : BaseTestWithRepository() {
 
         val paidStmt = repositoryCreditCard.observeAllStatements().first().first { it.id == stmtId }
         assertThat(paidStmt.isPaid).isTrue()
-        assertThat(paidStmt.paidAmount).isEqualTo(48_900L)
         assertThat(paidStmt.paymentTransactionId).isEqualTo(txId)
 
         // Candidate payment transactions should include the Bank -> CC transfer
@@ -98,9 +98,7 @@ class RepositoryCreditCardStatementTest : BaseTestWithRepository() {
         assertThat(
             repositoryCreditCard.linkTransferToStatement(
                 statementId = stmtId,
-                transactionId = txId,
-                amount = 48_900L,
-                paidDateMillis = dueDate
+                transactionId = txId
             ).isSuccess
         ).isTrue()
         val relinked = repositoryCreditCard.observeAllStatements().first().first { it.id == stmtId }
