@@ -155,13 +155,9 @@ object BillPdfHelper {
                         )
                     }
                 }
-                Timber.i(
-                    "BillPdfHelper: parsed card=%s stmtDate=%s dueDate=%s total=%s min=%s",
-                    summary.cardLast4,
-                    summary.statementDateMillis != null,
-                    summary.dueDateMillis != null,
-                    summary.totalAmountDuePaise,
-                    summary.minimumAmountDuePaise
+                android.util.Log.i(
+                    "BillPdfHelper",
+                    "parsed card=${summary.cardLast4} stmtDate=${summary.statementDateMillis != null} dueDate=${summary.dueDateMillis != null} total=${summary.totalAmountDuePaise} min=${summary.minimumAmountDuePaise}"
                 )
 
                 BillPdfResult.Success(
@@ -187,7 +183,7 @@ object BillPdfHelper {
             PdfRenderer(pfd).use { renderer ->
                 if (renderer.pageCount <= 0) return null
                 renderer.openPage(0).use { page ->
-                    val scale = 2
+                    val scale = 3
                     val width = (page.width * scale).coerceAtMost(2400)
                     val height = (page.height * scale).coerceAtMost(3400)
                     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -195,27 +191,27 @@ object BillPdfHelper {
                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                     val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                     val visionText = Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)))
-                    bitmap.recycle()
 
                     val ocrLines = visionText.textBlocks
                         .flatMap { it.lines }
                         .filter { it.text.isNotBlank() }
 
-                    Timber.i("BillPdfHelper: OCR extracted ${ocrLines.size} lines from page 1")
+                    android.util.Log.i("BillPdfHelper", "OCR lines=${ocrLines.size}: " + ocrLines.take(25).joinToString(" | ") { it.text })
 
                     val flatSummary = parseStatementSummary(visionText.text, zoneId, fileNameFallback)
+                    val ocrAmountRegex = Regex("""(?:[`₹FTR]|Rs\.?|INR)?\s*([\d,]+\s*\.\s*\d{2})\b""", RegexOption.IGNORE_CASE)
 
                     // Spatial column-aware matching handles multi-column layouts (e.g. maroon summary box on left)
-                    fun findNearbyAmount(labelPattern: Regex): Long? {
-                        val labelLine = ocrLines.firstOrNull { labelPattern.containsMatchIn(it.text) } ?: return null
+                    fun findNearbyAmount(linesToSearch: List<com.google.mlkit.vision.text.Text.Line>, labelPattern: Regex): Long? {
+                        val labelLine = linesToSearch.firstOrNull { labelPattern.containsMatchIn(it.text) } ?: return null
                         val labelBox = labelLine.boundingBox ?: return null
-                        val sameLineMatch = amountRegex.find(labelLine.text.replace(labelPattern, ""))
+                        val sameLineMatch = ocrAmountRegex.find(labelLine.text.replace(labelPattern, ""))
                         if (sameLineMatch != null) {
-                            val v = sameLineMatch.groupValues[1].replace(",", "").toDoubleOrNull()
+                            val v = sameLineMatch.groupValues[1].replace(",", "").replace(" ", "").toDoubleOrNull()
                             if (v != null && v > 0.0) return (v * 100.0).roundToLong()
                         }
                         val labelCx = labelBox.exactCenterX()
-                        val candidates = ocrLines
+                        val candidates = linesToSearch
                             .filter { line ->
                                 val box = line.boundingBox ?: return@filter false
                                 val verticalOk = box.top >= labelBox.top - 12 && box.top - labelBox.bottom <= height * 0.14f
@@ -224,15 +220,15 @@ object BillPdfHelper {
                             }
                             .sortedBy { it.boundingBox?.top ?: Int.MAX_VALUE }
                         for (cand in candidates) {
-                            val match = amountRegex.find(cand.text) ?: continue
-                            val v = match.groupValues[1].replace(",", "").toDoubleOrNull() ?: continue
+                            val match = ocrAmountRegex.find(cand.text) ?: continue
+                            val v = match.groupValues[1].replace(",", "").replace(" ", "").toDoubleOrNull() ?: continue
                             if (v > 0.0) return (v * 100.0).roundToLong()
                         }
                         return null
                     }
 
-                    fun findNearbyDate(labelPattern: Regex): Long? {
-                        val labelLine = ocrLines.firstOrNull { labelPattern.containsMatchIn(it.text) } ?: return null
+                    fun findNearbyDate(linesToSearch: List<com.google.mlkit.vision.text.Text.Line>, labelPattern: Regex): Long? {
+                        val labelLine = linesToSearch.firstOrNull { labelPattern.containsMatchIn(it.text) } ?: return null
                         val labelBox = labelLine.boundingBox ?: return null
                         val sameLineMatch = dateRegex.find(labelLine.text)
                         if (sameLineMatch != null) {
@@ -241,7 +237,7 @@ object BillPdfHelper {
                             }
                         }
                         val labelCx = labelBox.exactCenterX()
-                        val candidates = ocrLines
+                        val candidates = linesToSearch
                             .filter { line ->
                                 val box = line.boundingBox ?: return@filter false
                                 val verticalOk = box.top >= labelBox.top - 12 && box.top - labelBox.bottom <= height * 0.14f
@@ -262,11 +258,40 @@ object BillPdfHelper {
                     val dueLabel = Regex("""\b(payment\s+due\s+date|due\s+date|due\s+on|pay\s+by)\b""", RegexOption.IGNORE_CASE)
                     val stmtLabel = Regex("""\b(statement\s+date|bill\s+date)\b""", RegexOption.IGNORE_CASE)
 
+                    var totalDue = findNearbyAmount(ocrLines, totalLabel) ?: flatSummary.totalAmountDuePaise
+                    var minDue = findNearbyAmount(ocrLines, minLabel) ?: flatSummary.minimumAmountDuePaise
+
+                    // If white-on-maroon text wasn't read cleanly, invert bitmap colors so dark boxes become crisp black-on-white
+                    if (totalDue == null) {
+                        val inverted = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                        val invCanvas = Canvas(inverted)
+                        val paint = android.graphics.Paint().apply {
+                            colorFilter = android.graphics.ColorMatrixColorFilter(
+                                floatArrayOf(
+                                    -1f, 0f, 0f, 0f, 255f,
+                                    0f, -1f, 0f, 0f, 255f,
+                                    0f, 0f, -1f, 0f, 255f,
+                                    0f, 0f, 0f, 1f, 0f
+                                )
+                            )
+                        }
+                        invCanvas.drawBitmap(bitmap, 0f, 0f, paint)
+                        val invVisionText = Tasks.await(recognizer.process(InputImage.fromBitmap(inverted, 0)))
+                        inverted.recycle()
+                        val invLines = invVisionText.textBlocks.flatMap { it.lines }.filter { it.text.isNotBlank() }
+                        android.util.Log.i("BillPdfHelper", "Inverted OCR lines=${invLines.size}: " + invLines.take(25).joinToString(" | ") { it.text })
+                        val invFlat = parseStatementSummary(invVisionText.text, zoneId, fileNameFallback)
+                        totalDue = findNearbyAmount(invLines, totalLabel) ?: invFlat.totalAmountDuePaise
+                        minDue = minDue ?: findNearbyAmount(invLines, minLabel) ?: invFlat.minimumAmountDuePaise
+                    }
+
+                    bitmap.recycle()
+
                     ParsedBillSummary(
-                        dueDateMillis = findNearbyDate(dueLabel) ?: flatSummary.dueDateMillis,
-                        statementDateMillis = findNearbyDate(stmtLabel) ?: flatSummary.statementDateMillis,
-                        totalAmountDuePaise = findNearbyAmount(totalLabel) ?: flatSummary.totalAmountDuePaise,
-                        minimumAmountDuePaise = findNearbyAmount(minLabel) ?: flatSummary.minimumAmountDuePaise,
+                        dueDateMillis = findNearbyDate(ocrLines, dueLabel) ?: flatSummary.dueDateMillis,
+                        statementDateMillis = findNearbyDate(ocrLines, stmtLabel) ?: flatSummary.statementDateMillis,
+                        totalAmountDuePaise = totalDue,
+                        minimumAmountDuePaise = minDue,
                         cardLast4 = flatSummary.cardLast4
                     )
                 }
