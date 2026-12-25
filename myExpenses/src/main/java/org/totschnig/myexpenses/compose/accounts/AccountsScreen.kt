@@ -270,6 +270,12 @@ fun AccountsScreen(
                     bottomPadding = dimensionResource(R.dimen.fab_related_bottom_padding) + remainingPadding.calculateBottomPadding()
                 )
             } else {
+                val ccDetailsMap = viewModel.getAllCreditCardDetails()
+                    .collectAsState(initial = emptyList()).value.associateBy { it.accountId }
+                val unpaidCcStatementsMap = viewModel.unpaidCcStatements
+                    .collectAsState(initial = emptyList()).value
+                    .groupBy { it.accountId }
+                    .mapValues { (_, list) -> list.minByOrNull { it.dueDate }!! }
                 AccountListV2(
                     accountData = accounts,
                     scaffoldPadding = remainingPadding,
@@ -290,7 +296,9 @@ fun AccountsScreen(
                     bankIcon = bankIcon,
                     showPremiumNudge = !canCreatePortfolio && !premiumNudgeDismissed,
                     onUpgrade = { onEvent(AppEvent.ShowUpgrade(ContribFeature.PORTFOLIO)) },
-                    onDismissPremiumNudge = viewModel::dismissPremiumNudge
+                    onDismissPremiumNudge = viewModel::dismissPremiumNudge,
+                    creditCardDetails = ccDetailsMap,
+                    unpaidCcStatements = unpaidCcStatementsMap
                 )
             }
         }

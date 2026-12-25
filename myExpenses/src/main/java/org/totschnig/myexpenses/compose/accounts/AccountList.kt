@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.Lock
@@ -52,6 +53,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -59,6 +61,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import org.totschnig.myexpenses.activity.getAccountTypeIcon
+import org.totschnig.myexpenses.compose.commitments.formatCommitmentAmount
+import org.totschnig.myexpenses.compose.commitments.formatShortDate
+import org.totschnig.myexpenses.domain.loan.CreditCardDetail
+import org.totschnig.myexpenses.domain.loan.CreditCardStatement
+import org.totschnig.myexpenses.model.PREDEFINED_NAME_CCARD
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -255,20 +262,40 @@ fun AccountListV2(
     showPremiumNudge: Boolean = false,
     onUpgrade: () -> Unit = {},
     onDismissPremiumNudge: () -> Unit = {},
+    creditCardDetails: Map<Long, CreditCardDetail> = emptyMap(),
+    unpaidCcStatements: Map<Long, CreditCardStatement> = emptyMap(),
 ) {
 
     val context = LocalContext.current
+    val homeCurrency = LocalCurrencyContext.current.homeCurrencyUnit
+    val currencyFormatter = LocalCurrencyFormatter.current
     val collapsedGroupIds =
         expansionHandlerGroups.state.collectAsState(initial = null).value ?: return
     val expandedAccountIds =
         expansionHandlerAccounts.state.collectAsState(initial = null).value ?: return
 
-    val grouped: Map<AccountGroupingKey, List<FullAccount>> =
-        accountData.groupBy { grouping.getGroupKey(it) }
+    val activeAccounts = remember(accountData) { accountData.filter { !it.sealed } }
+    val sealedAccounts = remember(accountData) { accountData.filter { it.sealed } }
+    var showSealedAccounts by rememberSaveable { mutableStateOf(false) }
 
-    val sortedGroupKeys = remember(accountData, grouping) {
-        grouping.sortedGroupKeys(accountData)
+    val grouped: Map<AccountGroupingKey, List<FullAccount>> =
+        activeAccounts.groupBy { grouping.getGroupKey(it) }
+
+    val sortedGroupKeys = remember(activeAccounts, grouping) {
+        grouping.sortedGroupKeys(activeAccounts)
     }
+
+    val liquidCashPaise = remember(activeAccounts) {
+        activeAccounts
+            .filter { !it.excludeFromTotals && !it.isPortfolio && it.type.name != PREDEFINED_NAME_CCARD }
+            .sumOf { it.equivalentEffectiveBalance }
+    }
+    val cardDuesPaise = remember(activeAccounts) {
+        activeAccounts
+            .filter { !it.excludeFromTotals && it.type.name == PREDEFINED_NAME_CCARD && it.equivalentEffectiveBalance < 0L }
+            .sumOf { -it.equivalentEffectiveBalance }
+    }
+    val netLiquidPaise = liquidCashPaise - cardDuesPaise
 
     val layoutDirection = LocalLayoutDirection.current
     LazyColumnWithScrollbar(
@@ -277,13 +304,79 @@ fun AccountListV2(
             end = scaffoldPadding.calculateEndPadding(layoutDirection)
         ),
         state = listState,
-        itemsAvailable = accountData.size + grouped.size,
+        itemsAvailable = activeAccounts.size + grouped.size + 1 + if (showSealedAccounts) sealedAccounts.size else 0,
         testTag = TEST_TAG_ACCOUNTS,
         contentPadding = PaddingValues(
             top = scaffoldPadding.calculateTopPadding(),
             bottom = scaffoldPadding.calculateBottomPadding() + dimensionResource(R.dimen.fab_related_bottom_padding)
         )
     ) {
+        if (activeAccounts.isNotEmpty()) {
+            item(key = "cash_vs_card_strip") {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Liquid Cash",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = currencyFormatter.convAmount(liquidCashPaise, homeCurrency),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF2E7D32)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "Card Dues",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = currencyFormatter.convAmount(cardDuesPaise, homeCurrency),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (cardDuesPaise > 0L) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            Text(
+                                text = "Available Net",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = currencyFormatter.convAmount(netLiquidPaise, homeCurrency),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
         if (showPremiumNudge) {
             item(key = "premium_nudge") {
                 PremiumNudgeCard(onUpgrade = onUpgrade, onDismiss = onDismissPremiumNudge)
@@ -327,7 +420,9 @@ fun AccountListV2(
                             onToggleExpand = { expansionHandlerAccounts.toggle(account.id.toString()) },
                             onEvent = onEvent,
                             flags = flags,
-                            bankIcon = bankIcon
+                            bankIcon = bankIcon,
+                            creditCardDetail = creditCardDetails[account.id],
+                            unpaidStatement = unpaidCcStatements[account.id]
                         )
                     }
                 }
@@ -338,14 +433,74 @@ fun AccountListV2(
                 HeaderV2(
                     header = AccountGroupingKey.Ungrouped.title(context),
                     currency = LocalCurrencyContext.current.homeCurrencyUnit,
-                    total = accountData.filter { !it.excludeFromTotals }.sumOf {
+                    total = activeAccounts.filter { !it.excludeFromTotals }.sumOf {
                         it.equivalentEffectiveBalance
                     },
                     onToggleExpand = null,
                     onNavigate = { onGroupSelected(null) },
                     isGrandTotal = true,
-                    itemCount = accountData.size
+                    itemCount = activeAccounts.size
                 )
+            }
+        }
+        if (sealedAccounts.isNotEmpty()) {
+            item(key = "archived_accounts_toggle") {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .clickable { showSealedAccounts = !showSealedAccounts },
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Archived / Closed (${sealedAccounts.size})",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = if (showSealedAccounts) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            if (showSealedAccounts) {
+                sealedAccounts.forEach { account ->
+                    item(key = "sealed_${account.id}") {
+                        AccountCardV2(
+                            account,
+                            isSelected = account.id == selectedAccount,
+                            isExpanded = expandedAccountIds.contains(account.id.toString()),
+                            onSelected = { onSelected(account) },
+                            onToggleExpand = { expansionHandlerAccounts.toggle(account.id.toString()) },
+                            onEvent = onEvent,
+                            flags = flags,
+                            bankIcon = bankIcon,
+                            creditCardDetail = creditCardDetails[account.id],
+                            unpaidStatement = unpaidCcStatements[account.id]
+                        )
+                    }
+                }
             }
         }
     }
@@ -578,6 +733,8 @@ fun AccountCardV2(
     onEvent: AccountEventHandler,
     flags: List<AccountFlag> = emptyList(),
     bankIcon: @Composable ((Modifier, Long) -> Unit)? = null,
+    creditCardDetail: CreditCardDetail? = null,
+    unpaidStatement: CreditCardStatement? = null,
 ) {
     val format = LocalCurrencyFormatter.current
     val activatedBackgroundColor = MaterialTheme.colorScheme.secondaryContainer
@@ -714,6 +871,55 @@ fun AccountCardV2(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+
+                    val isCcard = account.type.name == PREDEFINED_NAME_CCARD
+                    if (isCcard) {
+                        val limit = creditCardDetail?.creditLimit ?: 0L
+                        val usedPaise = (-account.effectiveBalance).coerceAtLeast(0L)
+                        if (unpaidStatement != null) {
+                            Text(
+                                text = "Bill Due ${formatShortDate(unpaidStatement.dueDate)} • ${formatCommitmentAmount(unpaidStatement.totalDueAmount)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFC62828)
+                            )
+                        }
+                        if (limit > 0L) {
+                            val pct = ((usedPaise.toDouble() / limit.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+                            Spacer(Modifier.height(4.dp))
+                            LinearProgressIndicator(
+                                progress = { (usedPaise.toFloat() / limit.toFloat()).coerceIn(0f, 1f) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .padding(end = 12.dp),
+                                color = if (pct >= 75) Color(0xFFC62828) else MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "$pct% of ${format.convAmount(limit, account.currencyUnit)} limit",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else if ((account.criterion ?: 0L) > 0L) {
+                        val goal = account.criterion!!
+                        val saved = account.effectiveBalance.coerceAtLeast(0L)
+                        val pct = ((saved.toDouble() / goal.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+                        Spacer(Modifier.height(4.dp))
+                        LinearProgressIndicator(
+                            progress = { (saved.toFloat() / goal.toFloat()).coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .padding(end = 12.dp),
+                            color = Color(0xFF2E7D32)
+                        )
+                        Text(
+                            text = "Goal: ${format.convAmount(saved, account.currencyUnit)} / ${format.convAmount(goal, account.currencyUnit)} ($pct%)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 val isFx = account.currency != homeCurrency.code
@@ -748,6 +954,16 @@ fun AccountCardV2(
                         modifier = Modifier.padding(start = 4.dp)
                     )
                 }
+
+                OverFlowMenu(
+                    menu = accountMenu(
+                        context = context,
+                        homeCurrency = homeCurrency,
+                        account = account,
+                        onEvent = onEvent,
+                        flags = flags
+                    )
+                )
 
                 IconButton(onClick = onSelected) {
                     Icon(
