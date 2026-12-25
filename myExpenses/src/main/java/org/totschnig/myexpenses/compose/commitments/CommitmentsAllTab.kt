@@ -268,7 +268,7 @@ fun CommitmentsAllTab(
                                 Text(
                                     text = "Due ${formatFullDate(stmt.dueDate)} • ${if (stmt.isPaid) "Paid" else "Unpaid"}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (stmt.isPaid) palette.paidAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (stmt.isPaid) palette.success else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Spacer(Modifier.width(8.dp))
