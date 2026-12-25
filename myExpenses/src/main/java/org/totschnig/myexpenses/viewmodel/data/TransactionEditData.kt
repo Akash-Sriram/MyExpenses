@@ -99,6 +99,8 @@ data class TransactionEditData(
     val eventName: String? = null,
     val commitmentId: Long? = null,
     val commitmentName: String? = null,
+    val ccStatementId: Long? = null,
+    val ccStatementName: String? = null,
     val awaitingRefund: Boolean = false,
     val linkedRefundClaimId: Long? = null,
     val refundStatus: String? = null,

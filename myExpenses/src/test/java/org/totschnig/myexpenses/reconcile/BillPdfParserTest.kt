@@ -97,4 +97,27 @@ class BillPdfParserTest {
         // Impossible min due > total due without recoverable prefix is dropped
         assertThat(BillPdfHelper.sanitizeOcrMinimumDue(90_000L, 48_900L)).isNull()
     }
+
+    @Test
+    fun parsePaymentScreenshot_extractsAmountDateCardRefAndSourceAccount() {
+        val sampleReceipt = """
+            Payment successful!
+            ₹489.00
+            4035 6219 1096 9001
+            Sample User
+            From Sample User
+            1898 0151 2407 Savings a/c
+            Paid at 03:43pm, 01 Nov '26
+            FK15103927
+        """.trimIndent()
+
+        val parsed = BillPdfHelper.parsePaymentScreenshot(sampleReceipt, zone)
+        assertThat(parsed.amountPaise).isEqualTo(48_900L)
+        assertThat(parsed.cardLast4).isEqualTo("9001")
+        assertThat(parsed.fromAccountLast4).isEqualTo("2407")
+        assertThat(parsed.referenceNumber).isEqualTo("FK15103927")
+        assertThat(parsed.paidDateMillis).isEqualTo(
+            LocalDate.of(2026, 11, 1).atStartOfDay(zone).toInstant().toEpochMilli()
+        )
+    }
 }

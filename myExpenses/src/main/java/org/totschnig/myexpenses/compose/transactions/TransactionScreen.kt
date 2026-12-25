@@ -853,7 +853,7 @@ fun TransactionScreen(
                     statement = unpaidStmt,
                     accounts = minimalAccounts,
                     onDismiss = { payCcAccountId = null },
-                    onConfirm = { fromAccountId, amountPaise, paidDateMillis ->
+                    onConfirm = { fromAccountId, amountPaise, paidDateMillis, _ ->
                         coroutineScope.launch {
                             if (unpaidStmt.id > 0L) {
                                 viewModel.payCreditCardStatement(unpaidStmt.id, fromAccountId, amountPaise, paidDateMillis)

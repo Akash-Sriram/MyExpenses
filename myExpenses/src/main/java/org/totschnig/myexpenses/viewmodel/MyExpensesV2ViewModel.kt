@@ -911,6 +911,7 @@ open class MyExpensesV2ViewModel(
                 }
 
                 val linkedCommitment = repositoryCommitment.getLinkedCommitmentForTransaction(transactionId)
+                val linkedCcStatement = repositoryCreditCard.getLinkedStatementForTransaction(transactionId)
 
                 _transactionToEdit.value = editData.copy(
                     pictureUri = picUri,
@@ -919,6 +920,8 @@ open class MyExpensesV2ViewModel(
                     eventName = eventName,
                     commitmentId = linkedCommitment?.first,
                     commitmentName = linkedCommitment?.second,
+                    ccStatementId = linkedCcStatement?.first,
+                    ccStatementName = linkedCcStatement?.second,
                     awaitingRefund = awaitingRefund,
                     linkedRefundClaimId = linkedRefundClaimId,
                     refundStatus = refundStatus,
@@ -1124,6 +1127,9 @@ open class MyExpensesV2ViewModel(
             val previousCommitmentId = if (data.id != 0L) {
                 repositoryCommitment.getLinkedCommitmentForTransaction(data.id)?.first
             } else null
+            val previousCcStatementId = if (data.id != 0L) {
+                repositoryCreditCard.getLinkedStatementForTransaction(data.id)?.first
+            } else null
 
             val txId = if (data.id != 0L) {
                 repository.updateTransaction(repoTx)
@@ -1229,7 +1235,9 @@ open class MyExpensesV2ViewModel(
                 )
             }
 
-            if (effectiveData.type == FLAG_EXPENSE && effectiveData.commitmentId != null && effectiveData.commitmentId > 0L) {
+            if ((effectiveData.type == FLAG_EXPENSE || effectiveData.type == FLAG_TRANSFER) &&
+                effectiveData.commitmentId != null && effectiveData.commitmentId > 0L
+            ) {
                 if (effectiveData.commitmentId != previousCommitmentId) {
                     val paidMillis = effectiveData.date.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                     repositoryCommitment.linkExistingTransaction(
@@ -1242,6 +1250,16 @@ open class MyExpensesV2ViewModel(
                 }
             } else if (data.id != 0L && previousCommitmentId != null) {
                 repositoryCommitment.unlinkTransactionFromAllCommitments(txId)
+            }
+
+            if (effectiveData.type == FLAG_TRANSFER &&
+                effectiveData.ccStatementId != null && effectiveData.ccStatementId > 0L
+            ) {
+                if (effectiveData.ccStatementId != previousCcStatementId) {
+                    repositoryCreditCard.linkTransferToStatement(effectiveData.ccStatementId, txId)
+                }
+            } else if (data.id != 0L && previousCcStatementId != null) {
+                repositoryCreditCard.unlinkTransactionFromAllStatements(txId)
             }
 
             contentResolver.notifyChange(TransactionProvider.TRANSACTIONS_URI, null, 0)
@@ -1508,6 +1526,16 @@ open class MyExpensesV2ViewModel(
     val activeCommitments: StateFlow<List<RecurringCommitment>> by lazy {
         repositoryCommitment.observeAllCommitments()
             .map { list -> list.filter { it.status == CommitmentStatus.ACTIVE } }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyList()
+            )
+    }
+
+    val unpaidCcStatements: StateFlow<List<org.totschnig.myexpenses.domain.loan.CreditCardStatement>> by lazy {
+        repositoryCreditCard.observeAllStatements()
+            .map { list -> list.filter { !it.isPaid } }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5000),

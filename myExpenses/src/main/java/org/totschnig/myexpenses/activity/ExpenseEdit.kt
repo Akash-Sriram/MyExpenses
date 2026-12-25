@@ -114,6 +114,7 @@ open class ExpenseEdit : ProtectedFragmentActivity() {
                         availableMethods = viewModel.getAllPaymentMethods(),
                         availableTrips = viewModel.allTrips.collectAsState(emptyList()).value,
                         availableCommitments = viewModel.activeCommitments.collectAsState(emptyList()).value,
+                        availableCcStatements = viewModel.unpaidCcStatements.collectAsState(emptyList()).value,
                         pendingRefunds = viewModel.pendingRefunds.collectAsState(emptyList()).value,
                         onSave = { savedData ->
                             viewModel.saveTransaction(savedData)

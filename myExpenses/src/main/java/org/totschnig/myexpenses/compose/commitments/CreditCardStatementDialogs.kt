@@ -309,11 +309,10 @@ fun PayCreditCardBillDialog(
     statement: CreditCardStatement,
     accounts: List<AccountMinimal>,
     onDismiss: () -> Unit,
-    onConfirm: (fromAccountId: Long, amountPaise: Long, paidDateMillis: Long) -> Unit
+    onLinkExisting: (() -> Unit)? = null,
+    onConfirm: (fromAccountId: Long, amountPaise: Long, paidDateMillis: Long, referenceNumber: String?) -> Unit
 ) {
     val paymentSources = accounts.filter { it.id != statement.accountId }
-    val defaultSource = paymentSources.firstOrNull { it.type?.name == PREDEFINED_NAME_BANK }
-        ?: paymentSources.firstOrNull()
 
     var amountText by rememberSaveable(statement.id) {
         mutableStateOf(minorUnitsToInputString(statement.totalDueAmount))
@@ -322,9 +321,44 @@ fun PayCreditCardBillDialog(
         mutableLongStateOf(System.currentTimeMillis())
     }
     var selectedFromAccountId by rememberSaveable(statement.id) {
-        mutableStateOf(defaultSource?.id)
+        mutableStateOf(if (paymentSources.size == 1) paymentSources.first().id else null)
     }
+    var refNumberText by rememberSaveable(statement.id) { mutableStateOf("") }
+    var screenshotStatus by rememberSaveable(statement.id) { mutableStateOf<String?>(null) }
     var showDatePicker by rememberSaveable(statement.id) { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val screenshotLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val parsed = withContext(Dispatchers.IO) {
+                    BillPdfHelper.inspectPaymentScreenshot(context, uri)
+                }
+                if (parsed != null) {
+                    parsed.amountPaise?.takeIf { it > 0L }?.let {
+                        amountText = minorUnitsToInputString(it)
+                    }
+                    parsed.paidDateMillis?.let { paidDateMillis = it }
+                    parsed.referenceNumber?.let { refNumberText = it }
+                    parsed.fromAccountLast4?.let { accLast4 ->
+                        paymentSources.firstOrNull { it.label.contains(accLast4) }?.let {
+                            selectedFromAccountId = it.id
+                        }
+                    }
+                    screenshotStatus = buildList {
+                        parsed.amountPaise?.let { add(formatCommitmentAmount(it)) }
+                        parsed.paidDateMillis?.let { add(formatShortDate(it)) }
+                        parsed.referenceNumber?.let { add("Ref: $it") }
+                    }.joinToString(" • ").ifBlank { "Screenshot scanned" }
+                } else {
+                    screenshotStatus = "Could not read screenshot"
+                }
+            }
+        }
+    }
 
     val parsedAmountPaise = parseInputToMinorUnits(amountText)
     val cardTitle = statement.accountLabel?.takeIf { it.isNotBlank() } ?: "Credit Card"
@@ -333,21 +367,47 @@ fun PayCreditCardBillDialog(
         onDismissRequest = onDismiss,
         title = { Text("Pay Credit Card Bill") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = "$cardTitle${statement.cardLast4?.let { " (••••$it)" } ?: ""}",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
-                Text(
-                    text = "Records a Bank -> Card transfer so your debt clears without double-counting expenses.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+
+                if (onLinkExisting != null) {
+                    FilledTonalButton(
+                        onClick = onLinkExisting,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Link Existing Payment")
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = { screenshotLauncher.launch("image/*") },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Scan Payment Screenshot")
+                }
+
+                screenshotStatus?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
 
                 LabeledDropdownField(
                     label = "Pay From Account",
-                    selectedLabel = paymentSources.find { it.id == selectedFromAccountId }?.label ?: "Select Bank Account",
+                    selectedLabel = paymentSources.find { it.id == selectedFromAccountId }?.label ?: "Select Account",
                     items = paymentSources,
                     itemLabel = { it.label },
                     onSelect = { selectedFromAccountId = it?.id }
@@ -358,6 +418,14 @@ fun PayCreditCardBillDialog(
                     onValueChange = { amountText = it },
                     label = { Text("Amount (₹)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = refNumberText,
+                    onValueChange = { refNumberText = it },
+                    label = { Text("Reference # (optional)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -377,7 +445,12 @@ fun PayCreditCardBillDialog(
                 enabled = selectedFromAccountId != null && parsedAmountPaise > 0L,
                 onClick = {
                     selectedFromAccountId?.let { srcId ->
-                        onConfirm(srcId, parsedAmountPaise, paidDateMillis)
+                        onConfirm(
+                            srcId,
+                            parsedAmountPaise,
+                            paidDateMillis,
+                            refNumberText.trim().takeIf { it.isNotBlank() }
+                        )
                     }
                 }
             ) {

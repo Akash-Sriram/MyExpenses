@@ -88,6 +88,7 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.HourglassTop
 import org.totschnig.myexpenses.domain.commitment.RecurringCommitment
+import org.totschnig.myexpenses.domain.loan.CreditCardStatement
 import org.totschnig.myexpenses.viewmodel.data.TripEvent
 import org.totschnig.myexpenses.viewmodel.data.RefundClaim
 import org.totschnig.myexpenses.util.formatMoney
@@ -283,6 +284,7 @@ fun ExpenseEditScreen(
     availableMethods: List<PaymentMethod> = emptyList(),
     availableTrips: List<TripEvent> = emptyList(),
     availableCommitments: List<RecurringCommitment> = emptyList(),
+    availableCcStatements: List<CreditCardStatement> = emptyList(),
     pendingRefunds: List<RefundClaim> = emptyList(),
     quickCategories: List<QuickCategory> = emptyList(),
     allCategories: List<Category> = emptyList(),
@@ -513,6 +515,12 @@ fun ExpenseEditScreen(
     var selectedCommitmentName by rememberSaveable {
         mutableStateOf(initialData?.commitmentName)
     }
+    var selectedCcStatementId by rememberSaveable {
+        mutableStateOf(initialData?.ccStatementId)
+    }
+    var selectedCcStatementName by rememberSaveable {
+        mutableStateOf(initialData?.ccStatementName)
+    }
     var awaitingRefund by rememberSaveable {
         mutableStateOf(initialData?.awaitingRefund ?: false)
     }
@@ -670,6 +678,8 @@ fun ExpenseEditScreen(
             selectedEventName = initialData.eventName
             selectedCommitmentId = initialData.commitmentId
             selectedCommitmentName = initialData.commitmentName
+            selectedCcStatementId = initialData.ccStatementId
+            selectedCcStatementName = initialData.ccStatementName
             awaitingRefund = initialData.awaitingRefund
             linkedRefundClaimId = initialData.linkedRefundClaimId
             refundStatus = initialData.refundStatus
@@ -708,7 +718,7 @@ fun ExpenseEditScreen(
     val isDirty = remember(
         amount, payeeText, comment, referenceNumber, upiId,
         selectedCategoryId, selectedTags, attachments, selectedType, selectedAccountId, transferAccountId,
-        selectedEventId, selectedCommitmentId
+        selectedEventId, selectedCommitmentId, selectedCcStatementId
     ) {
         val initialAmt = initialData?.amount?.amountMajor?.abs() ?: BigDecimal.ZERO
         val currentTagIds = selectedTags.map { it.id }.toSet()
@@ -726,6 +736,7 @@ fun ExpenseEditScreen(
         (currentAttachmentUris != initialAttachmentUris) ||
         (selectedEventId != initialData?.eventId) ||
         (selectedCommitmentId != initialData?.commitmentId) ||
+        (selectedCcStatementId != initialData?.ccStatementId) ||
         (initialData != null && selectedAccountId != initialData.accountId)
     }
 
@@ -781,8 +792,10 @@ fun ExpenseEditScreen(
             attachments = attachments,
             eventId = selectedEventId,
             eventName = selectedEventName,
-            commitmentId = if (selectedType == TransactionTypeOption.EXPENSE) selectedCommitmentId else null,
-            commitmentName = if (selectedType == TransactionTypeOption.EXPENSE) selectedCommitmentName else null,
+            commitmentId = if (selectedType == TransactionTypeOption.EXPENSE || selectedType == TransactionTypeOption.TRANSFER) selectedCommitmentId else null,
+            commitmentName = if (selectedType == TransactionTypeOption.EXPENSE || selectedType == TransactionTypeOption.TRANSFER) selectedCommitmentName else null,
+            ccStatementId = if (selectedType == TransactionTypeOption.TRANSFER) selectedCcStatementId else null,
+            ccStatementName = if (selectedType == TransactionTypeOption.TRANSFER) selectedCcStatementName else null,
             awaitingRefund = awaitingRefund,
             linkedRefundClaimId = if (selectedType == TransactionTypeOption.INCOME) linkedRefundClaimId else null,
             refundStatus = refundStatus,
@@ -913,6 +926,17 @@ fun ExpenseEditScreen(
             onSelect = { commitment ->
                 selectedCommitmentId = commitment.id
                 selectedCommitmentName = commitment.name
+                selectedCcStatementId = null
+                selectedCcStatementName = null
+                showCommitmentDialog = false
+            },
+            ccStatements = if (selectedType == TransactionTypeOption.TRANSFER) availableCcStatements else emptyList(),
+            selectedCcStatementId = selectedCcStatementId,
+            onSelectCcStatement = { stmt ->
+                selectedCcStatementId = stmt.id
+                selectedCcStatementName = stmt.accountLabel?.takeIf { it.isNotBlank() } ?: "Credit Card Bill"
+                selectedCommitmentId = null
+                selectedCommitmentName = null
                 showCommitmentDialog = false
             },
             onDismiss = { showCommitmentDialog = false }
@@ -2211,16 +2235,24 @@ fun ExpenseEditScreen(
                                 )
                             }
 
-                            // Commitment Link Chip (for expenses)
-                            if (selectedType == TransactionTypeOption.EXPENSE) {
+                            // Commitment / CC Bill Link Chip (for expenses & transfers)
+                            if (selectedType == TransactionTypeOption.EXPENSE || selectedType == TransactionTypeOption.TRANSFER) {
                                 val commSelectedBg = if (isDarkTheme) Color(0xFF281D42) else Color(0xFFEDE7F6)
                                 val commSelectedFg = if (isDarkTheme) Color(0xFFB39DDB) else Color(0xFF4527A0)
-                                if (selectedCommitmentId != null) {
+                                val activeLinkedName = when {
+                                    selectedType == TransactionTypeOption.TRANSFER && selectedCcStatementId != null ->
+                                        selectedCcStatementName ?: "CC Bill"
+                                    selectedCommitmentId != null -> selectedCommitmentName ?: "Commitment"
+                                    else -> null
+                                }
+                                if (activeLinkedName != null) {
                                     InputChip(
                                         selected = true,
                                         onClick = {
                                             selectedCommitmentId = null
                                             selectedCommitmentName = null
+                                            selectedCcStatementId = null
+                                            selectedCcStatementName = null
                                         },
                                         leadingIcon = {
                                             Icon(
@@ -2231,7 +2263,7 @@ fun ExpenseEditScreen(
                                         },
                                         label = {
                                             Text(
-                                                text = selectedCommitmentName ?: "Commitment",
+                                                text = activeLinkedName,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis

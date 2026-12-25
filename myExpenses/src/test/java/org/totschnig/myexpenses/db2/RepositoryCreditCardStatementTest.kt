@@ -104,6 +104,10 @@ class RepositoryCreditCardStatementTest : BaseTestWithRepository() {
         val relinked = repositoryCreditCard.observeAllStatements().first().first { it.id == stmtId }
         assertThat(relinked.isPaid).isTrue()
         assertThat(relinked.paymentTransactionId).isEqualTo(txId)
+        assertThat(repositoryCreditCard.getLinkedStatementForTransaction(txId)?.first).isEqualTo(stmtId)
+
+        repositoryCreditCard.unlinkTransactionFromAllStatements(txId)
+        assertThat(repositoryCreditCard.getLinkedStatementForTransaction(txId)).isNull()
 
         // Delete statement
         assertThat(repositoryCreditCard.deleteStatement(stmtId).isSuccess).isTrue()

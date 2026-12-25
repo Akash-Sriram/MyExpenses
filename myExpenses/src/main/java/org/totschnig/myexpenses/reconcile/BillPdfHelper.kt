@@ -37,6 +37,14 @@ data class ParsedBillSummary(
     val cardLast4: String? = null
 )
 
+data class ParsedPaymentScreenshot(
+    val amountPaise: Long? = null,
+    val paidDateMillis: Long? = null,
+    val cardLast4: String? = null,
+    val referenceNumber: String? = null,
+    val fromAccountLast4: String? = null
+)
+
 sealed interface BillPdfResult {
     data class Success(
         val fileName: String,
@@ -363,6 +371,8 @@ object BillPdfHelper {
         DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern("d MMMM yyyy").toFormatter(Locale.ENGLISH),
         DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern("d MMM yyyy").toFormatter(Locale.ENGLISH),
         DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern("dd-MMM-yyyy").toFormatter(Locale.ENGLISH),
+        DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern("dd MMM ''yy").toFormatter(Locale.ENGLISH),
+        DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern("dd-MMM-''yy").toFormatter(Locale.ENGLISH),
         DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern("dd/MM/yyyy").toFormatter(Locale.ENGLISH),
         DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern("dd-MM-yyyy").toFormatter(Locale.ENGLISH),
         DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern("d/M/yyyy").toFormatter(Locale.ENGLISH)
@@ -380,6 +390,64 @@ object BillPdfHelper {
     )
 
     private val maskedCardRegex = Regex("""\b\d{4}[\s-]*[Xx*]{4}(?:[\s-]*[Xx*]{4})?[\s-]*(\d{4})(?!\d)""")
+
+    // Matches 16-digit card numbers (spaced or hyphenated) and 12-digit bank account numbers in payment receipts
+    private val fullCardNumberRegex = Regex("""\b\d{4}[\s-]+(?:\d{4}|[Xx*]{4})[\s-]+(?:\d{4}|[Xx*]{4})[\s-]+(\d{4})\b""")
+    private val bankAccNumberRegex = Regex("""\b\d{4}[\s-]+\d{4}[\s-]+(\d{4})\b""")
+    private val receiptDateRegex = Regex(
+        """\b(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+'?\d{2,4})\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val labeledRefRegex = Regex(
+        """\b(?:Ref(?:erence)?(?:\s*(?:No|#|Id))?|UTR|Txn\s*Id|Transaction\s*Id)\s*[:#\-]?\s*([A-Z0-9]{6,22})\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val standaloneRefRegex = Regex("""\b([A-Z]{2,5}\d{6,16})\b""")
+
+    fun inspectPaymentScreenshot(
+        context: Context,
+        imageUri: Uri,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): ParsedPaymentScreenshot? = try {
+        val image = InputImage.fromFilePath(context, imageUri)
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        val visionText = Tasks.await(recognizer.process(image))
+        parsePaymentScreenshot(visionText.text, zoneId)
+    } catch (e: Exception) {
+        android.util.Log.e("BillPdfHelper", "Payment screenshot OCR failed", e)
+        null
+    }
+
+    fun parsePaymentScreenshot(
+        rawText: String,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): ParsedPaymentScreenshot {
+        val lines = rawText.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val amountPaise = lines.firstNotNullOfOrNull { line ->
+            val m = amountRegex.find(line) ?: return@firstNotNullOfOrNull null
+            val v = m.groupValues[1].replace(",", "").toDoubleOrNull() ?: return@firstNotNullOfOrNull null
+            if (v > 0.0) (v * 100.0).roundToLong() else null
+        }
+        val cardLast4 = maskedCardRegex.find(rawText)?.groupValues?.getOrNull(1)
+            ?: fullCardNumberRegex.find(rawText)?.groupValues?.getOrNull(1)
+        val fromAccountLast4 = bankAccNumberRegex.findAll(rawText)
+            .map { it.groupValues[1] }
+            .firstOrNull { it != cardLast4 }
+        val paidDateMillis = (dateRegex.find(rawText) ?: receiptDateRegex.find(rawText))
+            ?.groupValues?.getOrNull(1)
+            ?.let { parseLocalDate(it) }
+            ?.atStartOfDay(zoneId)?.toInstant()?.toEpochMilli()
+        val referenceNumber = labeledRefRegex.find(rawText)?.groupValues?.getOrNull(1)
+            ?: standaloneRefRegex.find(rawText)?.groupValues?.getOrNull(1)
+
+        return ParsedPaymentScreenshot(
+            amountPaise = amountPaise,
+            paidDateMillis = paidDateMillis,
+            cardLast4 = cardLast4,
+            referenceNumber = referenceNumber,
+            fromAccountLast4 = fromAccountLast4
+        )
+    }
 
     fun parseStatementSummary(
         rawText: String,

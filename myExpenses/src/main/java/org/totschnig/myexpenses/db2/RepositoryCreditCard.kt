@@ -215,7 +215,8 @@ class RepositoryCreditCard @Inject constructor(
         creditCardAccountId: Long,
         fromAccountId: Long,
         amount: Long,
-        date: Long = System.currentTimeMillis()
+        date: Long = System.currentTimeMillis(),
+        referenceNumber: String? = null
     ): Result<Long> = withContext(coroutineDispatcher) {
         runCatching {
             require(creditCardAccountId != fromAccountId) { "Cannot settle credit card from itself" }
@@ -243,6 +244,17 @@ class RepositoryCreditCard @Inject constructor(
             )
 
             val transferResult = repository.createTransfer(sourceTx, destTx)
+            val cleanRef = referenceNumber?.trim()?.takeIf { it.isNotBlank() }
+            if (cleanRef != null) {
+                val refCv = ContentValues().apply { put(org.totschnig.myexpenses.provider.KEY_REFERENCE_NUMBER, cleanRef) }
+                openHelper.writableDatabase.update(
+                    org.totschnig.myexpenses.provider.TABLE_TRANSACTIONS,
+                    SQLiteDatabase.CONFLICT_NONE,
+                    refCv,
+                    "$KEY_ROWID = ? OR $KEY_TRANSFER_PEER = ?",
+                    arrayOf(transferResult.id.toString(), transferResult.id.toString())
+                )
+            }
 
             // Reduce total due on credit card
             val db = openHelper.writableDatabase
@@ -358,7 +370,8 @@ class RepositoryCreditCard @Inject constructor(
         statementId: Long,
         fromAccountId: Long,
         amount: Long,
-        paidDateMillis: Long = System.currentTimeMillis()
+        paidDateMillis: Long = System.currentTimeMillis(),
+        referenceNumber: String? = null
     ): Result<Long> = withContext(coroutineDispatcher) {
         runCatching {
             val db = openHelper.writableDatabase
@@ -383,7 +396,8 @@ class RepositoryCreditCard @Inject constructor(
                 creditCardAccountId = stmt.accountId,
                 fromAccountId = fromAccountId,
                 amount = amount,
-                date = paidDateMillis
+                date = paidDateMillis,
+                referenceNumber = referenceNumber
             ).getOrThrow()
 
             val update = ContentValues().apply {
@@ -441,6 +455,46 @@ class RepositoryCreditCard @Inject constructor(
             )
             invalidate()
         }
+    }
+
+    suspend fun getLinkedStatementForTransaction(transactionId: Long): Pair<Long, String>? =
+        withContext(coroutineDispatcher) {
+            val db = openHelper.readableDatabase
+            ensureSchema(db)
+            db.query(
+                """
+                SELECT s.$KEY_ROWID, a.$KEY_LABEL
+                FROM $TABLE_CREDIT_CARD_STATEMENTS s
+                LEFT JOIN $TABLE_ACCOUNTS a ON s.$KEY_ACCOUNTID = a.$KEY_ROWID
+                WHERE s.payment_transaction_id = ?
+                   OR s.payment_transaction_id = (SELECT $KEY_TRANSFER_PEER FROM $TABLE_TRANSACTIONS WHERE $KEY_ROWID = ?)
+                LIMIT 1
+                """.trimIndent(),
+                arrayOf(transactionId.toString(), transactionId.toString())
+            ).use { c ->
+                if (c.moveToFirst()) {
+                    val id = c.getLong(0)
+                    val label = c.getString(1)?.takeIf { it.isNotBlank() } ?: "Credit Card Bill"
+                    id to label
+                } else null
+            }
+        }
+
+    suspend fun unlinkTransactionFromAllStatements(transactionId: Long) = withContext(coroutineDispatcher) {
+        val db = openHelper.writableDatabase
+        ensureSchema(db)
+        val update = ContentValues().apply {
+            put("is_paid", 0)
+            putNull("payment_transaction_id")
+        }
+        val changed = db.update(
+            TABLE_CREDIT_CARD_STATEMENTS,
+            SQLiteDatabase.CONFLICT_NONE,
+            update,
+            "payment_transaction_id = ? OR payment_transaction_id = (SELECT $KEY_TRANSFER_PEER FROM $TABLE_TRANSACTIONS WHERE $KEY_ROWID = ?)",
+            arrayOf(transactionId.toString(), transactionId.toString())
+        )
+        if (changed > 0) invalidate()
     }
 
     suspend fun deleteStatement(statementId: Long): Result<Unit> = withContext(coroutineDispatcher) {
