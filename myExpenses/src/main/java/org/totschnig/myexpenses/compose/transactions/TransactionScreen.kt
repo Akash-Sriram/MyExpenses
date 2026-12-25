@@ -39,10 +39,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AllInclusive
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Payment
@@ -427,16 +430,25 @@ fun TransactionScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         val typeChips = listOf(
-                                            Triple("INCOME", "🟢 Income", Color(0xFF2E7D32)),
-                                            Triple("EXPENSE", "🔴 Expense", Color(0xFFC62828)),
-                                            Triple("TRANSFER", "🔁 Transfer", Color(0xFF1565C0))
+                                            Triple("INCOME", "Income", Icons.Default.ArrowDownward to Color(0xFF2E7D32)),
+                                            Triple("EXPENSE", "Expense", Icons.Default.ArrowUpward to Color(0xFFC62828)),
+                                            Triple("TRANSFER", "Transfer", Icons.Default.SwapHoriz to Color(0xFF1565C0))
                                         )
-                                        typeChips.forEach { (typeKey, label, chipColor) ->
+                                        typeChips.forEach { (typeKey, label, iconAndColor) ->
+                                            val (chipIcon, chipColor) = iconAndColor
                                             val isSelected = selectedTypeFilter == typeKey
                                             FilterChip(
                                                 selected = isSelected,
                                                 onClick = {
                                                     selectedTypeFilter = if (isSelected) null else typeKey
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = chipIcon,
+                                                        contentDescription = null,
+                                                        tint = chipColor,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
                                                 },
                                                 label = {
                                                     Text(

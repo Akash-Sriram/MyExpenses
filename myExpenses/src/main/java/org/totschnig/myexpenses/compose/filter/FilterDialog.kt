@@ -30,6 +30,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -524,7 +527,15 @@ fun FilterDialog(
                                             )
                                         }
                                     },
-                                    label = { Text("🟢 ${stringResource(R.string.income)}") }
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.ArrowDownward,
+                                            contentDescription = null,
+                                            tint = Color(0xFF2E7D32),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    label = { Text(stringResource(R.string.income)) }
                                 )
                                 FilterChip(
                                     selected = isExpenseOnly,
@@ -541,7 +552,15 @@ fun FilterDialog(
                                             )
                                         }
                                     },
-                                    label = { Text("🔴 ${stringResource(R.string.expense)}") }
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.ArrowUpward,
+                                            contentDescription = null,
+                                            tint = Color(0xFFC62828),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    label = { Text(stringResource(R.string.expense)) }
                                 )
                                 if (sumInfo.hasTransfers) {
                                     FilterChip(
@@ -553,7 +572,15 @@ fun FilterDialog(
                                                 handleTransferEdit(currentTransferCriterion as? TransferCriterion)
                                             }
                                         },
-                                        label = { Text("🔁 ${stringResource(R.string.transfer)}") }
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.SwapHoriz,
+                                                contentDescription = null,
+                                                tint = Color(0xFF1565C0),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        },
+                                        label = { Text(stringResource(R.string.transfer)) }
                                     )
                                 }
                             }

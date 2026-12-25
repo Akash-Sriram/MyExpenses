@@ -80,6 +80,7 @@ import org.totschnig.myexpenses.util.PictureDirHelper
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Payment
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
@@ -2168,7 +2169,14 @@ fun ExpenseEditScreen(
                                         selectedEventId = null
                                         selectedEventName = null
                                     },
-                                    label = { Text("📍 ${selectedEventName ?: "Trip"}", style = MaterialTheme.typography.labelSmall) },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.Place,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    },
+                                    label = { Text(selectedEventName ?: "Trip", style = MaterialTheme.typography.labelSmall) },
                                     trailingIcon = {
                                         Icon(
                                             Icons.Default.Close,
@@ -2179,16 +2187,17 @@ fun ExpenseEditScreen(
                                     colors = InputChipDefaults.inputChipColors(
                                         selectedContainerColor = tripSelectedBg,
                                         selectedLabelColor = tripSelectedFg,
+                                        selectedLeadingIconColor = tripSelectedFg,
                                         selectedTrailingIconColor = tripSelectedFg
                                     ),
                                     shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.height(28.dp)
+                                    modifier = Modifier.heightIn(min = 28.dp)
                                 )
                             } else {
                                 InputChip(
                                     selected = false,
                                     onClick = { showTripDialog = true },
-                                    label = { Text("📍 Link Trip", style = MaterialTheme.typography.labelSmall) },
+                                    label = { Text("Link Trip", style = MaterialTheme.typography.labelSmall) },
                                     leadingIcon = {
                                         Icon(
                                             Icons.Default.Place,
@@ -2198,7 +2207,7 @@ fun ExpenseEditScreen(
                                         )
                                     },
                                     shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.height(28.dp)
+                                    modifier = Modifier.heightIn(min = 28.dp)
                                 )
                             }
 
@@ -2213,9 +2222,16 @@ fun ExpenseEditScreen(
                                             selectedCommitmentId = null
                                             selectedCommitmentName = null
                                         },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.Repeat,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        },
                                         label = {
                                             Text(
-                                                text = "🔁 ${selectedCommitmentName ?: "Commitment"}",
+                                                text = selectedCommitmentName ?: "Commitment",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -2231,16 +2247,17 @@ fun ExpenseEditScreen(
                                         colors = InputChipDefaults.inputChipColors(
                                             selectedContainerColor = commSelectedBg,
                                             selectedLabelColor = commSelectedFg,
+                                            selectedLeadingIconColor = commSelectedFg,
                                             selectedTrailingIconColor = commSelectedFg
                                         ),
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.height(28.dp)
+                                        modifier = Modifier.heightIn(min = 28.dp)
                                     )
                                 } else {
                                     InputChip(
                                         selected = false,
                                         onClick = { showCommitmentDialog = true },
-                                        label = { Text("🔁 Link Commitment", style = MaterialTheme.typography.labelSmall) },
+                                        label = { Text("Link Commitment", style = MaterialTheme.typography.labelSmall) },
                                         leadingIcon = {
                                             Icon(
                                                 Icons.Default.Repeat,
@@ -2250,7 +2267,7 @@ fun ExpenseEditScreen(
                                             )
                                         },
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.height(28.dp)
+                                        modifier = Modifier.heightIn(min = 28.dp)
                                     )
                                 }
                             }
@@ -2260,9 +2277,12 @@ fun ExpenseEditScreen(
                                 FilterChip(
                                     selected = false,
                                     onClick = { showManualReference = true },
-                                    label = { Text("+ Add Ref #", style = MaterialTheme.typography.labelSmall) },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(12.dp))
+                                    },
+                                    label = { Text("Ref #", style = MaterialTheme.typography.labelSmall) },
                                     shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.height(28.dp)
+                                    modifier = Modifier.heightIn(min = 28.dp)
                                 )
                             }
 
@@ -2287,9 +2307,16 @@ fun ExpenseEditScreen(
                                             refundStatus = null
                                             refundAmount = null
                                         },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = if (isSettled) Icons.Default.Check else Icons.Default.HourglassTop,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        },
                                         label = {
                                             Text(
-                                                text = if (isSettled) "✓ Refund Settled$formattedRefundAmt" else "⏳ Awaiting Refund$formattedRefundAmt",
+                                                text = if (isSettled) "Refund Settled$formattedRefundAmt" else "Awaiting Refund$formattedRefundAmt",
                                                 style = MaterialTheme.typography.labelSmall
                                             )
                                         },
@@ -2303,16 +2330,17 @@ fun ExpenseEditScreen(
                                         colors = InputChipDefaults.inputChipColors(
                                             selectedContainerColor = if (isSettled) refundGreenBg else refundOrangeBg,
                                             selectedLabelColor = if (isSettled) refundGreenFg else refundOrangeFg,
+                                            selectedLeadingIconColor = if (isSettled) refundGreenFg else refundOrangeFg,
                                             selectedTrailingIconColor = if (isSettled) refundGreenFg else refundOrangeFg
                                         ),
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.height(28.dp)
+                                        modifier = Modifier.heightIn(min = 28.dp)
                                     )
                                 } else {
                                     FilterChip(
                                         selected = false,
                                         onClick = { awaitingRefund = true },
-                                        label = { Text("⏳ Track Refund", style = MaterialTheme.typography.labelSmall) },
+                                        label = { Text("Track Refund", style = MaterialTheme.typography.labelSmall) },
                                         leadingIcon = {
                                             Icon(Icons.Default.HourglassTop, contentDescription = null, modifier = Modifier.size(12.dp), tint = refundOrangeFg)
                                         },
@@ -2321,7 +2349,7 @@ fun ExpenseEditScreen(
                                             labelColor = refundOrangeFg
                                         ),
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.height(28.dp)
+                                        modifier = Modifier.heightIn(min = 28.dp)
                                     )
                                 }
                             }
@@ -2343,9 +2371,16 @@ fun ExpenseEditScreen(
                                     InputChip(
                                         selected = true,
                                         onClick = { showRefundLinkDialog = true },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.AutoMirrored.Filled.Undo,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        },
                                         label = {
                                             Text(
-                                                text = "↩ Refund for: $payeeName$formattedRefundAmt",
+                                                text = "Refund for: $payeeName$formattedRefundAmt",
                                                 style = MaterialTheme.typography.labelSmall
                                             )
                                         },
@@ -2365,10 +2400,11 @@ fun ExpenseEditScreen(
                                         colors = InputChipDefaults.inputChipColors(
                                             selectedContainerColor = linkGreenBg,
                                             selectedLabelColor = linkGreenFg,
+                                            selectedLeadingIconColor = linkGreenFg,
                                             selectedTrailingIconColor = linkGreenFg
                                         ),
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.height(28.dp)
+                                        modifier = Modifier.heightIn(min = 28.dp)
                                     )
                                 } else if (pendingRefunds.isNotEmpty()) {
                                     FilterChip(
@@ -2376,13 +2412,13 @@ fun ExpenseEditScreen(
                                         onClick = { showRefundLinkDialog = true },
                                         label = {
                                             Text(
-                                                text = "↩ Link to Refund (${pendingRefunds.size})",
+                                                text = "Link to Refund (${pendingRefunds.size})",
                                                 style = MaterialTheme.typography.labelSmall
                                             )
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                Icons.Default.HourglassTop,
+                                                Icons.AutoMirrored.Filled.Undo,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(12.dp),
                                                 tint = linkGreenFg
@@ -2393,7 +2429,7 @@ fun ExpenseEditScreen(
                                             labelColor = linkGreenFg
                                         ),
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.height(28.dp)
+                                        modifier = Modifier.heightIn(min = 28.dp)
                                     )
                                 }
                             }
@@ -2414,19 +2450,19 @@ fun ExpenseEditScreen(
                                         )
                                     },
                                     shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.height(28.dp)
+                                    modifier = Modifier.heightIn(min = 28.dp)
                                 )
                             }
 
                             InputChip(
                                 selected = false,
                                 onClick = { showTagSheet = true },
-                                label = { Text("+ Tag", style = MaterialTheme.typography.labelSmall) },
+                                label = { Text("Tag", style = MaterialTheme.typography.labelSmall) },
                                 leadingIcon = {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(12.dp))
                                 },
                                 shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.height(28.dp)
+                                modifier = Modifier.heightIn(min = 28.dp)
                             )
                         }
                     }

@@ -28,8 +28,14 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallSplit
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -632,36 +638,60 @@ fun Modifier.voidMarker(crStatus: CrStatus): Modifier {
 }
 
 @Composable
-fun InlineChip(text: String, color: Color?) {
-    Text(
-        text = text,
+fun InlineChip(
+    text: String,
+    color: Color?,
+    icon: ImageVector? = null
+) {
+    val tint = color ?: MaterialTheme.colorScheme.onSurface
+    Row(
         modifier = Modifier
-            .tagBorder(color ?: MaterialTheme.colorScheme.onSurface)
+            .tagBorder(tint)
             .padding(bottom = 2.dp),
-        style = MaterialTheme.typography.bodySmall
-    )
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(12.dp)
+            )
+        }
+        Text(
+            text = text,
+            color = tint,
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
 }
 
 @Composable
 fun RefundBadge(status: String, isCredit: Boolean = false) {
     if (isCredit) {
-        InlineChip(text = "↩ Refund Received", color = Color(0xFF2E7D32))
+        InlineChip(
+            text = "Refund Received",
+            color = Color(0xFF2E7D32),
+            icon = Icons.AutoMirrored.Filled.Undo
+        )
     } else {
         val isPending = status == "PENDING"
         val color = if (isPending) Color(0xFFE65100) else Color(0xFF2E7D32)
-        val text = if (isPending) "⏳ Refund Pending" else "✓ Refunded"
-        InlineChip(text = text, color = color)
+        val text = if (isPending) "Refund Pending" else "Refunded"
+        val icon = if (isPending) Icons.Default.HourglassTop else Icons.Default.Check
+        InlineChip(text = text, color = color, icon = icon)
     }
 }
 
 @Composable
 fun EventBadge(name: String) {
-    InlineChip(text = "📍 $name", color = Color(0xFF0288D1))
+    InlineChip(text = name, color = Color(0xFF0288D1), icon = Icons.Default.Place)
 }
 
 @Composable
 fun CommitmentBadge(name: String) {
-    InlineChip(text = "🔁 $name", color = Color(0xFF5E35B1))
+    InlineChip(text = name, color = Color(0xFF5E35B1), icon = Icons.Default.Repeat)
 }
 
 @Preview
