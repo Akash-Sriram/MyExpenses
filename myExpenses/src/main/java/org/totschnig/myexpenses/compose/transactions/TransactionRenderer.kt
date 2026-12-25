@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -349,10 +350,11 @@ abstract class ItemRenderer(
 
                     icon != null -> Icon(icon)
 
-                    isTransfer -> CharIcon(
-                        char = if (accountLabel != null) '⬧' else getIndicatorCharForLabel(
-                            displayAmount.amountMinor > 0
-                        )
+                    isTransfer -> Icon(
+                        imageVector = Icons.Default.SwapHoriz,
+                        contentDescription = stringResource(id = R.string.transfer),
+                        modifier = Modifier.fillMaxSize(),
+                        tint = Color(0xFF1565C0)
                     )
 
                     status == STATUS_ARCHIVE -> Icon(
