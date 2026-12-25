@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -52,6 +53,7 @@ import org.totschnig.myexpenses.domain.commitment.CommitmentStatus
 import org.totschnig.myexpenses.domain.commitment.RecurringCommitment
 import org.totschnig.myexpenses.domain.commitment.RecurringCycle
 import org.totschnig.myexpenses.domain.commitment.RecurringType
+import org.totschnig.myexpenses.domain.loan.CreditCardStatement
 import org.totschnig.myexpenses.domain.loan.EmiInstallment
 import org.totschnig.myexpenses.domain.loan.Loan
 import org.totschnig.myexpenses.domain.loan.LoanProgress
@@ -60,6 +62,7 @@ import org.totschnig.myexpenses.domain.loan.LoanStatus
 private enum class LibraryFilter(val label: String) {
     ALL("All"),
     LOANS("Loans"),
+    CREDIT_CARDS("Credit Cards"),
     BILL("Bills"),
     SUBSCRIPTION("Subscriptions"),
     INSURANCE("Insurance"),
@@ -76,7 +79,10 @@ fun CommitmentsAllTab(
     onOpenLoan: (Loan) -> Unit,
     onPayLoanEmi: (Loan, EmiInstallment) -> Unit,
     onAddCommitment: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    creditCardStatements: List<CreditCardStatement> = emptyList(),
+    onOpenCreditCardStatement: (CreditCardStatement) -> Unit = {},
+    onPayCreditCardBill: (CreditCardStatement) -> Unit = {}
 ) {
     val palette = commitmentSemanticColors()
     var selectedFilterName by rememberSaveable { mutableStateOf(LibraryFilter.ALL.name) }
@@ -87,12 +93,14 @@ fun CommitmentsAllTab(
     val activeCommitments = commitments.filter { it.status == CommitmentStatus.ACTIVE }
     val archivedCommitments = commitments.filter { it.status != CommitmentStatus.ACTIVE }
     val closedLoans = allLoans.filter { it.status != LoanStatus.ACTIVE }
-    val hasArchived = archivedCommitments.isNotEmpty() || closedLoans.isNotEmpty()
+    val unpaidCcStatements = creditCardStatements.filter { !it.isPaid }
+    val paidCcStatements = creditCardStatements.filter { it.isPaid }
+    val hasArchived = archivedCommitments.isNotEmpty() || closedLoans.isNotEmpty() || paidCcStatements.isNotEmpty()
 
     val visibleCommitments = (if (showArchived) commitments else activeCommitments).filter { c ->
         when (selectedFilter) {
             LibraryFilter.ALL -> true
-            LibraryFilter.LOANS -> false
+            LibraryFilter.LOANS, LibraryFilter.CREDIT_CARDS -> false
             LibraryFilter.BILL -> c.type == RecurringType.BILL
             LibraryFilter.SUBSCRIPTION -> c.type == RecurringType.SUBSCRIPTION
             LibraryFilter.INSURANCE -> c.type == RecurringType.INSURANCE
@@ -102,8 +110,14 @@ fun CommitmentsAllTab(
     }
 
     val showLoans = selectedFilter == LibraryFilter.ALL || selectedFilter == LibraryFilter.LOANS
+    val showCreditCards = selectedFilter == LibraryFilter.ALL || selectedFilter == LibraryFilter.CREDIT_CARDS
     val visibleActiveLoans = if (showLoans) activeLoansWithProgress else emptyList()
     val visibleClosedLoans = if (showLoans && showArchived) closedLoans else emptyList()
+    val visibleCreditCardStatements = if (showCreditCards) {
+        if (showArchived) creditCardStatements else unpaidCcStatements
+    } else {
+        emptyList()
+    }
 
     // Only display filter chips that actually have items (plus All)
     val sourceForChips = if (showArchived) commitments else activeCommitments
@@ -111,6 +125,9 @@ fun CommitmentsAllTab(
         add(LibraryFilter.ALL)
         if (activeLoansWithProgress.isNotEmpty() || (showArchived && closedLoans.isNotEmpty())) {
             add(LibraryFilter.LOANS)
+        }
+        if (unpaidCcStatements.isNotEmpty() || (showArchived && paidCcStatements.isNotEmpty())) {
+            add(LibraryFilter.CREDIT_CARDS)
         }
         RecurringType.entries.forEach { type ->
             if (sourceForChips.any { it.type == type }) {
@@ -195,6 +212,88 @@ fun CommitmentsAllTab(
                 }
             }
 
+            // Credit Card Statements Section
+            if (visibleCreditCardStatements.isNotEmpty()) {
+                if (selectedFilter == LibraryFilter.ALL) {
+                    item(key = "sec_cc_statements") {
+                        Text(
+                            text = "Credit Card Bills (${visibleCreditCardStatements.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
+                items(items = visibleCreditCardStatements, key = { "cc_${it.id}" }) { stmt ->
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(if (stmt.isPaid) 0.72f else 1f)
+                            .clickable { onOpenCreditCardStatement(stmt) },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.loanAccent.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CreditCard,
+                                    contentDescription = null,
+                                    tint = palette.loanAccent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stmt.accountLabel?.takeIf { it.isNotBlank() } ?: "Credit Card Bill",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Due ${formatFullDate(stmt.dueDate)} • ${if (stmt.isPaid) "Paid" else "Unpaid"}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (stmt.isPaid) palette.paidAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = formatCommitmentAmount(stmt.totalDueAmount),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (!stmt.isPaid) {
+                                    Spacer(Modifier.height(4.dp))
+                                    FilledTonalButton(
+                                        onClick = { onPayCreditCardBill(stmt) },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                        modifier = Modifier.height(30.dp)
+                                    ) {
+                                        Text("Pay", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Recurring Commitments Section
             if (visibleCommitments.isNotEmpty()) {
                 if (selectedFilter == LibraryFilter.ALL && visibleActiveLoans.isNotEmpty()) {
@@ -271,7 +370,7 @@ fun CommitmentsAllTab(
             }
 
             // Empty State
-            if (visibleActiveLoans.isEmpty() && visibleCommitments.isEmpty() && visibleClosedLoans.isEmpty()) {
+            if (visibleActiveLoans.isEmpty() && visibleCommitments.isEmpty() && visibleClosedLoans.isEmpty() && visibleCreditCardStatements.isEmpty()) {
                 item(key = "empty_all") {
                     Card(
                         modifier = Modifier.fillMaxWidth(),

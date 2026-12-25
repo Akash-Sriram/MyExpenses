@@ -136,5 +136,26 @@ data class CreditCardDetail(
     val minimumDueAmount: Long = 0,      // Minimum due to avoid penalty
     val unbilledAmount: Long = 0,        // Current cycle spends since statement date
     val lastStatementDate: Long? = null,
-    val lastDueDate: Long? = null
+    val lastDueDate: Long? = null,
+    val cardLast4: String? = null
+)
+
+/**
+ * Represents a single monthly Credit Card statement cycle with its actual due date,
+ * total/minimum due amounts, optional unlocked PDF URI, and payment transfer link.
+ */
+data class CreditCardStatement(
+    val id: Long = 0,
+    val accountId: Long,
+    val statementDate: Long,
+    val dueDate: Long,
+    val totalDueAmount: Long,
+    val minDueAmount: Long = 0L,
+    val statementPdfUri: String? = null,
+    val isPaid: Boolean = false,
+    val paymentTransactionId: Long? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    // Enriched display metadata
+    val accountLabel: String? = null,
+    val cardLast4: String? = null
 )

@@ -176,6 +176,7 @@ class AccountEdit : ProtectedFragmentActivity(), OnDialogResultListener {
             initialIsCriterionNegative = initialCriterionNegative,
             initialStatementDay = ccDetail?.statementDayOfMonth ?: 15,
             initialDueDay = ccDetail?.dueDayOfMonth ?: 5,
+            initialCardLast4 = ccDetail?.cardLast4 ?: "",
             initialExchangeRate = initialExchangeRateStr,
             initialExcludeFromTotals = account.excludeFromTotals,
             initialDynamicExchangeRates = account.dynamicExchangeRates,
@@ -184,8 +185,8 @@ class AccountEdit : ProtectedFragmentActivity(), OnDialogResultListener {
             homeCurrency = homeCurrency,
             currencyContextLookup = { code -> currencyContext[code] },
             tags = tags,
-            onSaveCreditCardCycle = { limitPaise, sDay, dDay ->
-                viewModel.saveCreditCardCycle(account.id, limitPaise, sDay, dDay)
+            onSaveCreditCardCycle = { limitPaise, sDay, dDay, last4 ->
+                viewModel.saveCreditCardCycle(account.id, limitPaise, sDay, dDay, last4)
             },
             onSelectTags = {
                 val intent = Intent(this, ManageTags::class.java).apply {

@@ -124,6 +124,7 @@ fun AccountEditScreen(
     initialDynamicExchangeRates: Boolean = false,
     initialStatementDay: Int = 15,
     initialDueDay: Int = 5,
+    initialCardLast4: String = "",
     availableCurrencies: List<Currency>,
     availableAccountTypes: List<AccountType>,
     homeCurrency: CurrencyUnit,
@@ -132,7 +133,7 @@ fun AccountEditScreen(
     onSelectTags: () -> Unit,
     onRemoveTag: (Tag) -> Unit,
     onColorPaletteRequested: () -> Unit,
-    onSaveCreditCardCycle: ((limitPaise: Long, statementDay: Int, dueDay: Int) -> Unit)? = null,
+    onSaveCreditCardCycle: ((limitPaise: Long, statementDay: Int, dueDay: Int, cardLast4: String?) -> Unit)? = null,
     onSave: (
         label: String,
         description: String,
@@ -159,6 +160,7 @@ fun AccountEditScreen(
     var isCriterionNegative by remember { mutableStateOf(initialIsCriterionNegative || selectedAccountType.name == PREDEFINED_NAME_CCARD) }
     var statementDayStr by remember { mutableStateOf(initialStatementDay.toString()) }
     var dueDayStr by remember { mutableStateOf(initialDueDay.toString()) }
+    var cardLast4Str by remember { mutableStateOf(initialCardLast4) }
     var exchangeRateStr by remember { mutableStateOf(initialExchangeRate) }
     var excludeFromTotals by remember { mutableStateOf(initialExcludeFromTotals) }
     var dynamicExchangeRates by remember { mutableStateOf(initialDynamicExchangeRates) }
@@ -182,7 +184,7 @@ fun AccountEditScreen(
             criterionStr != initialCriterion ||
             isCriterionNegative != initialIsCriterionNegative ||
             excludeFromTotals != initialExcludeFromTotals ||
-            (selectedAccountType.name == PREDEFINED_NAME_CCARD && (statementDayStr != initialStatementDay.toString() || dueDayStr != initialDueDay.toString()))
+            (selectedAccountType.name == PREDEFINED_NAME_CCARD && (statementDayStr != initialStatementDay.toString() || dueDayStr != initialDueDay.toString() || cardLast4Str != initialCardLast4))
 
     fun handleBack() {
         if (isDirty) {
@@ -227,7 +229,7 @@ fun AccountEditScreen(
             val limitPaise = (parsedCriterion?.abs()?.movePointRight(currentCurrencyUnit.fractionDigits)?.toLong()) ?: 0L
             val sDay = statementDayStr.toIntOrNull() ?: 15
             val dDay = dueDayStr.toIntOrNull() ?: 5
-            onSaveCreditCardCycle?.invoke(limitPaise, sDay, dDay)
+            onSaveCreditCardCycle?.invoke(limitPaise, sDay, dDay, cardLast4Str.takeIf { it.length == 4 })
         }
 
         onSave(
@@ -741,6 +743,15 @@ fun AccountEditScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
+                        OutlinedTextField(
+                            value = cardLast4Str,
+                            onValueChange = { cardLast4Str = it.filter { ch -> ch.isDigit() }.take(4) },
+                            label = { Text("Card Last 4 Digits (for Statement PDF)") },
+                            placeholder = { Text("e.g. 5007") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }

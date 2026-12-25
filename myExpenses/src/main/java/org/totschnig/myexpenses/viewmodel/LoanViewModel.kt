@@ -30,6 +30,8 @@ import org.totschnig.myexpenses.domain.commitment.RecurringPayment
 import org.totschnig.myexpenses.domain.commitment.SuggestedTransactionMatch
 import org.totschnig.myexpenses.domain.commitment.UpcomingRow
 import org.totschnig.myexpenses.domain.commitment.UpcomingStatus
+import org.totschnig.myexpenses.domain.loan.CreditCardDetail
+import org.totschnig.myexpenses.domain.loan.CreditCardStatement
 import org.totschnig.myexpenses.domain.loan.EmiCalculator
 import org.totschnig.myexpenses.domain.loan.EmiInstallment
 import org.totschnig.myexpenses.domain.loan.InstallmentStatus
@@ -163,6 +165,16 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
             .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
     }
 
+    val allCreditCardDetails: StateFlow<List<CreditCardDetail>> by lazy {
+        repositoryCreditCard.getAllCreditCardDetails()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
+    }
+
+    val allCreditCardStatements: StateFlow<List<CreditCardStatement>> by lazy {
+        repositoryCreditCard.observeAllStatements()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
+    }
+
     val suggestedMatches: StateFlow<List<SuggestedTransactionMatch>> by lazy {
         repositoryCommitment.observeSuggestedMatches()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, emptyList())
@@ -186,9 +198,18 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
             allCommitments,
             monthPayments,
             allLoansWithInstallments,
-            allAccounts
-        ) { month, commitments, paymentsInMonth, loansWithInsts, accountList ->
-            buildUpcomingMonthState(month, commitments, paymentsInMonth, loansWithInsts, accountList)
+            allAccounts,
+            allCreditCardStatements
+        ) { args ->
+            @Suppress("UNCHECKED_CAST")
+            buildUpcomingMonthState(
+                month = args[0] as YearMonth,
+                commitments = args[1] as List<RecurringCommitment>,
+                paymentsInMonth = args[2] as List<RecurringPayment>,
+                loansWithInsts = args[3] as List<Pair<Loan, List<EmiInstallment>>>,
+                accountList = args[4] as List<AccountMinimal>,
+                ccStatements = args[5] as List<CreditCardStatement>
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribedWithTimeout, UpcomingMonthUiState())
     }
 
@@ -332,7 +353,70 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
 
     fun refreshCommitments() {
         repositoryCommitment.refresh()
+        repositoryCreditCard.refresh()
     }
+
+    // ==================== CREDIT CARD STATEMENT ACTIONS ====================
+
+    fun saveCreditCardStatement(
+        statement: CreditCardStatement,
+        onComplete: (Long) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val id = repositoryCreditCard.saveStatement(statement)
+            onComplete(id)
+        }
+    }
+
+    fun payCreditCardStatement(
+        statementId: Long,
+        fromAccountId: Long,
+        amount: Long,
+        paidDateMillis: Long = System.currentTimeMillis(),
+        onComplete: (Boolean) -> Unit = {}
+    ) = launchWithTxRefresh({
+        repositoryCreditCard.payStatement(
+            statementId = statementId,
+            fromAccountId = fromAccountId,
+            amount = amount,
+            paidDateMillis = paidDateMillis
+        ).isSuccess
+    }, onComplete)
+
+    fun linkTransferToCreditCardStatement(
+        statementId: Long,
+        transactionId: Long,
+        onComplete: (Boolean) -> Unit = {}
+    ) = launchWithTxRefresh({
+        repositoryCreditCard.linkTransferToStatement(statementId, transactionId).isSuccess
+    }, onComplete)
+
+    fun unmarkCreditCardStatementPaid(
+        statementId: Long,
+        onComplete: (Boolean) -> Unit = {}
+    ) = launchWithTxRefresh({
+        repositoryCreditCard.unmarkStatementPaid(statementId).isSuccess
+    }, onComplete)
+
+    fun deleteCreditCardStatement(
+        statementId: Long,
+        onComplete: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            repositoryCreditCard.deleteStatement(statementId)
+            onComplete()
+        }
+    }
+
+    suspend fun getCandidatePaymentTransactionsForCard(
+        creditCardAccountId: Long,
+        searchQuery: String = "",
+        limit: Int = 80
+    ): List<CandidateTransaction> = repositoryCreditCard.getCandidatePaymentTransactions(
+        creditCardAccountId = creditCardAccountId,
+        searchQuery = searchQuery,
+        limit = limit
+    )
 
     // ==================== LOAN / EMI ACTIONS ====================
 
@@ -441,6 +525,7 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
         paymentsInMonth: List<RecurringPayment>,
         loansWithInsts: List<Pair<Loan, List<EmiInstallment>>>,
         accountList: List<AccountMinimal>,
+        ccStatements: List<CreditCardStatement> = emptyList(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): UpcomingMonthUiState {
         val today = LocalDate.now(zoneId)
@@ -579,7 +664,45 @@ class LoanViewModel(application: Application) : ContentResolvingAndroidViewModel
             }
         }
 
-        // 4. Watchlist: active items flagged "Cancel before renewal"
+        // 4. Credit Card Statement Bills
+        for (stmt in ccStatements) {
+            if (stmt.isPaid) {
+                if (stmt.dueDate in monthStartMillis..monthEndMillis) {
+                    paid.add(
+                        UpcomingRow.CreditCardBillRow(
+                            statement = stmt,
+                            dueDate = stmt.dueDate,
+                            amount = stmt.totalDueAmount,
+                            status = UpcomingStatus.PAID
+                        )
+                    )
+                }
+            } else {
+                if (month == currentMonth && stmt.dueDate < startOfTodayMillis) {
+                    overdue.add(
+                        UpcomingRow.CreditCardBillRow(
+                            statement = stmt,
+                            dueDate = stmt.dueDate,
+                            amount = stmt.totalDueAmount,
+                            status = UpcomingStatus.OVERDUE
+                        )
+                    )
+                } else if (stmt.dueDate in monthStartMillis..monthEndMillis) {
+                    val isPastDue = stmt.dueDate < startOfTodayMillis
+                    val target = if (isPastDue) overdue else due
+                    target.add(
+                        UpcomingRow.CreditCardBillRow(
+                            statement = stmt,
+                            dueDate = stmt.dueDate,
+                            amount = stmt.totalDueAmount,
+                            status = if (isPastDue) UpcomingStatus.OVERDUE else UpcomingStatus.DUE
+                        )
+                    )
+                }
+            }
+        }
+
+        // 5. Watchlist: active items flagged "Cancel before renewal"
         val watchlist = commitments.filter {
             it.status == CommitmentStatus.ACTIVE && it.cancelBeforeRenewal
         }.sortedBy { it.nextDueDate ?: Long.MAX_VALUE }

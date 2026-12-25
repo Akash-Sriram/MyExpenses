@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Link
@@ -58,6 +59,7 @@ import org.totschnig.myexpenses.domain.commitment.RecurringCommitment
 import org.totschnig.myexpenses.domain.commitment.SuggestedTransactionMatch
 import org.totschnig.myexpenses.domain.commitment.UpcomingRow
 import org.totschnig.myexpenses.domain.commitment.UpcomingStatus
+import org.totschnig.myexpenses.domain.loan.CreditCardStatement
 import org.totschnig.myexpenses.domain.loan.EmiInstallment
 import org.totschnig.myexpenses.domain.loan.Loan
 import org.totschnig.myexpenses.viewmodel.UpcomingMonthUiState
@@ -73,6 +75,8 @@ fun CommitmentsUpcomingTab(
     onOpenCommitment: (RecurringCommitment) -> Unit,
     onPayLoanEmi: (Loan, EmiInstallment) -> Unit,
     onOpenLoan: (Loan) -> Unit,
+    onPayCreditCardBill: (CreditCardStatement) -> Unit = {},
+    onOpenCreditCardStatement: (CreditCardStatement) -> Unit = {},
     onConfirmSuggestion: (SuggestedTransactionMatch) -> Unit,
     onDismissSuggestion: (SuggestedTransactionMatch) -> Unit,
     modifier: Modifier = Modifier
@@ -148,12 +152,14 @@ fun CommitmentsUpcomingTab(
                         when (row) {
                             is UpcomingRow.RecurringRow -> onOpenCommitment(row.commitment)
                             is UpcomingRow.LoanEmiRow -> onOpenLoan(row.loan)
+                            is UpcomingRow.CreditCardBillRow -> onOpenCreditCardStatement(row.statement)
                         }
                     },
                     onQuickPay = {
                         when (row) {
                             is UpcomingRow.RecurringRow -> onPayRecurring(row.commitment)
                             is UpcomingRow.LoanEmiRow -> onPayLoanEmi(row.loan, row.installment)
+                            is UpcomingRow.CreditCardBillRow -> onPayCreditCardBill(row.statement)
                         }
                     }
                 )
@@ -177,6 +183,7 @@ fun CommitmentsUpcomingTab(
                         when (row) {
                             is UpcomingRow.RecurringRow -> onOpenCommitment(row.commitment)
                             is UpcomingRow.LoanEmiRow -> onOpenLoan(row.loan)
+                            is UpcomingRow.CreditCardBillRow -> onOpenCreditCardStatement(row.statement)
                         }
                     },
                     onQuickPay = {
@@ -185,6 +192,7 @@ fun CommitmentsUpcomingTab(
                                 if (!row.isProjected) onPayRecurring(row.commitment)
                             }
                             is UpcomingRow.LoanEmiRow -> onPayLoanEmi(row.loan, row.installment)
+                            is UpcomingRow.CreditCardBillRow -> onPayCreditCardBill(row.statement)
                         }
                     }
                 )
@@ -244,6 +252,7 @@ fun CommitmentsUpcomingTab(
                             when (row) {
                                 is UpcomingRow.RecurringRow -> onOpenCommitment(row.commitment)
                                 is UpcomingRow.LoanEmiRow -> onOpenLoan(row.loan)
+                                is UpcomingRow.CreditCardBillRow -> onOpenCreditCardStatement(row.statement)
                             }
                         },
                         onQuickPay = null
@@ -577,10 +586,12 @@ private fun UpcomingCommitmentRowCard(
 ) {
     val accent = when (row) {
         is UpcomingRow.LoanEmiRow -> palette.loanAccent
+        is UpcomingRow.CreditCardBillRow -> palette.loanAccent
         is UpcomingRow.RecurringRow -> palette.accentFor(row.commitment.type)
     }
     val icon = when (row) {
         is UpcomingRow.LoanEmiRow -> loanIcon()
+        is UpcomingRow.CreditCardBillRow -> Icons.Default.CreditCard
         is UpcomingRow.RecurringRow -> row.commitment.type.icon()
     }
     val isPaid = row.status == UpcomingStatus.PAID
@@ -592,6 +603,13 @@ private fun UpcomingCommitmentRowCard(
             add("EMI #${row.installment.installmentNumber}")
             if (isPaid) add("Paid ${formatShortDate(row.dueDate)}")
             else add("${formatShortDate(row.dueDate)} • ${formatRelativeDue(row.dueDate)}")
+        }.joinToString(" • ")
+
+        is UpcomingRow.CreditCardBillRow -> buildList {
+            row.statement.cardLast4?.let { add("••••$it") }
+            if (isPaid) add("Paid")
+            else add("${formatShortDate(row.dueDate)} • ${formatRelativeDue(row.dueDate)}")
+            if (row.statement.statementPdfUri != null) add("PDF")
         }.joinToString(" • ")
 
         is UpcomingRow.RecurringRow -> buildList {

@@ -1,13 +1,22 @@
 package org.totschnig.myexpenses.reconcile
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.text.PDFTextStripper
+import org.totschnig.myexpenses.util.crypt.PdfPasswordStore
 import timber.log.Timber
 import java.io.File
 import java.time.LocalDate
@@ -22,7 +31,8 @@ data class ParsedBillSummary(
     val dueDateMillis: Long? = null,
     val statementDateMillis: Long? = null,
     val totalAmountDuePaise: Long? = null,
-    val minimumAmountDuePaise: Long? = null
+    val minimumAmountDuePaise: Long? = null,
+    val cardLast4: String? = null
 )
 
 sealed interface BillPdfResult {
@@ -73,46 +83,77 @@ object BillPdfHelper {
         ensurePdfBox(context)
         val fileName = resolveFileName(context, uri)
         return try {
-            val stream = context.contentResolver.openInputStream(uri)
-                ?: return BillPdfResult.Error("Unable to open PDF: $fileName")
+            val candidates = if (password != null) {
+                listOf<String?>(password)
+            } else {
+                listOf<String?>(null) + PdfPasswordStore.getSavedPasswords(context)
+            }
 
-            val document = stream.use { input ->
-                try {
-                    if (password != null) PDDocument.load(input, password)
-                    else PDDocument.load(input)
-                } catch (_: InvalidPasswordException) {
-                    return BillPdfResult.PasswordRequired(
-                        fileName = fileName,
-                        uri = uri,
-                        errorMessage = if (password != null) "Incorrect password. Please try again." else null
-                    )
-                } catch (e: Exception) {
-                    if (e.message?.contains("password", ignoreCase = true) == true ||
-                        e.message?.contains("encrypted", ignoreCase = true) == true
-                    ) {
-                        return BillPdfResult.PasswordRequired(
-                            fileName = fileName,
-                            uri = uri,
-                            errorMessage = if (password != null) "Incorrect password. Please try again." else null
-                        )
+            var loadedDoc: PDDocument? = null
+            var usedPassword: String? = null
+            for (pwd in candidates) {
+                val stream = context.contentResolver.openInputStream(uri)
+                    ?: return BillPdfResult.Error("Unable to open PDF: $fileName")
+                val attempt = stream.use { input ->
+                    try {
+                        if (pwd != null) PDDocument.load(input, pwd) else PDDocument.load(input)
+                    } catch (_: InvalidPasswordException) {
+                        null
+                    } catch (e: Exception) {
+                        if (e.message?.contains("password", ignoreCase = true) == true ||
+                            e.message?.contains("encrypted", ignoreCase = true) == true
+                        ) {
+                            null
+                        } else {
+                            throw e
+                        }
                     }
-                    throw e
+                }
+                if (attempt != null) {
+                    loadedDoc = attempt
+                    usedPassword = pwd
+                    break
                 }
             }
 
-            document.use { doc ->
-                val wasEncrypted = doc.isEncrypted
+            val doc = loadedDoc ?: return BillPdfResult.PasswordRequired(
+                fileName = fileName,
+                uri = uri,
+                errorMessage = if (password != null) "Incorrect password. Please try again." else null
+            )
+
+            doc.use { document ->
+                val wasEncrypted = document.isEncrypted
+                if (wasEncrypted && !usedPassword.isNullOrBlank()) {
+                    PdfPasswordStore.savePassword(context, usedPassword)
+                }
+
                 val stripper = PDFTextStripper().apply {
                     startPage = 1
-                    endPage = minOf(2, doc.numberOfPages.coerceAtLeast(1))
+                    endPage = minOf(2, document.numberOfPages.coerceAtLeast(1))
                 }
-                val text = stripper.getText(doc)
-                val summary = parseStatementSummary(text, zoneId)
+                val text = stripper.getText(document)
+                var summary = parseStatementSummary(text, zoneId, fileNameFallback = fileName)
 
                 val outputUri = if (saveUnlockedCopy && wasEncrypted) {
-                    saveDecryptedCopy(context, doc, fileName) ?: uri
+                    saveDecryptedCopy(context, document, fileName) ?: uri
                 } else {
                     uri
+                }
+
+                // Fallback to Page-1 OCR when summary amount is font-obfuscated (e.g. Coral `UYZ.AA`)
+                if (summary.totalAmountDuePaise == null) {
+                    val ocrText = runPage1OcrFallback(context, outputUri)
+                    if (!ocrText.isNullOrBlank()) {
+                        val ocrSummary = parseStatementSummary(ocrText, zoneId, fileNameFallback = fileName)
+                        summary = summary.copy(
+                            dueDateMillis = summary.dueDateMillis ?: ocrSummary.dueDateMillis,
+                            statementDateMillis = summary.statementDateMillis ?: ocrSummary.statementDateMillis,
+                            totalAmountDuePaise = ocrSummary.totalAmountDuePaise,
+                            minimumAmountDuePaise = summary.minimumAmountDuePaise ?: ocrSummary.minimumAmountDuePaise,
+                            cardLast4 = summary.cardLast4 ?: ocrSummary.cardLast4
+                        )
+                    }
                 }
 
                 BillPdfResult.Success(
@@ -126,6 +167,29 @@ object BillPdfHelper {
             Timber.e(e, "Failed to inspect PDF %s", fileName)
             BillPdfResult.Error(e.message ?: "Failed to read PDF")
         }
+    }
+
+    private fun runPage1OcrFallback(context: Context, pdfUri: Uri): String? = try {
+        context.contentResolver.openFileDescriptor(pdfUri, "r")?.use { pfd ->
+            PdfRenderer(pfd).use { renderer ->
+                if (renderer.pageCount <= 0) return null
+                renderer.openPage(0).use { page ->
+                    val scale = 2
+                    val width = (page.width * scale).coerceAtMost(2400)
+                    val height = (page.height * scale).coerceAtMost(3400)
+                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    Canvas(bitmap).drawColor(Color.WHITE)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                    val visionText = Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)))
+                    bitmap.recycle()
+                    visionText.text
+                }
+            }
+        }
+    } catch (e: Exception) {
+        Timber.w(e, "Page-1 OCR fallback failed")
+        null
     }
 
     private fun saveDecryptedCopy(
@@ -182,12 +246,17 @@ object BillPdfHelper {
         RegexOption.IGNORE_CASE
     )
 
+    private val maskedCardRegex = Regex("""\b\d{4}[Xx*]{4,8}(\d{4})\b""")
+
     fun parseStatementSummary(
         rawText: String,
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        fileNameFallback: String? = null
     ): ParsedBillSummary {
         val lines = rawText.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        if (lines.isEmpty()) return ParsedBillSummary()
+        val cardLast4 = maskedCardRegex.find(rawText)?.groupValues?.getOrNull(1)
+            ?: fileNameFallback?.let { maskedCardRegex.find(it)?.groupValues?.getOrNull(1) }
+        if (lines.isEmpty()) return ParsedBillSummary(cardLast4 = cardLast4)
 
         val dueDate = findDateAfterLabel(
             lines = lines,
@@ -212,7 +281,8 @@ object BillPdfHelper {
             dueDateMillis = dueDate,
             statementDateMillis = statementDate,
             totalAmountDuePaise = totalDue,
-            minimumAmountDuePaise = minDue
+            minimumAmountDuePaise = minDue,
+            cardLast4 = cardLast4
         )
     }
 

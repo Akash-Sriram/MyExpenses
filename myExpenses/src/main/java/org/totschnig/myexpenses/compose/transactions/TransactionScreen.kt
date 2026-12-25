@@ -174,8 +174,12 @@ import androidx.compose.material.icons.filled.FindInPage
 import androidx.compose.material3.OutlinedButton
 import kotlinx.coroutines.launch
 import org.totschnig.myexpenses.compose.accounts.CreditCardCycleCard
+import org.totschnig.myexpenses.compose.commitments.AddCreditCardStatementDialog
+import org.totschnig.myexpenses.compose.commitments.PayCreditCardBillDialog
+import org.totschnig.myexpenses.domain.loan.CreditCardStatement
 import org.totschnig.myexpenses.model.PREDEFINED_NAME_BANK
 import org.totschnig.myexpenses.model.PREDEFINED_NAME_CCARD
+import org.totschnig.myexpenses.viewmodel.data.AccountMinimal
 import org.totschnig.myexpenses.viewmodel.data.Transaction2
 
 enum class FabStyle {
@@ -213,6 +217,8 @@ fun TransactionScreen(
     val hideBalances by viewModel.hideBalances.collectAsStateWithLifecycle(initialValue = false)
     val coroutineScope = rememberCoroutineScope()
     val tabRowState = rememberCollapsingTabRowState()
+    var ccStatementAccountId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var payCcAccountId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val accountList = viewModel.accountList.collectAsState(emptyList()).value.takeIf {
         it.isNotEmpty()
@@ -510,7 +516,9 @@ fun TransactionScreen(
                                         onLoadPeriodSummary = { acc, period -> viewModel.getPeriodSummary(acc, period) },
                                         hideBalances = hideBalances,
                                         viewModel = viewModel,
-                                        onOpenReconcile = { account -> viewModel.startReconcile(account) }
+                                        onOpenReconcile = { account -> viewModel.startReconcile(account) },
+                                        onUpdateCreditCardStatement = { ccStatementAccountId = currentAccount.id },
+                                        onPayCreditCardBill = { payCcAccountId = currentAccount.id }
                                     )
                                 },
                                 actions = {
@@ -799,6 +807,68 @@ fun TransactionScreen(
             }
         )
     }
+    if (ccStatementAccountId != null || payCcAccountId != null) {
+        val minimalAccounts = remember(accounts) {
+            accounts.filter { it.id > 0 }.map {
+                AccountMinimal(
+                    id = it.id,
+                    label = it.label,
+                    currency = it.currencyUnit.code,
+                    type = it.type,
+                    flag = null
+                )
+            }
+        }
+
+        ccStatementAccountId?.let { targetAccId ->
+            val ccDetails by viewModel.getAllCreditCardDetails().collectAsState(initial = emptyList())
+            AddCreditCardStatementDialog(
+                accounts = minimalAccounts,
+                cardDetails = ccDetails,
+                initialAccountId = targetAccId,
+                onDismiss = { ccStatementAccountId = null },
+                onSave = { stmt ->
+                    coroutineScope.launch {
+                        viewModel.saveCreditCardStatement(stmt)
+                        ccStatementAccountId = null
+                    }
+                }
+            )
+        }
+
+        payCcAccountId?.let { targetAccId ->
+            val targetAcc = accounts.firstOrNull { it.id == targetAccId }
+            if (targetAcc != null) {
+                val ccStatements by viewModel.observeAllCreditCardStatements().collectAsState(initial = emptyList())
+                val unpaidStmt = ccStatements.firstOrNull { it.accountId == targetAccId && !it.isPaid }
+                    ?: CreditCardStatement(
+                        id = 0L,
+                        accountId = targetAcc.id,
+                        accountLabel = targetAcc.label,
+                        statementDate = System.currentTimeMillis(),
+                        dueDate = System.currentTimeMillis(),
+                        totalDueAmount = targetAcc.currentBalance.absoluteValue
+                    )
+                PayCreditCardBillDialog(
+                    statement = unpaidStmt,
+                    accounts = minimalAccounts,
+                    onDismiss = { payCcAccountId = null },
+                    onConfirm = { fromAccountId, amountPaise, paidDateMillis ->
+                        coroutineScope.launch {
+                            if (unpaidStmt.id > 0L) {
+                                viewModel.payCreditCardStatement(unpaidStmt.id, fromAccountId, amountPaise, paidDateMillis)
+                            } else {
+                                viewModel.settleCreditCardDue(targetAcc.id, fromAccountId, amountPaise, paidDateMillis)
+                            }
+                            payCcAccountId = null
+                        }
+                    }
+                )
+            } else {
+                payCcAccountId = null
+            }
+        }
+    }
     }
 }
 
@@ -825,7 +895,9 @@ private fun BalanceHeader(
     onLoadPeriodSummary: (suspend (BaseAccount, BalancePeriod) -> PeriodBalanceSummary)? = null,
     hideBalances: Boolean = false,
     viewModel: MyExpensesV2ViewModel? = null,
-    onOpenReconcile: ((FullAccount) -> Unit)? = null
+    onOpenReconcile: ((FullAccount) -> Unit)? = null,
+    onUpdateCreditCardStatement: (() -> Unit)? = null,
+    onPayCreditCardBill: (() -> Unit)? = null
 ) {
     var isSummaryPopupVisible by rememberSaveable { mutableStateOf(false) }
     var selectedPeriod by rememberSaveable { mutableStateOf(BalancePeriod.SALARY_CYCLE) }
@@ -952,7 +1024,9 @@ private fun BalanceHeader(
                                             accountLabel = currentAccount.label,
                                             currentBalancePaise = currentAccount.currentBalance,
                                             currencyUnit = currentAccount.currencyUnit,
-                                            detail = ccDetail
+                                            detail = ccDetail,
+                                            onUpdateStatement = onUpdateCreditCardStatement,
+                                            onRecordPayment = onPayCreditCardBill
                                         )
                                     }
 

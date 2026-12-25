@@ -1,6 +1,7 @@
 package org.totschnig.myexpenses.domain.commitment
 
 import androidx.compose.runtime.Immutable
+import org.totschnig.myexpenses.domain.loan.CreditCardStatement
 import org.totschnig.myexpenses.domain.loan.EmiInstallment
 import org.totschnig.myexpenses.domain.loan.Loan
 import java.time.Instant
@@ -176,6 +177,18 @@ sealed interface UpcomingRow {
             else -> "rec_${commitment.id}_due_$dueDate"
         }
         override val title: String = commitment.name
+    }
+
+    @Immutable
+    data class CreditCardBillRow(
+        val statement: CreditCardStatement,
+        override val dueDate: Long,
+        override val amount: Long,
+        override val status: UpcomingStatus
+    ) : UpcomingRow {
+        override val stableKey: String = "cc_stmt_${statement.id}"
+        override val title: String = statement.accountLabel?.takeIf { it.isNotBlank() } ?: "Credit Card Bill"
+        override val isEstimated: Boolean = false
     }
 }
 

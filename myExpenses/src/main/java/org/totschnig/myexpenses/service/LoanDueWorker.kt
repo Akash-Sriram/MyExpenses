@@ -9,6 +9,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.flow.first
 import org.totschnig.myexpenses.MyApplication
 import org.totschnig.myexpenses.R
 import org.totschnig.myexpenses.activity.LoansActivity
@@ -38,6 +39,7 @@ class LoanDueWorker(
         val app = applicationContext as MyApplication
         val repositoryLoan = app.appComponent.repositoryLoan()
         val repositoryCommitment = app.appComponent.repositoryCommitment()
+        val repositoryCreditCard = app.appComponent.repositoryCreditCard()
         val notificationManager =
             applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
@@ -51,8 +53,12 @@ class LoanDueWorker(
                 .filter { it.installment.dueDate >= recentCutoff }
             val dueCommitments = repositoryCommitment.getDueCommitments(todayEnd)
                 .filter { it.dueDate >= recentCutoff }
+            val dueCcStatements = repositoryCreditCard.observeAllStatements().first()
+                .filter { !it.isPaid && it.dueDate <= todayEnd && it.dueDate >= recentCutoff }
 
-            Timber.i("LoanDueWorker: ${dueInstallments.size} EMIs, ${dueCommitments.size} commitments due")
+            Timber.i(
+                "LoanDueWorker: ${dueInstallments.size} EMIs, ${dueCommitments.size} commitments, ${dueCcStatements.size} CC bills due"
+            )
 
             val pendingLines = mutableListOf<String>()
             var totalDuePaise = 0L
@@ -97,8 +103,15 @@ class LoanDueWorker(
                 }
             }
 
+            for (stmt in dueCcStatements) {
+                val label = stmt.accountLabel?.takeIf { it.isNotBlank() } ?: "Credit Card"
+                totalDuePaise += stmt.totalDueAmount
+                pendingLines.add("$label Bill • ${formatRupees(stmt.totalDueAmount)}")
+            }
+
             val totalManualCount = dueInstallments.count { !it.loan.autoDebit } +
-                dueCommitments.count { !it.commitment.autoDebit }
+                dueCommitments.count { !it.commitment.autoDebit } +
+                dueCcStatements.size
 
             if (pendingLines.size == 1 && totalManualCount == 1) {
                 // Single due item: show focused notification with 1-tap Pay Now action

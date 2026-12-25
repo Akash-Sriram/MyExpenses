@@ -2675,6 +2675,35 @@ open class MyExpensesV2ViewModel(
         repositoryCreditCard.saveCreditCardDetail(detail)
     }
 
+    fun getAllCreditCardDetails(): kotlinx.coroutines.flow.Flow<List<CreditCardDetail>> =
+        repositoryCreditCard.getAllCreditCardDetails()
+
+    fun observeAllCreditCardStatements(): kotlinx.coroutines.flow.Flow<List<org.totschnig.myexpenses.domain.loan.CreditCardStatement>> =
+        repositoryCreditCard.observeAllStatements()
+
+    suspend fun saveCreditCardStatement(statement: org.totschnig.myexpenses.domain.loan.CreditCardStatement): Long =
+        withContext(coroutineDispatcher) {
+            repositoryCreditCard.saveStatement(statement)
+        }
+
+    suspend fun payCreditCardStatement(
+        statementId: Long,
+        fromAccountId: Long,
+        amount: Long,
+        paidDateMillis: Long
+    ): Result<Long> = withContext(coroutineDispatcher) {
+        repositoryCreditCard.payStatement(statementId, fromAccountId, amount, paidDateMillis)
+    }
+
+    suspend fun settleCreditCardDue(
+        creditCardAccountId: Long,
+        fromAccountId: Long,
+        amount: Long,
+        date: Long
+    ): Result<Long> = withContext(coroutineDispatcher) {
+        repositoryCreditCard.settleCreditCardDue(creditCardAccountId, fromAccountId, amount, date)
+    }
+
     suspend fun loadTransactionsForReconcile(accountId: Long): List<Transaction2> = withContext(coroutineDispatcher) {
         val proj = Transaction2.projection(
             isAggregate = (accountId <= 0),

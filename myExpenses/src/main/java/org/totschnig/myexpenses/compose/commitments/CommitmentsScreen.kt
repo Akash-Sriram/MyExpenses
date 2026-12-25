@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -86,6 +87,8 @@ fun CommitmentsScreen(
     val allCommitments by viewModel.allCommitments.collectAsState()
     val activeLoansWithProgress by viewModel.activeLoansWithProgress.collectAsState()
     val allLoans by viewModel.allLoans.collectAsState()
+    val allCreditCardDetails by viewModel.allCreditCardDetails.collectAsState()
+    val allCreditCardStatements by viewModel.allCreditCardStatements.collectAsState()
     val accounts by viewModel.accounts.collectAsState()
     val allAccounts by viewModel.allAccounts.collectAsState()
     val categories by viewModel.categories.collectAsState()
@@ -96,12 +99,16 @@ fun CommitmentsScreen(
     // Sheet & dialog state (saveable IDs/flags survive rotation)
     var showAddChooser by rememberSaveable { mutableStateOf(false) }
     var showAddLoanDialog by rememberSaveable { mutableStateOf(false) }
+    var showAddCcStatementDialog by rememberSaveable { mutableStateOf(false) }
     var editingCommitmentId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showAddCommitmentDialog by rememberSaveable { mutableStateOf(false) }
 
     var activeCommitmentDetailId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var activeCcStatementId by rememberSaveable { mutableStateOf<Long?>(null) }
     var payingCommitmentId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var payingCcStatementId by rememberSaveable { mutableStateOf<Long?>(null) }
     var linkingCommitmentId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var linkingCcStatementId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     var payingLoanInstallment by remember { mutableStateOf<Pair<Loan, EmiInstallment>?>(null) }
     var linkingLoanInstallment by remember { mutableStateOf<Pair<Loan, EmiInstallment>?>(null) }
@@ -117,6 +124,15 @@ fun CommitmentsScreen(
     }
     val linkingCommitment = linkingCommitmentId?.let { id ->
         allCommitments.find { it.id == id }
+    }
+    val activeCcStatement = activeCcStatementId?.let { id ->
+        allCreditCardStatements.find { it.id == id }
+    }
+    val payingCcStatement = payingCcStatementId?.let { id ->
+        allCreditCardStatements.find { it.id == id }
+    }
+    val linkingCcStatement = linkingCcStatementId?.let { id ->
+        allCreditCardStatements.find { it.id == id }
     }
 
     val pendingCount = upcomingState.summary.overdueCount + upcomingState.summary.dueCount
@@ -193,6 +209,8 @@ fun CommitmentsScreen(
                     },
                     onPayLoanEmi = { loan, inst -> payingLoanInstallment = loan to inst },
                     onOpenLoan = { viewModel.selectLoan(it.id) },
+                    onPayCreditCardBill = { stmt -> payingCcStatementId = stmt.id },
+                    onOpenCreditCardStatement = { stmt -> activeCcStatementId = stmt.id },
                     onConfirmSuggestion = { match ->
                         viewModel.linkTransactionToCommitment(
                             commitmentId = match.commitmentId,
@@ -219,7 +237,10 @@ fun CommitmentsScreen(
                     },
                     onOpenLoan = { viewModel.selectLoan(it.id) },
                     onPayLoanEmi = { loan, inst -> payingLoanInstallment = loan to inst },
-                    onAddCommitment = { showAddChooser = true }
+                    onAddCommitment = { showAddChooser = true },
+                    creditCardStatements = allCreditCardStatements,
+                    onOpenCreditCardStatement = { stmt -> activeCcStatementId = stmt.id },
+                    onPayCreditCardBill = { stmt -> payingCcStatementId = stmt.id }
                 )
             }
         }
@@ -279,6 +300,32 @@ fun CommitmentsScreen(
                                 Text("Loan / EMI", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     "Fixed tenure with principal & interest schedule",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                showAddChooser = false
+                                showAddCcStatementDialog = true
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.CreditCard, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("Credit Card Statement", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "Scan PDF or log card due date, pay as Bank -> Card transfer",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -509,6 +556,81 @@ fun CommitmentsScreen(
                 ) { ok ->
                     linkingLoanInstallment = null
                     if (ok) showMessage("Linked transaction to EMI #${inst.installmentNumber}")
+                }
+            }
+        )
+    }
+
+    // ==================== ADD CREDIT CARD STATEMENT ====================
+    if (showAddCcStatementDialog) {
+        AddCreditCardStatementDialog(
+            accounts = accounts,
+            cardDetails = allCreditCardDetails,
+            onDismiss = { showAddCcStatementDialog = false },
+            onSave = { stmt ->
+                viewModel.saveCreditCardStatement(stmt) {
+                    showAddCcStatementDialog = false
+                    showMessage("Credit card statement saved")
+                }
+            }
+        )
+    }
+
+    // ==================== CREDIT CARD STATEMENT DETAIL ====================
+    activeCcStatement?.let { stmt ->
+        CreditCardStatementDetailSheet(
+            statement = stmt,
+            onDismiss = { activeCcStatementId = null },
+            onPay = { payingCcStatementId = stmt.id },
+            onLinkTransfer = { linkingCcStatementId = stmt.id },
+            onUnmarkPaid = {
+                viewModel.unmarkCreditCardStatementPaid(stmt.id) { ok ->
+                    if (ok) showMessage("Statement marked unpaid")
+                }
+            },
+            onDelete = {
+                viewModel.deleteCreditCardStatement(stmt.id) {
+                    activeCcStatementId = null
+                    showMessage("Statement removed")
+                }
+            }
+        )
+    }
+
+    // ==================== PAY CREDIT CARD STATEMENT (TRANSFER) ====================
+    payingCcStatement?.let { stmt ->
+        PayCreditCardBillDialog(
+            statement = stmt,
+            accounts = accounts,
+            onDismiss = { payingCcStatementId = null },
+            onConfirm = { fromAccId, amountPaise, paidMillis ->
+                viewModel.payCreditCardStatement(
+                    statementId = stmt.id,
+                    fromAccountId = fromAccId,
+                    amount = amountPaise,
+                    paidDateMillis = paidMillis
+                ) { ok ->
+                    payingCcStatementId = null
+                    if (ok) showMessage("Card bill paid via transfer")
+                }
+            }
+        )
+    }
+
+    // ==================== LINK TRANSFER TO CREDIT CARD STATEMENT ====================
+    linkingCcStatement?.let { stmt ->
+        LinkTransactionDialog(
+            title = "Select existing payment transfer for ${stmt.accountLabel ?: "Credit Card"}",
+            activeAccounts = accounts,
+            allAccounts = allAccounts,
+            loadCandidates = { query, _, _, _ ->
+                viewModel.getCandidatePaymentTransactionsForCard(stmt.accountId, searchQuery = query)
+            },
+            onDismiss = { linkingCcStatementId = null },
+            onSelect = { tx ->
+                viewModel.linkTransferToCreditCardStatement(stmt.id, tx.id) { ok ->
+                    linkingCcStatementId = null
+                    if (ok) showMessage("Linked payment to statement")
                 }
             }
         )

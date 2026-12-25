@@ -1,8 +1,5 @@
 package org.totschnig.myexpenses.compose.commitments
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -20,7 +17,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
@@ -38,20 +34,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.totschnig.myexpenses.compose.reconcile.PdfPasswordDialog
 import org.totschnig.myexpenses.domain.commitment.AmountMode
 import org.totschnig.myexpenses.domain.commitment.CommitmentSchedule
 import org.totschnig.myexpenses.domain.commitment.RecurringCommitment
@@ -60,8 +50,6 @@ import org.totschnig.myexpenses.domain.commitment.RecurringType
 import org.totschnig.myexpenses.domain.loan.EmiCalculator
 import org.totschnig.myexpenses.domain.loan.LoanType
 import org.totschnig.myexpenses.model2.Party
-import org.totschnig.myexpenses.reconcile.BillPdfHelper
-import org.totschnig.myexpenses.reconcile.BillPdfResult
 import org.totschnig.myexpenses.viewmodel.CategoryDisplay
 import org.totschnig.myexpenses.viewmodel.data.AccountMinimal
 import java.time.LocalDate
@@ -112,62 +100,6 @@ fun AddEditCommitmentDialog(
     var autoDebit by rememberSaveable(key) { mutableStateOf(initial?.autoDebit ?: false) }
     var cancelBeforeRenewal by rememberSaveable(key) { mutableStateOf(initial?.cancelBeforeRenewal ?: false) }
     var notes by rememberSaveable(key) { mutableStateOf(initial?.notes ?: "") }
-
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var scanStatusMessage by rememberSaveable(key) { mutableStateOf<String?>(null) }
-    var lockedPdfUri by rememberSaveable(key) { mutableStateOf<Uri?>(null) }
-    var lockedPdfName by rememberSaveable(key) { mutableStateOf("") }
-    var lockedPdfError by rememberSaveable(key) { mutableStateOf<String?>(null) }
-
-    val scanBillPdf: (Uri, String?) -> Unit = { uri, pwd ->
-        scope.launch {
-            val res = withContext(Dispatchers.IO) {
-                BillPdfHelper.inspectAndUnlockPdf(context, uri, password = pwd, saveUnlockedCopy = false)
-            }
-            when (res) {
-                is BillPdfResult.Success -> {
-                    lockedPdfUri = null
-                    lockedPdfError = null
-                    val s = res.summary
-                    if (s.dueDateMillis != null) {
-                        nextDueDateMillis = s.dueDateMillis
-                    }
-                    if (s.totalAmountDuePaise != null && s.totalAmountDuePaise > 0L) {
-                        amountMode = AmountMode.FIXED
-                        amountText = minorUnitsToInputString(s.totalAmountDuePaise)
-                    }
-                    if (name.isBlank()) {
-                        name = res.fileName.substringBeforeLast('.').replace('_', ' ').take(40)
-                    }
-                    scanStatusMessage = when {
-                        s.dueDateMillis != null && s.totalAmountDuePaise != null ->
-                            "Captured Due: ${formatFullDate(s.dueDateMillis)} • ${formatCommitmentAmount(s.totalAmountDuePaise)}"
-                        s.dueDateMillis != null ->
-                            "Captured Due Date: ${formatFullDate(s.dueDateMillis)}"
-                        s.totalAmountDuePaise != null ->
-                            "Captured Amount: ${formatCommitmentAmount(s.totalAmountDuePaise)}"
-                        else -> "PDF unlocked, but no Due Date / Amount Due label found."
-                    }
-                }
-                is BillPdfResult.PasswordRequired -> {
-                    lockedPdfUri = res.uri
-                    lockedPdfName = res.fileName
-                    lockedPdfError = res.errorMessage
-                }
-                is BillPdfResult.Error -> {
-                    lockedPdfUri = null
-                    scanStatusMessage = res.message
-                }
-            }
-        }
-    }
-
-    val pdfLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) scanBillPdf(uri, null)
-    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -260,23 +192,6 @@ fun AddEditCommitmentDialog(
                         Spacer(Modifier.width(8.dp))
                         Text("Next Due: ${formatFullDate(nextDueDateMillis)}")
                     }
-                }
-
-                OutlinedButton(
-                    onClick = { pdfLauncher.launch(arrayOf("application/pdf")) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Scan Statement / Bill PDF")
-                }
-
-                scanStatusMessage?.let { msg ->
-                    Text(
-                        text = msg,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
                 }
 
                 Row(
@@ -408,18 +323,6 @@ fun AddEditCommitmentDialog(
             onConfirm = { picked ->
                 nextDueDateMillis = picked
                 showDatePicker = false
-            }
-        )
-    }
-
-    if (lockedPdfUri != null) {
-        PdfPasswordDialog(
-            fileName = lockedPdfName.ifBlank { "statement.pdf" },
-            errorMessage = lockedPdfError,
-            onUnlock = { pwd -> lockedPdfUri?.let { scanBillPdf(it, pwd) } },
-            onDismiss = {
-                lockedPdfUri = null
-                lockedPdfError = null
             }
         )
     }

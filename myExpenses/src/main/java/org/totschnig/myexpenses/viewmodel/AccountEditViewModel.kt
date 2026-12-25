@@ -98,7 +98,13 @@ class AccountEditViewModel(application: Application, savedStateHandle: SavedStat
         repositoryCreditCard.getCreditCardDetails(accountId).collect { emit(it) }
     }
 
-    fun saveCreditCardCycle(accountId: Long, limitPaise: Long, statementDay: Int, dueDay: Int) {
+    fun saveCreditCardCycle(
+        accountId: Long,
+        limitPaise: Long,
+        statementDay: Int,
+        dueDay: Int,
+        cardLast4: String? = null
+    ) {
         viewModelScope.launch(coroutineContext()) {
             val existing = repositoryCreditCard.getCreditCardDetails(accountId).firstOrNull()
             val detail = CreditCardDetail(
@@ -108,7 +114,11 @@ class AccountEditViewModel(application: Application, savedStateHandle: SavedStat
                 statementDayOfMonth = statementDay,
                 dueDayOfMonth = dueDay,
                 totalDueAmount = existing?.totalDueAmount ?: 0L,
-                minimumDueAmount = existing?.minimumDueAmount ?: 0L
+                minimumDueAmount = existing?.minimumDueAmount ?: 0L,
+                unbilledAmount = existing?.unbilledAmount ?: 0L,
+                lastStatementDate = existing?.lastStatementDate,
+                lastDueDate = existing?.lastDueDate,
+                cardLast4 = cardLast4?.trim()?.takeIf { it.length == 4 }
             )
             repositoryCreditCard.saveCreditCardDetail(detail)
         }

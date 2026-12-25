@@ -61,4 +61,30 @@ class BillPdfParserTest {
         assertThat(result.totalAmountDuePaise).isEqualTo(1_245_075L)
         assertThat(result.minimumAmountDuePaise).isEqualTo(62_500L)
     }
+
+    @Test
+    fun parseStatementSummary_extractsCardLast4FromMaskedNumberAndFilenameFallback() {
+        val textA = """
+            Card No: 4035XXXXXXXX9001
+            STATEMENT DATE
+            December 12, 2026
+            PAYMENT DUE DATE
+            December 30, 2026
+        """.trimIndent()
+        assertThat(BillPdfHelper.parseStatementSummary(textA, zone).cardLast4).isEqualTo("9001")
+
+        val textB = """
+            Card Number 4315-XXXX-XXXX-8002
+            Total Amount Due: Rs. 500.00
+        """.trimIndent()
+        assertThat(BillPdfHelper.parseStatementSummary(textB, zone).cardLast4).isEqualTo("8002")
+
+        val textNoCard = "Total Amount Due: Rs. 750.00"
+        val fallbackResult = BillPdfHelper.parseStatementSummary(
+            text = textNoCard,
+            zone = zone,
+            fileNameFallback = "4315XXXXXXXX7003_12345_Retail_NORM.pdf"
+        )
+        assertThat(fallbackResult.cardLast4).isEqualTo("7003")
+    }
 }
