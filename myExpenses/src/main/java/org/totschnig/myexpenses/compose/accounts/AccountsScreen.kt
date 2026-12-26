@@ -137,34 +137,15 @@ fun AccountsScreen(
                     )
                 },
                 actions = {
-                    when (selectedTab.value) {
-                        AccountsScreenTab.LIST -> {
+                    ViewOptionsMenu(
+                        activeGrouping = accountGrouping,
+                        onGroupingChange = { onEvent(AppEvent.SetAccountGrouping(it)) },
+                        onSort = { onEvent(AppEvent.Sort) },
+                        isFullScreen = isFullScreen,
+                        onToggleFullScreen = onToggleFullScreen
+                    )
 
-                            ViewOptionsMenu(
-                                activeGrouping = accountGrouping,
-                                onGroupingChange = { onEvent(AppEvent.SetAccountGrouping(it)) },
-                                onSort = { onEvent(AppEvent.Sort) },
-                                isFullScreen = isFullScreen,
-                                onToggleFullScreen = onToggleFullScreen
-                            )
-
-                            ManageEntitiesMenu(onEvent)
-                        }
-
-                        AccountsScreenTab.BALANCE_SHEET -> {
-                            val accounts =
-                                viewModel.accountsForBalanceSheet.collectAsState(LocalDate.now() to emptyList()).value.second
-                            BalanceSheetOptions(
-                                showHiddenState.takeIf { accounts.any { !it.isVisible } },
-                                showZeroState.takeIf { accounts.any { it.currentBalance == 0L } },
-                                showChartState,
-                                highlight,
-                                onPrint = { onEvent(AppEvent.PrintBalanceSheet) },
-                                isFullScreen = isFullScreen,
-                                onToggleFullScreen = onToggleFullScreen
-                            )
-                        }
-                    }
+                    ManageEntitiesMenu(onEvent)
                 }
             )
         },
@@ -199,77 +180,11 @@ fun AccountsScreen(
                     end = paddingValues.calculateEndPadding(layoutDirection)
                 )
         ) {
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-            ) {
-                AccountsScreenTab.entries.forEachIndexed { index, tab ->
-                    SegmentedButton(
-                        selected = selectedTab.value == tab,
-                        onClick = { viewModel.setAccountsTab(tab) },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = AccountsScreenTab.entries.size
-                        ),
-                        icon = {
-                            SegmentedButtonDefaults.Icon(active = selectedTab.value == tab) {
-                                Icon(
-                                    imageVector = if (tab == AccountsScreenTab.LIST)
-                                        Icons.Default.AccountBalanceWallet
-                                    else
-                                        Icons.AutoMirrored.Filled.ShowChart,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SegmentedButtonDefaults.IconSize)
-                                )
-                            }
-                        },
-                        label = {
-                            Text(
-                                text = stringResource(tab.resourceId),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (selectedTab.value == tab) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    )
-                }
-            }
-
             val remainingPadding = PaddingValues(
                 bottom = paddingValues.calculateBottomPadding()
             )
 
-            if (selectedTab.value == AccountsScreenTab.BALANCE_SHEET) {
-                val data =
-                    viewModel.accountsForBalanceSheet.collectAsState(LocalDate.now() to emptyList()).value
-                BalanceSheetViewInner(
-                    accounts = data.second,
-                    debtSum = viewModel.debtSum.collectAsState(0).value,
-                    date = data.first,
-                    onNavigate = {
-                        if (it.isVisible) {
-                            if (accountGrouping != AccountGrouping.NONE) {
-                                viewModel.maybeResetFilter(accountGrouping.getGroupKey(it))
-                            }
-                        } else {
-                            //by setting the transaction screen to filter by the invisible flag,
-                            //we make sure that account is displayed
-                            viewModel.setGrouping(AccountGrouping.FLAG)
-                            viewModel.setFilter(it.flag)
-                        }
-                        navigateToAccount(it.id)
-                    },
-                    onSetDate = {
-                        viewModel.setBalanceDate(it)
-                    },
-                    showChart = showChartState.value,
-                    onToggleChart = { showChartState.value = !showChartState.value },
-                    highlight = highlight,
-                    showHidden = showHiddenState.value,
-                    showZero = showZeroState.value,
-                    bottomPadding = dimensionResource(R.dimen.fab_related_bottom_padding) + remainingPadding.calculateBottomPadding()
-                )
-            } else {
+            run {
                 val ccDetailsMap = viewModel.getAllCreditCardDetails()
                     .collectAsState(initial = emptyList()).value.associateBy { it.accountId }
                 val unpaidCcStatementsMap = viewModel.unpaidCcStatements

@@ -296,7 +296,6 @@ fun AccountListV2(
             .filter { !it.excludeFromTotals && it.type.name == PREDEFINED_NAME_CCARD && it.equivalentEffectiveBalance < 0L }
             .sumOf { -it.equivalentEffectiveBalance }
     }
-    val netLiquidPaise = liquidCashPaise - cardDuesPaise
 
     val layoutDirection = LocalLayoutDirection.current
     LazyColumnWithScrollbar(
@@ -327,12 +326,12 @@ fun AccountListV2(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Liquid Cash",
+                                text = "Bank & Cash",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -345,10 +344,10 @@ fun AccountListV2(
                         }
                         Column(
                             modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            horizontalAlignment = Alignment.End
                         ) {
                             Text(
-                                text = "Card Dues",
+                                text = "Credit Card Due",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -357,21 +356,6 @@ fun AccountListV2(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (cardDuesPaise > 0L) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.End
-                        ) {
-                            Text(
-                                text = "Available Net",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = currencyFormatter.convAmount(netLiquidPaise, homeCurrency),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
@@ -396,7 +380,10 @@ fun AccountListV2(
                         header = groupKey.title(context),
                         currency = groupKey as? CurrencyUnit
                             ?: LocalCurrencyContext.current.homeCurrencyUnit,
-                        total = group.filter { !it.excludeFromTotals }.sumOf {
+                        total = group.filter {
+                            !it.excludeFromTotals &&
+                                (grouping != AccountGrouping.NONE || it.type.name != PREDEFINED_NAME_CCARD)
+                        }.sumOf {
                             if (grouping == AccountGrouping.CURRENCY) it.effectiveBalance else it.equivalentEffectiveBalance
                         },
                         onToggleExpand = { expansionHandlerGroups.toggle(headerId) },
@@ -434,7 +421,7 @@ fun AccountListV2(
                 HeaderV2(
                     header = AccountGroupingKey.Ungrouped.title(context),
                     currency = LocalCurrencyContext.current.homeCurrencyUnit,
-                    total = activeAccounts.filter { !it.excludeFromTotals }.sumOf {
+                    total = activeAccounts.filter { !it.excludeFromTotals && it.type.name != PREDEFINED_NAME_CCARD }.sumOf {
                         it.equivalentEffectiveBalance
                     },
                     onToggleExpand = null,
