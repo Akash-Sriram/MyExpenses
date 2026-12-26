@@ -19,12 +19,12 @@
     <string name="action_record_now">Record</string>
     <!-- Label in form for payment method, where user checks for which account types the method is applicable -->
     <string name="account_types">Account types</string>
-    <string name="account_type_asset">Wallet / UPI Lite / Personal</string>
+    <string name="account_type_asset">Wallet / UPI Lite</string>
     <string name="account_type_bank">Bank Account</string>
-    <string name="account_type_cash">Cash (In-hand)</string>
-    <string name="account_type_ccard">Credit Card / PayLater</string>
-    <string name="account_type_liability">Loan / EMI / Payable</string>
-    <string name="account_type_investment">Savings / Investment</string>
+    <string name="account_type_cash">Cash</string>
+    <string name="account_type_ccard">Credit Card</string>
+    <string name="account_type_liability">Loan / Payable</string>
+    <string name="account_type_investment">FD / RD / Mutual Fund</string>
     <string name="already_defined">%1$s already defined</string>
     <string name="amount">Amount</string>
     <string name="app_name">Expenses</string>

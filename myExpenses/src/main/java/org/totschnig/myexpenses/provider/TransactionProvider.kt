@@ -1165,6 +1165,8 @@ open class TransactionProvider : BaseTransactionProvider() {
         notifyChange(TRANSACTIONS_URI, false)
       } else if (uriMatch == BANK_ID) {
         notifyChange(ACCOUNTS_URI, false)
+      } else if (uriMatch == METHOD_ID) {
+        notifyChange(METHODS_URI, false)
       } else if (uriMatch == PRICES) {
         notifyChange(LATEST_PRICES_URI, false)
         notifyAccountChange()

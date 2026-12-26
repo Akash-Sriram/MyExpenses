@@ -25,6 +25,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreditCard
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.filled.Payment
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
@@ -466,13 +469,16 @@ private fun PaymentMethodCard(
 private fun resolveMethodIcon(preDefined: String?, iconName: String?): ImageVector {
     val key = (preDefined ?: iconName ?: "").lowercase()
     return when {
-        key.contains("cash") -> Icons.Default.Payments
-        key.contains("upi") || key.contains("mobile") -> Icons.Default.PhoneAndroid
-        key.contains("card") || key.contains("credit") || key.contains("debit") -> Icons.Default.CreditCard
-        key.contains("bank") || key.contains("netbanking") -> Icons.Default.AccountBalance
+        key.contains("autodebit") || key.contains("auto") -> Icons.Default.Sync
+        key.contains("directdebit") || key.contains("direct") -> Icons.Default.ArrowUpward
+        key.contains("deposit") -> Icons.Default.ArrowDownward
+        key.contains("paylater") -> Icons.Default.Schedule
         key.contains("wallet") -> Icons.Default.AccountBalanceWallet
+        key.contains("netbanking") || key.contains("bank") -> Icons.Default.AccountBalance
         key.contains("cheque") || key.contains("check") -> Icons.Default.ReceiptLong
-        key.contains("debit") || key.contains("auto") -> Icons.Default.Sync
+        key.contains("upi") || key.contains("mobile") -> Icons.Default.PhoneAndroid
+        key.contains("cash") -> Icons.Default.Payments
+        key.contains("card") || key.contains("credit") || key.contains("debit") -> Icons.Default.CreditCard
         else -> Icons.Default.Payment
     }
 }

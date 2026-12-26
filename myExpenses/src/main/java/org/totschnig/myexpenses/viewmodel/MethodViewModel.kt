@@ -94,8 +94,10 @@ class MethodViewModel(application: Application) : ContentResolvingAndroidViewMod
     }
 
     fun deleteMethods(methodsIs: List<Long>) {
-        methodsIs.forEach {
-            repository.deleteMethod(it)
+        viewModelScope.launch(coroutineContext()) {
+            methodsIs.forEach {
+                repository.deleteMethod(it)
+            }
         }
     }
 }
