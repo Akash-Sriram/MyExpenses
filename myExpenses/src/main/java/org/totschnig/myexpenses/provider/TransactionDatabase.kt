@@ -386,7 +386,10 @@ open class TransactionDatabase(context: Context, prefHandler: PrefHandler) :
       createOrRefreshViews(db);
       db.checkDefaultTransferCategory();
       db.cleanupDuplicatePaymentMethods();
-      db.ensurePreDefinedPaymentMethods();
+      if (!prefHandler.getBoolean(PrefKey.SEEDED_DEFAULT_PAYMENT_METHODS, false)) {
+        db.ensurePreDefinedPaymentMethods();
+        prefHandler.putBoolean(PrefKey.SEEDED_DEFAULT_PAYMENT_METHODS, true);
+      }
       runCatching {
         db.execSQL("ALTER TABLE $TABLE_SUBSCRIPTIONS ADD COLUMN cancel_before_renewal INTEGER DEFAULT 0;")
       }

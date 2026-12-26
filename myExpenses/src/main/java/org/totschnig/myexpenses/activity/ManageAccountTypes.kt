@@ -63,13 +63,15 @@ import org.totschnig.myexpenses.R
 import org.totschnig.myexpenses.adapter.SortableItem
 import org.totschnig.myexpenses.compose.AppTheme
 import org.totschnig.myexpenses.compose.ButtonDefinition
+import org.totschnig.myexpenses.compose.CheckBoxWithLabel
 import org.totschnig.myexpenses.compose.DialogFrame
+import org.totschnig.myexpenses.compose.DialogFrame2
 import org.totschnig.myexpenses.compose.HierarchicalMenu
 import org.totschnig.myexpenses.compose.MenuEntry
-import org.totschnig.myexpenses.compose.conditional
 import org.totschnig.myexpenses.dialog.SortUtilityDialogFragment
 import org.totschnig.myexpenses.injector
 import org.totschnig.myexpenses.model.AccountType
+import org.totschnig.myexpenses.viewmodel.AccountForSelection
 import org.totschnig.myexpenses.viewmodel.AccountTypeViewModel
 import org.totschnig.myexpenses.viewmodel.AccountTypesUiState
 
@@ -90,6 +92,8 @@ class ManageAccountTypes : ProtectedFragmentActivity(),
                     onAdd = viewModel::onAdd,
                     onEdit = viewModel::onEdit,
                     onDelete = viewModel::onDelete,
+                    onStartSelection = viewModel::onStartSelection,
+                    onSaveSelection = viewModel::onSaveSelection,
                     onDialogDismiss = viewModel::onDialogDismiss,
                     onSave = viewModel::onSave,
                     onSort = { isAsset ->
@@ -120,6 +124,8 @@ private fun ManageAccountTypesScreen(
     onAdd: () -> Unit = {},
     onEdit: (AccountType) -> Unit = {},
     onDelete: (AccountType) -> Unit = {},
+    onStartSelection: (AccountType) -> Unit = {},
+    onSaveSelection: (Set<Long>) -> Unit = {},
     onDialogDismiss: () -> Unit = {},
     onSave: (name: String, isAsset: Boolean, supportsReconciliation: Boolean) -> Unit = { _, _, _ -> },
     onSort: (Boolean) -> Unit = {},
@@ -172,6 +178,7 @@ private fun ManageAccountTypesScreen(
                     accountTypes = uiState.accountTypes,
                     onEditClick = { onEdit(it) },
                     onDeleteClick = { onDelete(it) },
+                    onStartSelection = { onStartSelection(it) },
                     onSortClick = onSort
                 )
             }
@@ -186,6 +193,14 @@ private fun ManageAccountTypesScreen(
                     }
                 )
             }
+
+            if (uiState.selectingAccountsForType != null) {
+                AccountTypeSelectionDialog(
+                    selectingAccountsForType = uiState.selectingAccountsForType,
+                    onDismiss = onDialogDismiss,
+                    onSave = onSaveSelection
+                )
+            }
         }
     }
 }
@@ -195,6 +210,7 @@ private fun AccountTypeList(
     accountTypes: List<AccountType>,
     onEditClick: (AccountType) -> Unit,
     onDeleteClick: (AccountType) -> Unit,
+    onStartSelection: (AccountType) -> Unit,
     onSortClick: (Boolean) -> Unit,
     paddingValues: PaddingValues,
 ) {
@@ -218,6 +234,7 @@ private fun AccountTypeList(
                 assetTypes,
                 onEditClick,
                 onDeleteClick,
+                onStartSelection,
                 onSort = { onSortClick(true) }
             )
         }
@@ -230,6 +247,7 @@ private fun AccountTypeList(
                 liabilityTypes,
                 onEditClick,
                 onDeleteClick,
+                onStartSelection,
                 onSort = { onSortClick(false) }
             )
         }
@@ -241,6 +259,7 @@ private fun LazyListScope.section(
     list: List<AccountType>,
     onEditClick: (AccountType) -> Unit,
     onDeleteClick: (AccountType) -> Unit,
+    onStartSelection: (AccountType) -> Unit,
     onSort: () -> Unit,
 ) {
     item {
@@ -263,7 +282,8 @@ private fun LazyListScope.section(
             modifier = Modifier.animateItem(),
             accountType = accountType,
             onEditClick = { onEditClick(accountType) },
-            onDeleteClick = { onDeleteClick(accountType) }
+            onDeleteClick = { onDeleteClick(accountType) },
+            onStartSelection = { onStartSelection(accountType) }
         )
     }
 }
@@ -274,6 +294,7 @@ private fun AccountTypeItem(
     accountType: AccountType,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    onStartSelection: () -> Unit,
 ) {
     val context = LocalContext.current
 
@@ -282,10 +303,8 @@ private fun AccountTypeItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .conditional(!accountType.isPredefined) {
-                clickable {
-                    showMenu.value = true
-                }
+            .clickable {
+                showMenu.value = true
             }
             .minimumInteractiveComponentSize(),
         verticalAlignment = Alignment.CenterVertically,
@@ -296,14 +315,13 @@ private fun AccountTypeItem(
                     ((accountType.count ?: 0).takeIf { it > 0 }?.let { " ($it)" } ?: ""),
             style = MaterialTheme.typography.bodyLarge,
         )
-        if (!accountType.isPredefined) {
-            HierarchicalMenu(showMenu, buildList {
-                add(MenuEntry.edit("EDIT_FLAG", onEditClick))
-                if ((accountType.count ?: 0) == 0) {
-                    add(MenuEntry.delete("DELETE_FLAG", onDeleteClick))
-                }
-            })
-        }
+        HierarchicalMenu(showMenu, buildList {
+            add(MenuEntry.edit("EDIT_TYPE", onEditClick))
+            if ((accountType.count ?: 0) == 0) {
+                add(MenuEntry.delete("DELETE_TYPE", onDeleteClick))
+            }
+            add(MenuEntry.select("SELECT_ACCOUNTS_FOR_TYPE", onStartSelection))
+        })
     }
 }
 
@@ -319,7 +337,11 @@ private fun AddEditAccountTypeDialog(
 
     val context = LocalContext.current
 
-    var name by rememberSaveable { mutableStateOf(editingAccountType.name) }
+    var name by rememberSaveable {
+        mutableStateOf(
+            if (editingAccountType.id == 0L) "" else editingAccountType.title(context)
+        )
+    }
 
     val title =
         stringResource(if (editingAccountType.id == 0L) R.string.new_account_type else R.string.edit_account_type)
@@ -408,6 +430,51 @@ private fun AddEditAccountTypeDialog(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(stringResource(R.string.supports_reconciliation))
+        }
+    }
+}
+
+@Composable
+private fun AccountTypeSelectionDialog(
+    selectingAccountsForType: Pair<AccountType, List<AccountForSelection>>,
+    onDismiss: () -> Unit,
+    onSave: (Set<Long>) -> Unit,
+) {
+    val (accountType, accounts) = selectingAccountsForType
+
+    var selectedIds by rememberSaveable {
+        mutableStateOf(accounts.filter { it.selected }.map { it.id }.toSet())
+    }
+
+    DialogFrame2(
+        title = stringResource(
+            R.string.select_accounts_for_flag,
+            accountType.title(LocalContext.current)
+        ),
+        positiveButton = ButtonDefinition(
+            text = android.R.string.ok,
+            onClick = {
+                onSave(selectedIds)
+            }
+        ),
+        onDismissRequest = onDismiss
+    ) {
+        items(accounts, key = { it.id }) { account ->
+            CheckBoxWithLabel(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .fillMaxWidth(),
+                label = account.label,
+                checked = selectedIds.contains(account.id)
+            ) {
+                if (!account.selected) {
+                    selectedIds = if (it) {
+                        selectedIds + account.id
+                    } else {
+                        selectedIds - account.id
+                    }
+                }
+            }
         }
     }
 }

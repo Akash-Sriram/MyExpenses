@@ -2,15 +2,18 @@ package org.totschnig.myexpenses.db2
 
 import android.content.ContentUris
 import android.os.Bundle
+import androidx.core.content.contentValuesOf
 import app.cash.copper.flow.mapToList
 import app.cash.copper.flow.observeQuery
 import kotlinx.coroutines.flow.Flow
 import org.totschnig.myexpenses.model.AccountType
 import org.totschnig.myexpenses.provider.KEY_LABEL
+import org.totschnig.myexpenses.provider.KEY_ROWID
 import org.totschnig.myexpenses.provider.KEY_SORTED_IDS
 import org.totschnig.myexpenses.provider.KEY_TYPE
 import org.totschnig.myexpenses.provider.KEY_TYPE_SORT_KEY
 import org.totschnig.myexpenses.provider.METHOD_TYPE_SORT
+import org.totschnig.myexpenses.provider.TransactionProvider.Companion.ACCOUNTS_URI
 import org.totschnig.myexpenses.provider.TransactionProvider.Companion.ACCOUNTTYPES_METHODS_URI
 import org.totschnig.myexpenses.provider.TransactionProvider.Companion.ACCOUNT_TYPES_URI
 import org.totschnig.myexpenses.provider.TransactionProvider.Companion.DUAL_URI
@@ -84,6 +87,19 @@ fun Repository.saveAccountTypeOrder(sortedIds: LongArray) {
     contentResolver.call(DUAL_URI, METHOD_TYPE_SORT, null, Bundle().apply {
         putLongArray(KEY_SORTED_IDS, sortedIds)
     })
+}
+
+fun Repository.saveSelectedAccountsForType(
+    accountTypeId: Long,
+    accountIds: Set<Long>
+) {
+    if (accountIds.isEmpty()) return
+    contentResolver.update(
+        ACCOUNTS_URI,
+        contentValuesOf(KEY_TYPE to accountTypeId),
+        "$KEY_ROWID IN (${accountIds.joinToString(",") { "?" }})",
+        accountIds.map { it.toString() }.toTypedArray()
+    )
 }
 
 fun Repository.requireAccountTypeForSync(name: String): AccountType = findAccountType(name) ?:

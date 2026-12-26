@@ -229,7 +229,8 @@ enum class PrefKey(internal val resId: Int, internal val _key: String?) {
     DEFAULT_ACTION(R.string.pref_default_action_key),
     PREMIUM_NUDGE_DISMISSED("premium_nudge_dismissed"),
     SUNSET_V1_DISMISSED("sunset_v1_dismissed"),
-    SEEDED_DEFAULT_INCOME_CATEGORIES("seeded_default_income_categories_v2")
+    SEEDED_DEFAULT_INCOME_CATEGORIES("seeded_default_income_categories_v2"),
+    SEEDED_DEFAULT_PAYMENT_METHODS("seeded_default_payment_methods_v1")
     ;
 
     constructor(resId: Int) : this(resId, null)
