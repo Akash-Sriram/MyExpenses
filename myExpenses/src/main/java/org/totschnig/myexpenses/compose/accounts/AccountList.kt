@@ -286,14 +286,51 @@ fun AccountListV2(
         grouping.sortedGroupKeys(activeAccounts)
     }
 
-    val liquidCashPaise = remember(activeAccounts) {
+    val payLaterAccounts = remember(activeAccounts) {
+        activeAccounts.filter {
+            !it.excludeFromTotals && (
+                it.type.name.contains("PAYLATER", ignoreCase = true) ||
+                    it.label.contains("paylater", ignoreCase = true) ||
+                    it.label.contains("pay later", ignoreCase = true)
+                )
+        }
+    }
+    val payLaterIds = remember(payLaterAccounts) { payLaterAccounts.map { it.id }.toSet() }
+    val walletAccounts = remember(activeAccounts, payLaterIds) {
+        activeAccounts.filter {
+            !it.excludeFromTotals && !it.isPortfolio && it.id !in payLaterIds && (
+                it.type.name.contains("WALLET", ignoreCase = true) ||
+                    it.label.contains("wallet", ignoreCase = true) ||
+                    it.label.contains("pay balance", ignoreCase = true) ||
+                    it.label.contains("upi lite", ignoreCase = true)
+                )
+        }
+    }
+    val walletIds = remember(walletAccounts) { walletAccounts.map { it.id }.toSet() }
+
+    val bankCashPaise = remember(activeAccounts, payLaterIds, walletIds) {
         activeAccounts
-            .filter { !it.excludeFromTotals && !it.isPortfolio && it.type.name != PREDEFINED_NAME_CCARD }
+            .filter {
+                !it.excludeFromTotals && !it.isPortfolio &&
+                    it.type.name != PREDEFINED_NAME_CCARD &&
+                    it.id !in payLaterIds && it.id !in walletIds
+            }
             .sumOf { it.equivalentEffectiveBalance }
     }
-    val cardDuesPaise = remember(activeAccounts) {
+    val walletPaise = remember(walletAccounts) {
+        walletAccounts.sumOf { it.equivalentEffectiveBalance }
+    }
+    val ccDuesPaise = remember(activeAccounts, payLaterIds) {
         activeAccounts
-            .filter { !it.excludeFromTotals && it.type.name == PREDEFINED_NAME_CCARD && it.equivalentEffectiveBalance < 0L }
+            .filter {
+                !it.excludeFromTotals && it.type.name == PREDEFINED_NAME_CCARD &&
+                    it.id !in payLaterIds && it.equivalentEffectiveBalance < 0L
+            }
+            .sumOf { -it.equivalentEffectiveBalance }
+    }
+    val payLaterDuesPaise = remember(payLaterAccounts) {
+        payLaterAccounts
+            .filter { it.equivalentEffectiveBalance < 0L }
             .sumOf { -it.equivalentEffectiveBalance }
     }
 
@@ -323,40 +360,83 @@ fun AccountListV2(
                     ),
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Bank & Cash",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = currencyFormatter.convAmount(liquidCashPaise, homeCurrency),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF2E7D32)
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.End
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = "Credit Card Due",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = currencyFormatter.convAmount(cardDuesPaise, homeCurrency),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (cardDuesPaise > 0L) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Bank & Cash",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = currencyFormatter.convAmount(bankCashPaise, homeCurrency),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF2E7D32)
+                                )
+                            }
+                            if (walletAccounts.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.End
+                                ) {
+                                    Text(
+                                        text = "Wallet Balance",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = currencyFormatter.convAmount(walletPaise, homeCurrency),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF1565C0)
+                                    )
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Credit Card Due",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = currencyFormatter.convAmount(ccDuesPaise, homeCurrency),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (ccDuesPaise > 0L) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            if (payLaterAccounts.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.End
+                                ) {
+                                    Text(
+                                        text = "PayLater Due",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = currencyFormatter.convAmount(payLaterDuesPaise, homeCurrency),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (payLaterDuesPaise > 0L) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
                         }
                     }
                 }
