@@ -33,8 +33,8 @@ class ManageTags : ProtectedFragmentActivity() {
         val selected = intent.getLongArrayExtra(KEY_SELECTION)
         if (savedInstanceState == null) {
             selected?.let { viewModel.selectedTagIds = it.toHashSet() }
-            viewModel.loadTags()
         }
+        viewModel.loadTags()
 
         val action = intent.asAction
 

@@ -28,11 +28,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Payment
@@ -86,6 +88,9 @@ import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.launch
 import org.totschnig.myexpenses.BuildConfig
 import org.totschnig.myexpenses.R
+import org.totschnig.myexpenses.activity.Action
+import org.totschnig.myexpenses.activity.ManageAccountFlags
+import org.totschnig.myexpenses.activity.ManageAccountTypes
 import org.totschnig.myexpenses.activity.ManageCategories
 import org.totschnig.myexpenses.activity.ManageMethods
 import org.totschnig.myexpenses.activity.ManageParties
@@ -246,10 +251,34 @@ fun SettingsScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
 
                     NavigationSettingTile(
+                        icon = Icons.Default.AccountBalanceWallet,
+                        title = "Manage Account Types",
+                        subtitle = "Bank, Cash, Credit Card, Wallet, Loan",
+                        onClick = { context.startActivity(Intent(context, ManageAccountTypes::class.java)) }
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+
+                    NavigationSettingTile(
+                        icon = Icons.Default.Flag,
+                        title = "Manage Account Flags",
+                        subtitle = "Favorite, Inactive, and custom account flags",
+                        onClick = { context.startActivity(Intent(context, ManageAccountFlags::class.java)) }
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+
+                    NavigationSettingTile(
                         icon = Icons.AutoMirrored.Filled.Label,
                         title = "Manage Tags",
                         subtitle = "Custom tags for transaction tracking",
-                        onClick = { context.startActivity(Intent(context, ManageTags::class.java)) }
+                        onClick = {
+                            context.startActivity(
+                                Intent(context, ManageTags::class.java).apply {
+                                    action = Action.MANAGE.name
+                                }
+                            )
+                        }
                     )
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))

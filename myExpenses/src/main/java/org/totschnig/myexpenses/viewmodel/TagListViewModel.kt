@@ -77,8 +77,11 @@ class TagListViewModel(application: Application, savedStateHandle: SavedStateHan
             savedStateHandle[KEY_SELECTED_IDS] = value
         }
 
+    private var loadJob: kotlinx.coroutines.Job? = null
+
     fun loadTags() {
-        viewModelScope.launch {
+        if (loadJob?.isActive == true) return
+        loadJob = viewModelScope.launch {
             val accountId = savedStateHandle.get<Long>(KEY_ACCOUNTID)
             val isV2 = savedStateHandle.contains(KEY_ACCOUNT_GROUPING)
             val builder = TransactionProvider.TAGS_URI.buildUpon()

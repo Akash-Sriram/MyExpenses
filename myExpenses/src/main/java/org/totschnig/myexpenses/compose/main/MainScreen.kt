@@ -670,7 +670,11 @@ fun MainScreenAdaptive(
                 ListItem(
                     modifier = Modifier.clickable {
                         showBottomSheet = false
-                        context.startActivity(Intent(context, ManageTags::class.java))
+                        context.startActivity(
+                            Intent(context, ManageTags::class.java).apply {
+                                action = org.totschnig.myexpenses.activity.Action.MANAGE.name
+                            }
+                        )
                     },
                     headlineContent = { Text(stringResource(R.string.tags)) },
                     supportingContent = { Text("Search, create, and organize tags") },
