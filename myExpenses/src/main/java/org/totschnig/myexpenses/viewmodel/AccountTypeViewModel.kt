@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.totschnig.myexpenses.db2.accountsMinimal
 import org.totschnig.myexpenses.db2.addAccountType
 import org.totschnig.myexpenses.db2.deleteAccountType
 import org.totschnig.myexpenses.db2.getAccountTypes
@@ -63,7 +62,7 @@ class AccountTypeViewModel(application: Application) : ContentResolvingAndroidVi
 
     fun onStartSelection(accountType: AccountType) {
         viewModelScope.launch(coroutineDispatcher) {
-            val accounts = repository.accountsMinimal(withAggregates = false).first()
+            val accounts = accountsMinimal(withAggregates = false).first()
             selectingAccountsForType.update {
                 accountType to accounts.map {
                     AccountForSelection(
