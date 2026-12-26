@@ -3,10 +3,12 @@ package org.totschnig.myexpenses.viewmodel
 import android.app.Application
 import android.database.Cursor
 import androidx.core.database.getStringOrNull
+import androidx.lifecycle.viewModelScope
 import app.cash.copper.flow.mapToList
 import app.cash.copper.flow.observeQuery
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.totschnig.myexpenses.db2.createPaymentMethod
 import org.totschnig.myexpenses.db2.deleteMethod
