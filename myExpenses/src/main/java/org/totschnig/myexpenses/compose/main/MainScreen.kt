@@ -575,60 +575,22 @@ fun MainScreenAdaptive(
                     .padding(bottom = 24.dp)
             ) {
                 Text(
-                    text = "More Features & Tools",
+                    text = "More",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
                 )
-                Text(
-                    text = "Reports, people management, and settings",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp)
-                )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
-                Text(
-                    text = stringResource(R.string.accounts),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp)
-                )
-                ListItem(
-                    modifier = Modifier
-                        .clickable {
-                            showBottomSheet = false
-                            scope.launch {
-                                navigator.navigateTo(ListDetailPaneScaffoldRole.List)
-                            }
-                        },
-                    headlineContent = { Text(stringResource(R.string.manage_accounts)) },
-                    supportingContent = { Text("View balance sheet, reorder, and edit accounts") },
-                    leadingContent = {
-                        Icon(
-                            Icons.Default.AccountBalance,
-                            contentDescription = null
-                        )
-                    }
-                )
-                ListItem(
-                    modifier = Modifier
-                        .clickable {
-                            showBottomSheet = false
-                            wrappedAppEvent(AppEvent.CreateAccount)
-                        },
-                    headlineContent = { Text(stringResource(R.string.create_account)) },
-                    leadingContent = {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = null
-                        )
-                    }
-                )
-
-                val reports = overflowItems.filter { it is MenuItem.Distribution || it is MenuItem.Budget }
-                val manage = overflowItems.filter { it is MenuItem.Parties || it is MenuItem.Loans || it is MenuItem.Templates }
-                val system = overflowItems.filter { it !in reports && it !in manage && it !is MenuItem.History }
+                val planning = overflowItems.filter {
+                    it is MenuItem.Distribution || it is MenuItem.Budget || it is MenuItem.Loans
+                }
+                val tracking = overflowItems.filter {
+                    it is MenuItem.Parties || it is MenuItem.Templates
+                }
+                val appTools = overflowItems.filter {
+                    it is MenuItem.ScanMode || it is MenuItem.Settings || it is MenuItem.Sync
+                }
 
                 val renderSection = @Composable { title: String, items: List<MenuItem> ->
                     if (items.isNotEmpty()) {
@@ -658,36 +620,10 @@ fun MainScreenAdaptive(
                     }
                 }
 
-                renderSection("Reports & Insights", reports)
-                renderSection("People & Commitments", manage)
+                renderSection("Insights & Planning", planning)
 
                 Text(
-                    text = "Tags & Labels",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp)
-                )
-                ListItem(
-                    modifier = Modifier.clickable {
-                        showBottomSheet = false
-                        context.startActivity(
-                            Intent(context, ManageTags::class.java).apply {
-                                action = org.totschnig.myexpenses.activity.Action.MANAGE.name
-                            }
-                        )
-                    },
-                    headlineContent = { Text(stringResource(R.string.tags)) },
-                    supportingContent = { Text("Search, create, and organize tags") },
-                    leadingContent = {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Label,
-                            contentDescription = null
-                        )
-                    }
-                )
-
-                Text(
-                    text = "Trips & Events",
+                    text = "Tracking",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp)
@@ -698,7 +634,7 @@ fun MainScreenAdaptive(
                         showTripsScreen = true
                     },
                     headlineContent = { Text("Trips & Events") },
-                    supportingContent = { Text("Vacation passbook statements, pre-trip costs, and event tracking") },
+                    supportingContent = { Text("Vacation passbooks and event tracking") },
                     leadingContent = {
                         Icon(
                             Icons.Default.Place,
@@ -707,8 +643,25 @@ fun MainScreenAdaptive(
                         )
                     }
                 )
+                tracking.forEach { item ->
+                    ListItem(
+                        modifier = Modifier
+                            .testTag(item.testTag)
+                            .clickable {
+                                showBottomSheet = false
+                                item.onMenuItemClicked()
+                            },
+                        headlineContent = { Text(item.getLabel(LocalContext.current)) },
+                        leadingContent = {
+                            Icon(
+                                item.painter,
+                                contentDescription = null
+                            )
+                        },
+                    )
+                }
 
-                renderSection("Tools & System", system)
+                renderSection("App", appTools)
             }
         }
     }
