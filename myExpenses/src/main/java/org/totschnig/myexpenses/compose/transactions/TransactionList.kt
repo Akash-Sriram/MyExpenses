@@ -793,13 +793,6 @@ private fun transactionMenu(
                         onEvent(TransactionEvent.Clone, transaction)
                     }
                 )
-                add(
-                    MenuEntry(
-                        label = R.string.menu_create_template_from_transaction,
-                        command = "CREATE_TEMPLATE_FROM_TRANSACTION",
-                        icon = IcActionTemplateAdd
-                    ) { onEvent(TransactionEvent.CreateTemplate, transaction) }
-                )
             }
             if (transaction.crStatus == CrStatus.VOID) {
                 add(

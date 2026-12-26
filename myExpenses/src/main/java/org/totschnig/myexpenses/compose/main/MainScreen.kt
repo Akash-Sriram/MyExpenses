@@ -587,7 +587,7 @@ fun MainScreenAdaptive(
                     it is MenuItem.Distribution || it is MenuItem.Budget || it is MenuItem.Loans
                 }
                 val tracking = overflowItems.filter {
-                    it is MenuItem.Parties || it is MenuItem.Templates
+                    it is MenuItem.Parties
                 }
                 val appTools = overflowItems.filter {
                     it is MenuItem.ScanMode || it is MenuItem.Settings || it is MenuItem.Sync
