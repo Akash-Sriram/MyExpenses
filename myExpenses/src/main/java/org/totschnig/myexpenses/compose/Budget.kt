@@ -90,6 +90,8 @@ fun Budget(
     showChart: Boolean = false,
     currentSort: Sort? = null,
     onChangeSort: ((Sort) -> Unit)? = null,
+    allocatedOnly: Boolean = true,
+    onToggleAllocatedOnly: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
     if (category.level == 0) {
@@ -123,7 +125,9 @@ fun Budget(
                 item(key = "sort_bar") {
                     BudgetSortBar(
                         currentSort = currentSort,
-                        onChangeSort = onChangeSort
+                        onChangeSort = onChangeSort,
+                        allocatedOnly = allocatedOnly,
+                        onToggleAllocatedOnly = onToggleAllocatedOnly
                     )
                 }
             }
@@ -152,6 +156,8 @@ fun Budget(
 private fun BudgetSortBar(
     currentSort: Sort,
     onChangeSort: (Sort) -> Unit,
+    allocatedOnly: Boolean = true,
+    onToggleAllocatedOnly: (() -> Unit)? = null,
 ) {
     val sortOptions = listOf(
         Sort.LABEL to R.string.label,
@@ -165,6 +171,13 @@ private fun BudgetSortBar(
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        if (onToggleAllocatedOnly != null) {
+            FilterChip(
+                selected = allocatedOnly,
+                onClick = onToggleAllocatedOnly,
+                label = { Text("Active only") }
+            )
+        }
         sortOptions.forEach { (sortOption, labelRes) ->
             val selected = currentSort == sortOption
             FilterChip(

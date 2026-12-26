@@ -222,7 +222,7 @@ class BudgetActivity : DistributionBaseActivity<BudgetViewModel2>(), OnDialogRes
         viewModel.setAllocatedOnly(
             prefHandler.getBoolean(
                 templateForAllocatedOnlyKey(budgetId),
-                false
+                true
             )
         )
     }
@@ -288,6 +288,13 @@ class BudgetActivity : DistributionBaseActivity<BudgetViewModel2>(), OnDialogRes
                 showChart = showChart.value,
                 currentSort = sort,
                 onChangeSort = viewModel::setSortOrder,
+                allocatedOnly = viewModel.allocatedOnlyFlow.collectAsState().value,
+                onToggleAllocatedOnly = {
+                    val newValue = !viewModel.allocatedOnly
+                    viewModel.setAllocatedOnly(newValue)
+                    prefHandler.putBoolean(templateForAllocatedOnlyKey(budget.id), newValue)
+                    invalidateOptionsMenu()
+                },
                 contentPadding = if (withContentPadding)
                     WindowInsets.navigationBars.asPaddingValues() else PaddingValues(0.dp)
             )

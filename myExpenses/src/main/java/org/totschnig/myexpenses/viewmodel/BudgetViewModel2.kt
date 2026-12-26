@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -107,7 +108,8 @@ class BudgetViewModel2(application: Application, savedStateHandle: SavedStateHan
 
     val editRollOverMap = SnapshotStateMap<Long, Long>()
 
-    private val _allocatedOnly = MutableStateFlow(false)
+    private val _allocatedOnly = MutableStateFlow(true)
+    val allocatedOnlyFlow: StateFlow<Boolean> = _allocatedOnly.asStateFlow()
 
     fun setAllocatedOnly(newValue: Boolean) {
         _allocatedOnly.tryEmit(newValue)
@@ -189,13 +191,30 @@ class BudgetViewModel2(application: Application, savedStateHandle: SavedStateHan
             )
         }.combine(budgetFlow) { criteria, budget -> criteria to budget }
             .flatMapLatest { (criteria, budget) ->
+                val filteredCategoryIds = criteria.whereFilter?.asSimpleList
+                    ?.filterIsInstance<CategoryCriterion>()
+                    ?.flatMap { it.values }
+                    ?.toSet()
+                    .orEmpty()
+                val keepCriterion: ((Category) -> Boolean)? = when {
+                    criteria.allocatedOnly -> {
+                        {
+                            !(it.budget == BudgetAllocation.EMPTY && it.sum == 0L) ||
+                                (filteredCategoryIds.isNotEmpty() && it.id in filteredCategoryIds)
+                        }
+                    }
+                    filteredCategoryIds.isNotEmpty() -> {
+                        { it.id in filteredCategoryIds }
+                    }
+                    else -> null
+                }
                 categoryTreeWithSum(
                     accountInfo = criteria.accountInfo,
                     isIncome = false,
                     aggregateNeutral = criteria.aggregateNeutral,
                     groupingInfo = criteria.grouping,
                     whereFilter = criteria.whereFilter,
-                    keepCriterion = if (criteria.allocatedOnly) { { !(it.budget == BudgetAllocation.EMPTY && it.sum == 0L) } } else null
+                    keepCriterion = keepCriterion
                 ).map { it.copy(budget = budget) }
             }
     }
