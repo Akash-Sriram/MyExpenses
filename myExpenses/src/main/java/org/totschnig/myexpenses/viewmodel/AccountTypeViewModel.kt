@@ -17,6 +17,7 @@ import org.totschnig.myexpenses.db2.saveAccountTypeOrder
 import org.totschnig.myexpenses.db2.saveSelectedAccountsForType
 import org.totschnig.myexpenses.db2.updateAccountType
 import org.totschnig.myexpenses.model.AccountType
+import org.totschnig.myexpenses.provider.KEY_SEALED
 import org.totschnig.myexpenses.provider.TransactionProvider.Companion.ACCOUNT_TYPES_URI
 
 data class AccountTypesUiState(
@@ -62,7 +63,10 @@ class AccountTypeViewModel(application: Application) : ContentResolvingAndroidVi
 
     fun onStartSelection(accountType: AccountType) {
         viewModelScope.launch(coroutineDispatcher) {
-            val accounts = accountsMinimal(withAggregates = false).first()
+            val accounts = accountsMinimal(
+                query = "$KEY_SEALED = 0",
+                withAggregates = false
+            ).first().filter { it.flag?.isVisible != false }
             selectingAccountsForType.update {
                 accountType to accounts.map {
                     AccountForSelection(

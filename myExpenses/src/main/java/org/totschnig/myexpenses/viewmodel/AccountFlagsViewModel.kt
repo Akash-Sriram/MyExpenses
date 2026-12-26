@@ -25,6 +25,7 @@ import org.totschnig.myexpenses.model.AccountFlag
 import org.totschnig.myexpenses.model.DEFAULT_FLAG_ID
 import org.totschnig.myexpenses.preference.PrefKey
 import org.totschnig.myexpenses.provider.KEY_FLAG
+import org.totschnig.myexpenses.provider.KEY_SEALED
 import org.totschnig.myexpenses.provider.TransactionProvider.Companion.ACCOUNT_FLAGS_URI
 import org.totschnig.myexpenses.provider.triggerAccountListRefresh
 import org.totschnig.myexpenses.viewmodel.data.AccountMinimal
@@ -109,7 +110,7 @@ class AccountFlagsViewModel(application: Application) : ContentResolvingAndroidV
     fun onStartSelection(flag: AccountFlag) {
         viewModelScope.launch(coroutineDispatcher) {
             val accounts: List<AccountMinimal> = accountsMinimal(
-                query = "$KEY_FLAG IN ($DEFAULT_FLAG_ID, ?)",
+                query = "$KEY_SEALED = 0 AND $KEY_FLAG IN ($DEFAULT_FLAG_ID, ?)",
                 queryArgs = arrayOf(flag.id.toString()),
                 withAggregates = false
             ).first()
