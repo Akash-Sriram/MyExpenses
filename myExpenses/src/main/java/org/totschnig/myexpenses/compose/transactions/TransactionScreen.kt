@@ -531,8 +531,10 @@ fun TransactionScreen(
                                             onPrepareMenuItem(it.id) && it != MenuItem.Archive
                                         }
 
-                                        // Keep Search alone on the top bar; place Sort/Group and other actions in overflow
-                                        val quickItems = filteredItems.filter { it == MenuItem.Search }
+                                        // Show Search and Sort/Group directly; only use overflow for extra actions
+                                        val quickItems = filteredItems.filter {
+                                            it == MenuItem.Search || it == MenuItem.Tune
+                                        }
                                         val overflowItems = filteredItems - quickItems.toSet()
 
                                         quickItems.forEach { menuItem ->

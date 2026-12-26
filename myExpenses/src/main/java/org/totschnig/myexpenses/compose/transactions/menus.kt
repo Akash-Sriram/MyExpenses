@@ -4,7 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.SortByAlpha
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -75,7 +75,7 @@ private fun viewOptions(currentAccount: BaseAccount, onEvent: AppEventHandler) =
                     isRadio = true
                 ) { onEvent(AppEvent.SetTransactionSort(it)) }
             },
-            icon = Icons.Default.SortByAlpha
+            icon = Icons.Default.SwapVert
         ),
         if ((currentAccount as? FullAccount)?.isPortfolio != true && currentAccount.sortBy == KEY_DATE)
             SubMenuEntry(
@@ -98,7 +98,7 @@ fun ViewOptionsMenu(
 ) {
     TooltipIconMenu(
         imageVector = Icons.Default.Tune,
-        tooltip = stringResource(R.string.options),
+        tooltip = "Sort & Group",
         menu = viewOptions(currentAccount, onEvent)
     )
 }

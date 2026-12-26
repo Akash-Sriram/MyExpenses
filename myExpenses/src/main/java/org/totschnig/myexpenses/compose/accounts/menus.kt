@@ -3,7 +3,7 @@ package org.totschnig.myexpenses.compose.accounts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.SortByAlpha
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -32,7 +32,7 @@ fun ViewOptionsMenu(
 
     TooltipIconMenu(
         imageVector = Icons.Default.Tune,
-        tooltip = stringResource(R.string.options),
+        tooltip = "Sort & Group",
         menu = listOfNotNull(
             SubMenuEntry(
                 label = R.string.menu_grouping,
@@ -48,7 +48,7 @@ fun ViewOptionsMenu(
             ),
             MenuEntry(
                 label = R.string.display_options_sort_list_by,
-                icon = Icons.Default.SortByAlpha,
+                icon = Icons.Default.SwapVert,
                 command = "SORT",
                 action = onSort
             ),
