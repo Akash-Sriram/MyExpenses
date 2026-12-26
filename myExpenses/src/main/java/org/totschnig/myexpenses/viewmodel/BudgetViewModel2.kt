@@ -70,6 +70,7 @@ import org.totschnig.myexpenses.provider.filter.MethodCriterion
 import org.totschnig.myexpenses.provider.filter.PayeeCriterion
 import org.totschnig.myexpenses.provider.filter.TagCriterion
 import org.totschnig.myexpenses.provider.filter.asSet
+import org.totschnig.myexpenses.provider.filter.asSimpleList
 import org.totschnig.myexpenses.provider.getBoolean
 import org.totschnig.myexpenses.provider.getEnum
 import org.totschnig.myexpenses.provider.getIntOrNull
