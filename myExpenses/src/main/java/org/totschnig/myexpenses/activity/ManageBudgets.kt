@@ -2,187 +2,279 @@ package org.totschnig.myexpenses.activity
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
+import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.view.isVisible
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.totschnig.myexpenses.R
 import org.totschnig.myexpenses.compose.AmountText
 import org.totschnig.myexpenses.compose.AppTheme
 import org.totschnig.myexpenses.compose.ChipGroup
-import org.totschnig.myexpenses.compose.ColoredAmountText
-import org.totschnig.myexpenses.compose.DonutInABox
-import org.totschnig.myexpenses.compose.LocalColors
-import org.totschnig.myexpenses.compose.scrollbar.LazyColumnWithScrollbarAndBottomPadding
-import org.totschnig.myexpenses.compose.simpleStickyHeader
-import org.totschnig.myexpenses.databinding.ActivityComposeBinding
 import org.totschnig.myexpenses.injector
 import org.totschnig.myexpenses.model.CurrencyUnit
 import org.totschnig.myexpenses.model.Grouping
 import org.totschnig.myexpenses.provider.KEY_ROWID
-import org.totschnig.myexpenses.provider.filter.MethodCriterion
-import org.totschnig.myexpenses.provider.filter.PayeeCriterion
 import org.totschnig.myexpenses.provider.filter.SimpleCriterion
-import org.totschnig.myexpenses.provider.filter.TagCriterion
 import org.totschnig.myexpenses.sync.GenericAccountService
-import org.totschnig.myexpenses.util.populateWithSync
 import org.totschnig.myexpenses.viewmodel.BudgetListViewModel
 import org.totschnig.myexpenses.viewmodel.data.Budget
+import org.totschnig.myexpenses.viewmodel.data.getLabelForBudgetType
+import kotlin.math.roundToInt
 
 class ManageBudgets : ProtectedFragmentActivity() {
 
-    private lateinit var binding: ActivityComposeBinding
     private val viewModel: BudgetListViewModel by viewModels()
 
     @OptIn(ExperimentalMaterial3Api::class)
     public override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityComposeBinding.inflate(layoutInflater)
-        floatingActionButton = binding.fab.CREATECOMMAND.also {
-            it.isVisible = true
-        }
-        setContentView(binding.root)
-        setupToolbar(true)
         injector.inject(viewModel)
-        setTitle(R.string.menu_budget)
-        binding.composeView.setContent {
+        setContent {
             AppTheme {
-                val (grouping, data) = viewModel.dataGrouped.collectAsStateWithLifecycle()
-                    .value
-                if (data.isEmpty()) {
-                    Box {
-                        Text(
-                            modifier = Modifier.align(Alignment.Center),
-                            text = stringResource(R.string.no_budgets),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
+                val (grouping, data) = viewModel.dataGrouped.collectAsStateWithLifecycle().value
+                val importInfo = viewModel.importInfo.collectAsStateWithLifecycle().value?.second
+                val scope = rememberCoroutineScope()
+                val syncAccounts = remember { GenericAccountService.getAccountNames(this@ManageBudgets) }
+                var showSyncMenu by remember { mutableStateOf(false) }
 
-                viewModel.importInfo.collectAsStateWithLifecycle().value?.second?.let { remotes ->
-                    val importableBudgets =
-                        remotes.filterIsInstance<BudgetListViewModel.Importable>()
-                    val notImportableBudgets =
-                        remotes.filterIsInstance<BudgetListViewModel.NotImportable>()
-                    val selectedBudgets = remember { mutableStateListOf<String>() }
-                    AlertDialog(
-                        onDismissRequest = {
-                            selectedBudgets.clear()
-                            viewModel.importDialogDismissed()
-                        },
-                        confirmButton = {
-                            Button(onClick = {
-                                if (selectedBudgets.isNotEmpty()) {
-                                    viewModel.importBudgetsDo(selectedBudgets.toList())
-                                } else {
-                                    viewModel.importDialogDismissed()
+                Scaffold(
+                    topBar = {
+                        TopAppBar(
+                            title = {
+                                Text(
+                                    text = stringResource(R.string.menu_budget),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            },
+                            navigationIcon = {
+                                IconButton(onClick = { finish() }) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(R.string.menu_back)
+                                    )
                                 }
-                            }) {
-                                Text(stringResource(if (selectedBudgets.isNotEmpty()) R.string.menu_import else R.string.menu_close))
-                            }
-                        },
-                        text = {
-                            if (remotes.isNotEmpty()) {
-                                Column {
-                                    if (importableBudgets.isNotEmpty()) {
-                                        Text(stringResource(R.string.budget_import_can_be_imported))
-                                        importableBudgets.forEach { (uuid, budget) ->
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Checkbox(
-                                                    checked = selectedBudgets.contains(uuid),
-                                                    onCheckedChange = {
-                                                        if (it) {
-                                                            selectedBudgets.add(uuid)
-                                                        } else {
-                                                            selectedBudgets.remove(uuid)
-                                                        }
+                            },
+                            actions = {
+                                if (syncAccounts.isNotEmpty()) {
+                                    Box {
+                                        IconButton(onClick = { showSyncMenu = true }) {
+                                            Icon(
+                                                imageVector = Icons.Default.Sync,
+                                                contentDescription = stringResource(R.string.menu_import)
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = showSyncMenu,
+                                            onDismissRequest = { showSyncMenu = false }
+                                        ) {
+                                            syncAccounts.forEach { accountName ->
+                                                DropdownMenuItem(
+                                                    text = { Text(accountName) },
+                                                    onClick = {
+                                                        showSyncMenu = false
+                                                        viewModel.importBudgets(accountName)
                                                     }
                                                 )
-                                                Text(budget.title)
-                                            }
-                                        }
-                                    }
-                                    if (notImportableBudgets.isNotEmpty()) {
-                                        Text(stringResource(R.string.budget_import_cannot_be_imported))
-                                        notImportableBudgets.forEach { (uuid, title) ->
-                                            Row {
-                                                Text("$title ($uuid)")
                                             }
                                         }
                                     }
                                 }
-                            } else {
-                                Text(stringResource(R.string.budget_import_none_found))
+                            }
+                        )
+                    },
+                    floatingActionButton = {
+                        FloatingActionButton(
+                            onClick = {
+                                startActivity(Intent(this@ManageBudgets, BudgetEdit::class.java))
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = stringResource(R.string.menu_create_budget)
+                            )
+                        }
+                    }
+                ) { innerPadding ->
+                    if (importInfo != null) {
+                        BudgetImportDialog(
+                            remotes = importInfo,
+                            onDismiss = { viewModel.importDialogDismissed() },
+                            onImport = { selected -> viewModel.importBudgetsDo(selected) }
+                        )
+                    }
+
+                    if (data.isEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                                .padding(horizontal = 32.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(72.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.PieChart,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = stringResource(R.string.no_budgets),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Set monthly or category spending limits to track food, bills, and discretionary spend at a glance.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(20.dp))
+                            FilledTonalButton(
+                                onClick = {
+                                    startActivity(Intent(this@ManageBudgets, BudgetEdit::class.java))
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stringResource(R.string.menu_create_budget))
                             }
                         }
-                    )
-                }
-                val nestedScrollInterop = rememberNestedScrollInteropConnection()
-                BoxWithConstraints(
-                    Modifier
-                        .fillMaxSize()
-                        .nestedScroll(nestedScrollInterop)
-                ) {
-                    val breakpoint = 400.dp * LocalConfiguration.current.fontScale
-                    val narrowScreen = maxWidth < breakpoint
-                    LazyColumnWithScrollbarAndBottomPadding(
-                        modifier = Modifier
-                            .fillMaxWidth(),
-                        itemsAvailable = data.sumOf { it.second.size },
-                        groupCount = data.size
-                    ) {
-                        data.forEach { (header, list) ->
-                            simpleStickyHeader(header)
-                            list.forEachIndexed { index, budget ->
-                                item(key = budget.id) {
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 8.dp,
+                                bottom = 88.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            item(key = "grouping_bar") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = grouping == BudgetListViewModel.Grouping.Account,
+                                        onClick = {
+                                            scope.launch {
+                                                viewModel.setGrouping(BudgetListViewModel.Grouping.Account)
+                                            }
+                                        },
+                                        label = { Text("By Account") }
+                                    )
+                                    FilterChip(
+                                        selected = grouping == BudgetListViewModel.Grouping.Grouping,
+                                        onClick = {
+                                            scope.launch {
+                                                viewModel.setGrouping(BudgetListViewModel.Grouping.Grouping)
+                                            }
+                                        },
+                                        label = { Text("By Period") }
+                                    )
+                                }
+                            }
+
+                            data.forEach { (header, list) ->
+                                item(key = "header_$header") {
+                                    Text(
+                                        text = header,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                                    )
+                                }
+                                items(
+                                    items = list,
+                                    key = { it.id }
+                                ) { budget ->
                                     val currencyUnit = currencyContext[budget.currency]
                                     val allocated = remember { mutableLongStateOf(0) }
                                     val spent = remember { mutableLongStateOf(0) }
-                                    val criteria =
-                                        remember { mutableStateListOf<SimpleCriterion<*>>() }
+                                    val criteria = remember { mutableStateListOf<SimpleCriterion<*>>() }
                                     LaunchedEffect(budget.id) {
                                         viewModel.budgetAmounts(budget).collect { (s, a) ->
                                             allocated.longValue = a
@@ -195,28 +287,25 @@ class ManageBudgets : ProtectedFragmentActivity() {
                                             criteria.addAll(it)
                                         }
                                     }
-                                    BudgetItem(
-                                        narrowScreen = narrowScreen,
+                                    ModernBudgetCard(
                                         grouping = grouping,
                                         budget = budget,
                                         criteria = criteria,
                                         currencyUnit = currencyUnit,
                                         allocated = allocated.longValue,
-                                        spent = spent.longValue
-                                    ) {
-                                        startActivity(
-                                            Intent(
-                                                this@ManageBudgets,
-                                                BudgetActivity::class.java
-                                            ).apply {
-                                                this.putExtra(KEY_ROWID, budget.id)
-                                                this.flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-                                            }
-                                        )
-                                    }
-                                    if (index < list.lastIndex) {
-                                        HorizontalDivider(modifier = Modifier.padding(horizontal = 4.dp))
-                                    }
+                                        spent = spent.longValue,
+                                        onClick = {
+                                            startActivity(
+                                                Intent(
+                                                    this@ManageBudgets,
+                                                    BudgetActivity::class.java
+                                                ).apply {
+                                                    putExtra(KEY_ROWID, budget.id)
+                                                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                                }
+                                            )
+                                        }
+                                    )
                                 }
                             }
                         }
@@ -225,65 +314,89 @@ class ManageBudgets : ProtectedFragmentActivity() {
             }
         }
     }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        super.onCreateOptionsMenu(menu)
-        menuInflater.inflate(R.menu.budgets, menu)
-        return true
-    }
-
-    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        super.onPrepareOptionsMenu(menu)
-        menu.findItem(R.id.SYNC_COMMAND_IMPORT)?.populateWithSync(
-            GenericAccountService.getAccountNames(this)
-        )
-        lifecycleScope.launch {
-            menu.findItem(R.id.GROUPING_COMMAND)?.subMenu
-                ?.findItem(viewModel.grouping().first().commandId)
-                ?.isChecked = true
-        }
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            R.id.GROUPING_BUDGETS_ACCOUNT_COMMAND, R.id.GROUPING_BUDGETS_GROUPING_COMMAND -> {
-                if (!item.isChecked) {
-                    BudgetListViewModel.Grouping.entries.find { it.commandId == item.itemId }?.let {
-                        lifecycleScope.launch {
-                            viewModel.setGrouping(it)
-                            invalidateOptionsMenu()
-                        }
-                    }
-                }
-                true
-            }
-
-            Menu.NONE -> {
-                if (item.groupId == R.id.SYNC_COMMAND_IMPORT) {
-                    viewModel.importBudgets(item.title.toString())
-                    true
-                } else false
-            }
-
-            else -> super.onOptionsItemSelected(item)
-        }
-    }
-
-
-    override val fabDescription = R.string.menu_create_budget
-
-    override val fabActionName = "CREATE_BUDGET"
-
-    override fun onFabClicked() {
-        super.onFabClicked()
-        startActivity(Intent(this, BudgetEdit::class.java))
-    }
 }
 
 @Composable
-fun BudgetItem(
-    narrowScreen: Boolean,
+private fun BudgetImportDialog(
+    remotes: List<BudgetListViewModel.ImportInfo>,
+    onDismiss: () -> Unit,
+    onImport: (List<String>) -> Unit,
+) {
+    val importableBudgets = remotes.filterIsInstance<BudgetListViewModel.Importable>()
+    val notImportableBudgets = remotes.filterIsInstance<BudgetListViewModel.NotImportable>()
+    val selectedBudgets = remember { mutableStateListOf<String>() }
+
+    AlertDialog(
+        onDismissRequest = {
+            selectedBudgets.clear()
+            onDismiss()
+        },
+        confirmButton = {
+            Button(onClick = {
+                if (selectedBudgets.isNotEmpty()) {
+                    onImport(selectedBudgets.toList())
+                } else {
+                    onDismiss()
+                }
+            }) {
+                Text(stringResource(if (selectedBudgets.isNotEmpty()) R.string.menu_import else R.string.menu_close))
+            }
+        },
+        dismissButton = {
+            if (selectedBudgets.isNotEmpty()) {
+                TextButton(onClick = {
+                    selectedBudgets.clear()
+                    onDismiss()
+                }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        },
+        text = {
+            if (remotes.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (importableBudgets.isNotEmpty()) {
+                        Text(stringResource(R.string.budget_import_can_be_imported))
+                        importableBudgets.forEach { (uuid, budget) ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (selectedBudgets.contains(uuid)) {
+                                            selectedBudgets.remove(uuid)
+                                        } else {
+                                            selectedBudgets.add(uuid)
+                                        }
+                                    }
+                            ) {
+                                Checkbox(
+                                    checked = selectedBudgets.contains(uuid),
+                                    onCheckedChange = {
+                                        if (it) selectedBudgets.add(uuid)
+                                        else selectedBudgets.remove(uuid)
+                                    }
+                                )
+                                Text(budget.title)
+                            }
+                        }
+                    }
+                    if (notImportableBudgets.isNotEmpty()) {
+                        Text(stringResource(R.string.budget_import_cannot_be_imported))
+                        notImportableBudgets.forEach { (uuid, title) ->
+                            Text("$title ($uuid)", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            } else {
+                Text(stringResource(R.string.budget_import_none_found))
+            }
+        }
+    )
+}
+
+@Composable
+fun ModernBudgetCard(
     grouping: BudgetListViewModel.Grouping,
     budget: Budget,
     criteria: List<SimpleCriterion<*>>,
@@ -292,184 +405,166 @@ fun BudgetItem(
     spent: Long,
     onClick: () -> Unit = {},
 ) {
-    val available = allocated + spent
-    val padding = Modifier
-        .padding(
-            horizontal = dimensionResource(R.dimen.padding_main_screen)
-        )
-
-    val amountPadding = if (narrowScreen)
-        Modifier.padding(end = 8.dp) else Modifier.padding(vertical = 8.dp)
-
-    @Composable
-    fun Budgeted(headerModifier: Modifier = Modifier) {
-        Text(stringResource(R.string.budget_table_header_budgeted), headerModifier)
-        AmountText(
-            modifier = amountPadding,
-            textAlign = TextAlign.End,
-            amount = allocated,
-            currency = currencyUnit
-        )
-    }
-
-    @Composable
-    fun Spent(headerModifier: Modifier = Modifier) {
-        Text(stringResource(R.string.budget_table_header_spent), headerModifier)
-        AmountText(
-            modifier = amountPadding,
-            textAlign = TextAlign.End,
-            amount = spent,
-            currency = currencyUnit
-        )
-    }
-
-    @Composable
-    fun Available(headerModifier: Modifier = Modifier) {
-        Text(stringResource(R.string.available), headerModifier)
-        ColoredAmountText(
-            textAlign = TextAlign.End,
-            amount = available,
-            currency = currencyUnit,
-            withBorder = true
-        )
-    }
-
     val context = LocalContext.current
-    Column(
+    val available = allocated + spent
+    val spentPositive = -spent
+    val ratio = if (allocated > 0L) spentPositive.toFloat() / allocated.toFloat() else if (spentPositive > 0L) 1f else 0f
+    val clampedProgress = ratio.coerceIn(0f, 1f)
+    val isOverBudget = allocated > 0L && spentPositive > allocated
+    val progressColor = when {
+        isOverBudget -> MaterialTheme.colorScheme.error
+        ratio >= 0.75f -> Color(0xFFED6C02)
+        else -> Color(0xFF2E7D32)
+    }
+    val pct = (ratio * 100f).roundToInt()
+
+    ElevatedCard(
         modifier = Modifier
             .fillMaxWidth()
-            .semantics { isTraversalGroup = true }
-            .clickable(onClick = onClick)) {
-        Text(
-            modifier = padding
-                .align(Alignment.CenterHorizontally)
-                .padding(top = 4.dp),
-            text = if (grouping == BudgetListViewModel.Grouping.Grouping && budget.grouping != Grouping.NONE)
-                budget.title else budget.titleComplete(context)
-        )
-        ChipGroup(
-            modifier = padding,
-            budget = budget.takeIf { grouping != BudgetListViewModel.Grouping.Account },
-            criteria = criteria
-        )
-        Row(
-            padding
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(
+            modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-                .padding(bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            val progress = if (allocated == 0L) 100f else (-spent * 100f / allocated)
-            DonutInABox(
-                modifier = Modifier
-                    .size(42.dp),
-                progress = progress,
-                fontSize = 12.sp,
-                color = Color(budget.color),
-                excessColor = LocalColors.current.expense
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(Color(budget.color))
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = if (grouping == BudgetListViewModel.Grouping.Grouping && budget.grouping != Grouping.NONE)
+                            budget.title else budget.titleComplete(context),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Text(
+                        text = stringResource(budget.grouping.getLabelForBudgetType()),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
 
+            if (criteria.isNotEmpty() || grouping != BudgetListViewModel.Grouping.Account) {
+                ChipGroup(
+                    budget = budget.takeIf { grouping != BudgetListViewModel.Grouping.Account },
+                    criteria = criteria
+                )
+            }
 
-            if (narrowScreen) {
-                Column(Modifier.weight(1f)) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .semantics(mergeDescendants = true) {},
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Budgeted()
-                    }
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .semantics(mergeDescendants = true) {},
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Spent()
-                    }
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .semantics(mergeDescendants = true) {},
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Available()
-                    }
-                }
-            } else {
-                Column(
-                    Modifier
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                LinearProgressIndicator(
+                    progress = { clampedProgress },
+                    modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight()
-                        .semantics(mergeDescendants = true) {},
-                    horizontalAlignment = Alignment.End
-                ) {
-                    Budgeted(headerModifier = Modifier.align(Alignment.CenterHorizontally))
-                }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .semantics(mergeDescendants = true) {},
-                    horizontalAlignment = Alignment.End
-                ) {
-                    Spent(headerModifier = Modifier.align(Alignment.CenterHorizontally))
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = progressColor,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    strokeCap = StrokeCap.Round
+                )
+                Text(
+                    text = if (isOverBudget) "${pct}% Over" else "${pct}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = progressColor
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.budget_table_header_budgeted),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    AmountText(
+                        amount = allocated,
+                        currency = currencyUnit,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
                 Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .semantics(mergeDescendants = true) {},
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = stringResource(R.string.budget_table_header_spent),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    AmountText(
+                        amount = spent,
+                        currency = currencyUnit,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.End
                 ) {
-                    Available(headerModifier = Modifier.align(Alignment.CenterHorizontally))
+                    Text(
+                        text = if (available >= 0) stringResource(R.string.available) else "Over",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    AmountText(
+                        amount = available,
+                        currency = currencyUnit,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (available >= 0) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
+                    )
                 }
             }
         }
     }
 }
 
-@Preview(widthDp = 320, showBackground = true)
+@Preview(widthDp = 360, showBackground = true)
 @Composable
-fun BudgetItemNarrow() {
-    BudgetItem(
-        narrowScreen = true,
-        grouping = BudgetListViewModel.Grouping.Grouping,
-        budget = Budget(
-            1, 1, "Budget", "Daily Expenses", "EUR", Grouping.MONTH, android.graphics.Color.CYAN,
-            null as String?, null as String?, "Wallet with a long name", false
-        ),
-        criteria = listOf(
-            PayeeCriterion("Payee 1"), TagCriterion("Tags"),
-            MethodCriterion("Method")
-        ),
-        currencyUnit = CurrencyUnit.DebugInstance,
-        allocated = 1000,
-        spent = -500
-    )
+private fun ModernBudgetCardPreview() {
+    AppTheme {
+        ModernBudgetCard(
+            grouping = BudgetListViewModel.Grouping.Account,
+            budget = Budget(
+                1, 1, "Monthly Living", "Food & Essentials", "INR", Grouping.MONTH, android.graphics.Color.CYAN,
+                null as String?, null as String?, "ICICI Bank", false
+            ),
+            criteria = emptyList(),
+            currencyUnit = CurrencyUnit.DebugInstance,
+            allocated = 1500000,
+            spent = -850000
+        )
+    }
 }
-
-@Preview(widthDp = 480, showBackground = true)
-@Composable
-fun BudgetItemWide() {
-    BudgetItem(
-        narrowScreen = false,
-        grouping = BudgetListViewModel.Grouping.Account,
-        budget = Budget(
-            1, 1, "Budget", "Daily Expenses", "EUR", Grouping.MONTH, android.graphics.Color.CYAN,
-            null as String?, null as String?, "Wallet", false
-        ),
-        criteria = listOf(
-            PayeeCriterion("Payee 1, Payee 2Payee 2Payee 2Payee 2Payee 2Payee 2Payee 2"),
-            TagCriterion("Tags"),
-            MethodCriterion("Method")
-        ),
-        currencyUnit = CurrencyUnit.DebugInstance,
-        allocated = 1000,
-        spent = -500
-    )
-}
-

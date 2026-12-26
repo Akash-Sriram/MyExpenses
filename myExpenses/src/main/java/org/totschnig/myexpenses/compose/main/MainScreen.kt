@@ -586,9 +586,6 @@ fun MainScreenAdaptive(
                 val planning = overflowItems.filter {
                     it is MenuItem.Distribution || it is MenuItem.Budget || it is MenuItem.Loans
                 }
-                val tracking = overflowItems.filter {
-                    it is MenuItem.Parties
-                }
                 val appTools = overflowItems.filter {
                     it is MenuItem.ScanMode || it is MenuItem.Settings || it is MenuItem.Sync
                 }
@@ -644,23 +641,6 @@ fun MainScreenAdaptive(
                         )
                     }
                 )
-                tracking.forEach { item ->
-                    ListItem(
-                        modifier = Modifier
-                            .testTag(item.testTag)
-                            .clickable {
-                                showBottomSheet = false
-                                item.onMenuItemClicked()
-                            },
-                        headlineContent = { Text(item.getLabel(LocalContext.current)) },
-                        leadingContent = {
-                            Icon(
-                                item.painter,
-                                contentDescription = null
-                            )
-                        },
-                    )
-                }
 
                 renderSection("App", appTools)
                 if (accounts.isNotEmpty()) {
