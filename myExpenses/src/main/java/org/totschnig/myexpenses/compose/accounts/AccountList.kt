@@ -451,32 +451,31 @@ fun AccountListV2(
             val group = grouped.getValue(groupKey)
             val headerId = groupKey.id.toString()
             val isGroupHidden = collapsedGroupIds.contains(headerId)
-            stickyHeader(key = "header_$headerId") {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    tonalElevation = 1.dp
-                ) {
-                    HeaderV2(
-                        header = groupKey.title(context),
-                        currency = groupKey as? CurrencyUnit
-                            ?: LocalCurrencyContext.current.homeCurrencyUnit,
-                        total = group.filter {
-                            !it.excludeFromTotals &&
-                                (grouping != AccountGrouping.NONE || it.type.name != PREDEFINED_NAME_CCARD)
-                        }.sumOf {
-                            if (grouping == AccountGrouping.CURRENCY) it.effectiveBalance else it.equivalentEffectiveBalance
-                        },
-                        onToggleExpand = { expansionHandlerGroups.toggle(headerId) },
-                        onNavigate = if (group.size < 2) null else {
-                            { onGroupSelected(groupKey) }
-                        },
-                        isGrandTotal = grouping == AccountGrouping.NONE,
-                        itemCount = group.size,
-                        isExpanded = !isGroupHidden
-                    )
+            if (grouping != AccountGrouping.NONE) {
+                stickyHeader(key = "header_$headerId") {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        tonalElevation = 1.dp
+                    ) {
+                        HeaderV2(
+                            header = groupKey.title(context),
+                            currency = groupKey as? CurrencyUnit
+                                ?: LocalCurrencyContext.current.homeCurrencyUnit,
+                            total = group.filter { !it.excludeFromTotals }.sumOf {
+                                if (grouping == AccountGrouping.CURRENCY) it.effectiveBalance else it.equivalentEffectiveBalance
+                            },
+                            onToggleExpand = { expansionHandlerGroups.toggle(headerId) },
+                            onNavigate = if (group.size < 2) null else {
+                                { onGroupSelected(groupKey) }
+                            },
+                            isGrandTotal = false,
+                            itemCount = group.size,
+                            isExpanded = !isGroupHidden
+                        )
+                    }
                 }
             }
-            if (!isGroupHidden) {
+            if (!isGroupHidden || grouping == AccountGrouping.NONE) {
                 //if we group by flag we also show the members of a group that is configured as invisible
                 (if (grouping == AccountGrouping.FLAG) group else group.filter { it.visible }).forEach { account ->
                     item(key = account.id) {
@@ -497,17 +496,20 @@ fun AccountListV2(
             }
         }
         if (grouped.size > 1) {
+            val bankCashAccounts = activeAccounts.filter {
+                !it.excludeFromTotals && !it.isPortfolio &&
+                    it.type.name != PREDEFINED_NAME_CCARD &&
+                    it.id !in payLaterIds && it.id !in walletIds
+            }
             item {
                 HeaderV2(
-                    header = AccountGroupingKey.Ungrouped.title(context),
+                    header = "Bank & Cash Total",
                     currency = LocalCurrencyContext.current.homeCurrencyUnit,
-                    total = activeAccounts.filter { !it.excludeFromTotals && it.type.name != PREDEFINED_NAME_CCARD }.sumOf {
-                        it.equivalentEffectiveBalance
-                    },
+                    total = bankCashPaise,
                     onToggleExpand = null,
                     onNavigate = { onGroupSelected(null) },
                     isGrandTotal = true,
-                    itemCount = activeAccounts.size
+                    itemCount = bankCashAccounts.size
                 )
             }
         }

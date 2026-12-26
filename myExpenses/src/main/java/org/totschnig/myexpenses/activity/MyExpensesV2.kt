@@ -685,6 +685,7 @@ open class MyExpensesV2 : BaseMyExpenses<MyExpensesV2ViewModel>(),
                                     Column {
                                         SortSelect(sortByFlagFirst, selectedSort) {
                                             scope.launch {
+                                                val activeIds = accounts.filter { !it.sealed }.map { it.id }.toSet()
                                                 SortUtilityDialogFragment.newInstance(
                                                     ArrayList(
                                                         viewModel.accountsMinimal(
@@ -692,6 +693,7 @@ open class MyExpensesV2 : BaseMyExpenses<MyExpensesV2ViewModel>(),
                                                             sortOrder = KEY_SORT_KEY,
                                                             withPortfolios = true
                                                         ).first()
+                                                            .filter { it.id in activeIds }
                                                             .map { SortableItem(it.id, it.label) }
                                                     ))
                                                     .show(supportFragmentManager, "SORT_ACCOUNTS")
