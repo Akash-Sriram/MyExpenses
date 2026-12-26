@@ -8,6 +8,8 @@ import androidx.annotation.IdRes
 import androidx.annotation.MenuRes
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EventRepeat
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -64,7 +66,7 @@ sealed class MenuItem(
     data object Loans : MenuItem(
         R.id.LOANS_COMMAND,
         R.string.menu_commitments,
-        R.drawable.ic_bank
+        0
     )
 
     data object Distribution : MenuItem(
@@ -99,7 +101,7 @@ sealed class MenuItem(
     data object Reset : MenuItem(
         R.id.RESET_COMMAND,
         R.string.menu_reset,
-        R.drawable.ic_menu_download
+        0
     )
 
     data object Sync : MenuItem(
@@ -193,6 +195,8 @@ sealed class MenuItem(
             rememberVectorPainter(
                 when (this) {
                     Tune -> Icons.Filled.Tune
+                    Loans -> Icons.Filled.EventRepeat
+                    Reset -> Icons.Filled.RestartAlt
                     else -> throw IllegalArgumentException()
                 }
             )

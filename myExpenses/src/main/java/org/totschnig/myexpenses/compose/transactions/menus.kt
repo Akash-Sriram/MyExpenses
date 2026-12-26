@@ -1,8 +1,8 @@
 package org.totschnig.myexpenses.compose.transactions
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.FilterAlt
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.Tune
@@ -87,7 +87,7 @@ private fun viewOptions(currentAccount: BaseAccount, onEvent: AppEventHandler) =
                         isRadio = true
                     ) { onEvent(AppEvent.SetTransactionGrouping(grouping)) }
                 },
-                icon = Icons.Default.DateRange
+                icon = Icons.Default.Layers
             ) else null
     )
 

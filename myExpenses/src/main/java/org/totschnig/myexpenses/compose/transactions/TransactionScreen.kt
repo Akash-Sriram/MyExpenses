@@ -528,15 +528,11 @@ fun TransactionScreen(
                                     if (menuConfig is PreferenceState.Loaded) {
 
                                         val filteredItems = menuConfig.value.filter {
-                                            onPrepareMenuItem(it.id)
+                                            onPrepareMenuItem(it.id) && it != MenuItem.Archive
                                         }
 
-                                        // Show action items directly as icons without an overflow menu when there are 3 or fewer items
-                                        val quickItems = if (filteredItems.size <= 3) {
-                                            filteredItems
-                                        } else {
-                                            filteredItems.take(visibleActionItems)
-                                        }
+                                        // Keep Search alone on the top bar; place Sort/Group and other actions in overflow
+                                        val quickItems = filteredItems.filter { it == MenuItem.Search }
                                         val overflowItems = filteredItems - quickItems.toSet()
 
                                         quickItems.forEach { menuItem ->

@@ -366,24 +366,77 @@ fun AccountListV2(
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Bank & Cash",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = currencyFormatter.convAmount(bankCashPaise, homeCurrency),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF2E7D32)
-                                )
+                        if (walletAccounts.isEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Bank & Cash",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = currencyFormatter.convAmount(bankCashPaise, homeCurrency),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF2E7D32)
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = if (payLaterAccounts.isNotEmpty()) Alignment.CenterHorizontally else Alignment.End
+                                ) {
+                                    Text(
+                                        text = "Credit Card Due",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = currencyFormatter.convAmount(ccDuesPaise, homeCurrency),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (ccDuesPaise > 0L) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                if (payLaterAccounts.isNotEmpty()) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.End
+                                    ) {
+                                        Text(
+                                            text = "PayLater Due",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = currencyFormatter.convAmount(payLaterDuesPaise, homeCurrency),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (payLaterDuesPaise > 0L) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
                             }
-                            if (walletAccounts.isNotEmpty()) {
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Bank & Cash",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = currencyFormatter.convAmount(bankCashPaise, homeCurrency),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF2E7D32)
+                                    )
+                                }
                                 Column(
                                     modifier = Modifier.weight(1f),
                                     horizontalAlignment = Alignment.End
@@ -401,40 +454,40 @@ fun AccountListV2(
                                     )
                                 }
                             }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Credit Card Due",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = currencyFormatter.convAmount(ccDuesPaise, homeCurrency),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (ccDuesPaise > 0L) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            if (payLaterAccounts.isNotEmpty()) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    horizontalAlignment = Alignment.End
-                                ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "PayLater Due",
+                                        text = "Credit Card Due",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        text = currencyFormatter.convAmount(payLaterDuesPaise, homeCurrency),
+                                        text = currencyFormatter.convAmount(ccDuesPaise, homeCurrency),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (payLaterDuesPaise > 0L) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface
+                                        color = if (ccDuesPaise > 0L) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface
                                     )
+                                }
+                                if (payLaterAccounts.isNotEmpty()) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.End
+                                    ) {
+                                        Text(
+                                            text = "PayLater Due",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = currencyFormatter.convAmount(payLaterDuesPaise, homeCurrency),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (payLaterDuesPaise > 0L) Color(0xFFC62828) else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
                                 }
                             }
                         }

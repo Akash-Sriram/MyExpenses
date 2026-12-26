@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Close
@@ -662,6 +663,21 @@ fun MainScreenAdaptive(
                 }
 
                 renderSection("App", appTools)
+                if (accounts.isNotEmpty()) {
+                    ListItem(
+                        modifier = Modifier.clickable {
+                            showBottomSheet = false
+                            wrappedAppEvent(AppEvent.MenuItemClicked(R.id.ARCHIVE_COMMAND))
+                        },
+                        headlineContent = { Text(stringResource(R.string.action_archive)) },
+                        leadingContent = {
+                            Icon(
+                                Icons.Default.Archive,
+                                contentDescription = null
+                            )
+                        }
+                    )
+                }
             }
         }
     }

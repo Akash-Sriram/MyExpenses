@@ -1,8 +1,8 @@
 package org.totschnig.myexpenses.compose.accounts
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DataObject
-import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
@@ -44,7 +44,7 @@ fun ViewOptionsMenu(
                         isRadio = true
                     ) { onGroupingChange(option) }
                 },
-                icon = Icons.Default.DateRange
+                icon = Icons.Default.Layers
             ),
             MenuEntry(
                 label = R.string.display_options_sort_list_by,
@@ -68,7 +68,7 @@ fun ViewOptionsMenu(
 fun ManageEntitiesMenu(onEvent: AppEventHandler) {
     TooltipIconMenu(
         tooltip = stringResource(R.string.data),
-        imageVector = Icons.Default.DataObject,
+        imageVector = Icons.Default.MoreVert,
         menu = listOf(
             MenuEntry(label = UiText.StringResource(R.string.menu_account_types)) {
                 onEvent(AppEvent.MenuItemClicked(R.id.MANAGE_ACCOUNT_TYPES_COMMAND))
