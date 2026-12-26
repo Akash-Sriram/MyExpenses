@@ -1659,10 +1659,11 @@ abstract class BaseTransactionDatabase(
     fun SupportSQLiteDatabase.cleanupDuplicatePaymentMethods() {
         try {
             for (pm in PreDefinedPaymentMethod.entries) {
+                val localizedLabel = context.getString(pm.resId)
                 val candidateIds = mutableListOf<Long>()
                 query(
-                    "SELECT $KEY_ROWID FROM $TABLE_METHODS WHERE $KEY_LABEL = ? OR UPPER(REPLACE($KEY_LABEL, ' ', '')) = ?",
-                    arrayOf(pm.name, pm.name.replace("_", ""))
+                    "SELECT $KEY_ROWID FROM $TABLE_METHODS WHERE $KEY_LABEL = ? OR UPPER(REPLACE($KEY_LABEL, ' ', '')) = ? OR UPPER(REPLACE($KEY_LABEL, ' ', '')) = ?",
+                    arrayOf(pm.name, pm.name.replace("_", ""), localizedLabel.replace(" ", "").uppercase())
                 ).use { cursor ->
                     while (cursor.moveToNext()) {
                         candidateIds.add(cursor.getLong(0))
@@ -1709,6 +1710,29 @@ abstract class BaseTransactionDatabase(
                             }
                         }
                         execSQL("DELETE FROM $TABLE_ACCOUNTTYES_METHODS WHERE $KEY_METHODID = $dupId")
+                        query(
+                            "SELECT $KEY_ACCOUNTID FROM $TABLE_ACCOUNTS_METHODS WHERE $KEY_METHODID = ?",
+                            arrayOf(dupId.toString())
+                        ).use { c ->
+                            while (c.moveToNext()) {
+                                val accId = c.getLong(0)
+                                val exists = query(
+                                    "SELECT 1 FROM $TABLE_ACCOUNTS_METHODS WHERE $KEY_METHODID = ? AND $KEY_ACCOUNTID = ?",
+                                    arrayOf(primaryId.toString(), accId.toString())
+                                ).use { it.moveToFirst() }
+                                if (!exists) {
+                                    insert(
+                                        TABLE_ACCOUNTS_METHODS,
+                                        SQLiteDatabase.CONFLICT_NONE,
+                                        ContentValues().apply {
+                                            put(KEY_METHODID, primaryId)
+                                            put(KEY_ACCOUNTID, accId)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        execSQL("DELETE FROM $TABLE_ACCOUNTS_METHODS WHERE $KEY_METHODID = $dupId")
                         execSQL("DELETE FROM $TABLE_METHODS WHERE $KEY_ROWID = $dupId")
                     }
                     update(
@@ -1739,10 +1763,11 @@ abstract class BaseTransactionDatabase(
                 }
             }
             for (pm in PreDefinedPaymentMethod.entries) {
+                val localizedLabel = context.getString(pm.resId)
                 var methodId: Long? = null
                 query(
-                    "SELECT $KEY_ROWID FROM $TABLE_METHODS WHERE $KEY_LABEL = ? OR UPPER(REPLACE($KEY_LABEL, ' ', '')) = ?",
-                    arrayOf(pm.name, pm.name.replace("_", ""))
+                    "SELECT $KEY_ROWID FROM $TABLE_METHODS WHERE $KEY_LABEL = ? OR UPPER(REPLACE($KEY_LABEL, ' ', '')) = ? OR UPPER(REPLACE($KEY_LABEL, ' ', '')) = ?",
+                    arrayOf(pm.name, pm.name.replace("_", ""), localizedLabel.replace(" ", "").uppercase())
                 ).use { cursor ->
                     if (cursor.moveToFirst()) {
                         methodId = cursor.getLong(0)
