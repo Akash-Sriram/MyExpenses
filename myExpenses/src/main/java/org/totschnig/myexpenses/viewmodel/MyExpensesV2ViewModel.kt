@@ -1679,7 +1679,12 @@ open class MyExpensesV2ViewModel(
                     val payeeName = receipt.payeeName ?: receipt.recipientName
                     val payeeId = (payeeName ?: "").let { resolvePayeeId(it, receipt.upiId) }
                     val party = payeeId?.let { id ->
-                        val name = getPayeeName(id) ?: payeeName ?: ""
+                        val dbName = getPayeeName(id)
+                        val name = if (!payeeName.isNullOrBlank() && (dbName.isNullOrBlank() || (payeeName.length > dbName.length && payeeName.startsWith(dbName, ignoreCase = true)))) {
+                            payeeName
+                        } else {
+                            dbName ?: payeeName ?: ""
+                        }
                         DisplayParty(id = id, name = name, iban = receipt.upiId)
                     } ?: payeeName?.let { DisplayParty(id = 0L, name = it, iban = receipt.upiId) }
 
