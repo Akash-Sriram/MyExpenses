@@ -126,7 +126,7 @@ class TransactionListComposeDialogFragment : ComposeBaseDialogFragment(),
         }
         var selectedTab by rememberSaveable { mutableIntStateOf(0) }
         var expandedPayees by rememberSaveable(
-            saver = listSaver(
+            stateSaver = listSaver<Set<String>, String>(
                 save = { it.toList() },
                 restore = { it.toSet() }
             )
