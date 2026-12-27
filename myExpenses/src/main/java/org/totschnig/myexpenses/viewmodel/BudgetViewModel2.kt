@@ -132,7 +132,7 @@ class BudgetViewModel2(application: Application, savedStateHandle: SavedStateHan
 
     val sortDelegate by lazy {
         SortDelegate(
-            defaultSortOrder = Sort.ALLOCATED,
+            defaultSortOrder = Sort.SPENT,
             prefKey = PrefKey.SORT_ORDER_BUDGET_CATEGORIES,
             options = arrayOf(Sort.LABEL, Sort.ALLOCATED, Sort.SPENT, Sort.AVAILABLE),
             prefHandler = prefHandler
@@ -197,26 +197,22 @@ class BudgetViewModel2(application: Application, savedStateHandle: SavedStateHan
                     ?.flatMap { it.values }
                     ?.toSet()
                     .orEmpty()
-                val keepCriterion: ((Category) -> Boolean)? = when {
-                    criteria.allocatedOnly -> {
-                        {
-                            !(it.budget == BudgetAllocation.EMPTY && it.sum == 0L) ||
-                                (filteredCategoryIds.isNotEmpty() && it.id in filteredCategoryIds)
-                        }
-                    }
-                    filteredCategoryIds.isNotEmpty() -> {
-                        { it.id in filteredCategoryIds }
-                    }
-                    else -> null
-                }
                 categoryTreeWithSum(
                     accountInfo = criteria.accountInfo,
                     isIncome = false,
                     aggregateNeutral = criteria.aggregateNeutral,
                     groupingInfo = criteria.grouping,
                     whereFilter = criteria.whereFilter,
-                    keepCriterion = keepCriterion
-                ).map { it.copy(budget = budget) }
+                    keepCriterion = null
+                ).map { root ->
+                    val pruned = if (criteria.allocatedOnly || filteredCategoryIds.isNotEmpty()) {
+                        root.pruneBudgetTree(
+                            allocatedOnly = criteria.allocatedOnly,
+                            filteredCategoryIds = filteredCategoryIds
+                        ) ?: root.copy(children = emptyList())
+                    } else root
+                    pruned.copy(budget = budget)
+                }
             }
     }
 
@@ -530,4 +526,33 @@ class BudgetViewModel2(application: Application, savedStateHandle: SavedStateHan
 
         private const val AGGREGATE_NEUTRAL_PREF_KEY_PREFIX = "budgetAggregateNeutral_"
     }
+}
+
+private fun Category.pruneBudgetTree(
+    allocatedOnly: Boolean,
+    filteredCategoryIds: Set<Long>,
+    ancestorMatched: Boolean = false,
+): Category? {
+    val isRoot = label == "ROOT"
+    val matchesFilter = !isRoot && (ancestorMatched || id in filteredCategoryIds)
+    val prunedChildren = children.mapNotNull {
+        it.pruneBudgetTree(
+            allocatedOnly = allocatedOnly,
+            filteredCategoryIds = filteredCategoryIds,
+            ancestorMatched = matchesFilter
+        )
+    }
+    if (isRoot) {
+        return copy(children = prunedChildren)
+    }
+    val hasOwnActivity = budget != BudgetAllocation.EMPTY || sum != 0L
+    if (allocatedOnly) {
+        val keepWhenEmpty = filteredCategoryIds.isNotEmpty() && id in filteredCategoryIds && prunedChildren.isEmpty()
+        return if (hasOwnActivity || prunedChildren.isNotEmpty() || keepWhenEmpty) {
+            copy(children = prunedChildren)
+        } else null
+    }
+    return if (filteredCategoryIds.isEmpty() || matchesFilter || prunedChildren.isNotEmpty() || hasOwnActivity) {
+        copy(children = prunedChildren)
+    } else null
 }

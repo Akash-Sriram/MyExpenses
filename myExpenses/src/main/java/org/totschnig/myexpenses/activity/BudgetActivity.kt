@@ -259,13 +259,16 @@ class BudgetActivity : DistributionBaseActivity<BudgetViewModel2>(), OnDialogRes
             val narrowScreen = this.maxWidth.value < breakPoint.value
             Timber.d("narrowScreen : %b (%f)", narrowScreen, maxWidth.value)
 
+            val collapsedIds = rememberMutableStateListOf<Long>()
             Budget(
                 category = category.copy(
                     sum = viewModel.sum.collectAsState().value,
                 ),
-                expansionMode = ExpansionMode.DefaultCollapsed(
-                    rememberMutableStateListOf()
-                ),
+                expansionMode = if (category.children.size <= 3) {
+                    ExpansionMode.DefaultExpanded(collapsedIds)
+                } else {
+                    ExpansionMode.DefaultCollapsed(collapsedIds)
+                },
                 currency = currencyUnit,
                 onBudgetEdit = { cat, parent ->
                     showEditBudgetDialog(

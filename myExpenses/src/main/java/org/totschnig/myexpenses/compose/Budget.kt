@@ -2,6 +2,7 @@ package org.totschnig.myexpenses.compose
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateMap
@@ -540,21 +542,36 @@ private fun SubCategoryRow(
     val aggregateSum = category.aggregateSum
     val remainder = totalBudget + aggregateSum
     val spentPositive = -aggregateSum
-    val ratio = if (totalBudget > 0L) spentPositive.toFloat() / totalBudget.toFloat() else if (spentPositive > 0L) 1f else 0f
-    val clampedProgress = ratio.coerceIn(0f, 1f)
-    val isOverBudget = totalBudget > 0L && spentPositive > totalBudget
+    val hasSubBudget = totalBudget > 0L
+    val parentSpentPositive = (-(parent?.aggregateSum ?: 0L)).coerceAtLeast(1L)
+    val ratio = if (hasSubBudget) {
+        spentPositive.toFloat() / totalBudget.toFloat()
+    } else {
+        spentPositive.toFloat() / parentSpentPositive.toFloat()
+    }
+    val animatedProgress by animateFloatAsState(targetValue = ratio.coerceIn(0f, 1f), label = "subCatProgress")
+    val isOverBudget = hasSubBudget && spentPositive > totalBudget
     val progressColor = when {
+        !hasSubBudget -> MaterialTheme.colorScheme.primary
         isOverBudget -> MaterialTheme.colorScheme.error
         ratio >= 0.75f -> Color(0xFFED6C02)
         else -> Color(0xFF2E7D32)
     }
+    val pct = (ratio * 100f).roundToInt()
     val isExpanded = expansionMode.isExpanded(category.id)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = (indentLevel * 8).dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .clickable {
+                if (category.children.isNotEmpty()) {
+                    expansionMode.toggle(category = category)
+                } else {
+                    doShow()
+                }
+            }
+            .padding(start = (indentLevel * 8).dp, top = 4.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -562,11 +579,7 @@ private fun SubCategoryRow(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .conditional(category.children.isNotEmpty()) {
-                        clickable { expansionMode.toggle(category = category) }
-                    },
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -592,29 +605,49 @@ private fun SubCategoryRow(
                 AmountText(
                     amount = aggregateSum,
                     currency = currency,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.clickable(onClick = doShow)
                 )
-                Text(
-                    text = "/",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                AmountText(
-                    amount = totalBudget,
-                    currency = currency,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable(onClick = doEdit)
-                )
+                if (hasSubBudget) {
+                    Text(
+                        text = "/",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    AmountText(
+                        amount = totalBudget,
+                        currency = currency,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable(onClick = doEdit)
+                    )
+                } else if (spentPositive > 0L) {
+                    Text(
+                        text = "(${pct}%)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(
+                    onClick = doEdit,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.menu_edit),
+                        modifier = Modifier.size(15.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
-        if (totalBudget > 0L || spentPositive > 0L) {
+        if (hasSubBudget || spentPositive > 0L) {
             LinearProgressIndicator(
-                progress = { clampedProgress },
+                progress = { animatedProgress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp)),
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(3.dp)),
                 color = progressColor,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 strokeCap = StrokeCap.Round
