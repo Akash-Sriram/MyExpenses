@@ -1795,7 +1795,7 @@ open class MyExpensesV2ViewModel(
                     sortOrder
                 )?.use { cursor ->
                     while (cursor.moveToNext()) {
-                        val existingIban = cursor.getStringOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
+                        val existingIban = (if (cursor.isNull(1)) null else cursor.getString(1))?.trim()?.takeIf { it.isNotEmpty() }
                         if (cleanUpi == null || existingIban == null || existingIban.equals(cleanUpi, ignoreCase = true)) {
                             return cursor.getLong(0)
                         }
