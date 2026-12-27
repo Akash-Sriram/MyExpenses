@@ -264,7 +264,7 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> : LaunchActivity(),
             }
         }
 
-        if (AppUpdateManager.shouldCheckAutomatically(this)) {
+        if (!BuildConfig.DEBUG && AppUpdateManager.shouldCheckAutomatically(this)) {
             lifecycleScope.launch(Dispatchers.IO) {
                 val result = AppUpdateManager.checkUpdate(this@BaseMyExpenses)
                 if (result.isSuccess) {

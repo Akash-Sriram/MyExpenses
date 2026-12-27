@@ -637,6 +637,10 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(enabled = !isCheckingUpdate) {
+                                if (BuildConfig.DEBUG) {
+                                    Toast.makeText(context, "Update check disabled in debug builds", Toast.LENGTH_SHORT).show()
+                                    return@clickable
+                                }
                                 coroutineScope.launch {
                                     isCheckingUpdate = true
                                     val result = AppUpdateManager.checkUpdate(context)
