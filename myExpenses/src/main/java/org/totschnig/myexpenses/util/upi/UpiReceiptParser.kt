@@ -552,10 +552,16 @@ object UpiReceiptParser {
                 val rawCandidate = matcher.group(1)?.replace(" ", "")?.trimEnd('.') ?: continue
                 val normalizedCandidate = normalizeDevanagariDigits(rawCandidate)
                 var candidate = repairIndianPhoneUpiId(normalizedCandidate, userPhones)
-                // Normalize common OCR misreads in bank handles (e.g. "rn" for "m" in paytm or "n" in nsdlpb)
+                // Normalize common OCR misreads and truncated bank handles
                 candidate = candidate
                     .replace("@cashfreernsdlpb", "@cashfreensdlpb")
                     .replace("@paytrn", "@paytm")
+                    .replace(Regex("""(?i)@yb$"""), "@ybl")
+                    .replace(Regex("""(?i)@payuaxi$"""), "@payuaxis")
+                    .replace(Regex("""(?i)@okici$"""), "@okicici")
+                    .replace(Regex("""(?i)@okaxi$"""), "@okaxis")
+                    .replace(Regex("""(?i)@icic$"""), "@icici")
+                    .replace(Regex("""(?i)@okhdfcban$"""), "@okhdfcbank")
 
                 val isUserSenderVpa = candidate.equals("asg98@pingpay", ignoreCase = true) ||
                         candidate.contains("@pingpay", ignoreCase = true)
@@ -865,7 +871,8 @@ object UpiReceiptParser {
             return false
         }
         if (lower.contains("@")) return false
-        if (candidate.matches(Regex("""(?i)^\s*(?:sender|sent\s+from|paid\s+from|paid\s+to|transaction\s+id|tr\.?\s*id|upi\s+ref|ref\s*no\.?|ref\s*#|powered\s+by|notes?).*"""))) {
+        if (candidate.matches(Regex("""(?i)^\s*(?:sender|sent\s+from|paid\s+from|paid\s+to|payment\s+successful!?|paid\s+successfully!?|transaction\s+successful!?|refund|transaction\s+id|tr\.?\s*id|upi\s+ref|ref\s*no\.?|ref\s*#|powered\s+by|notes?)\s*$""")) ||
+            candidate.matches(Regex("""(?i)^\s*(?:sender|sent\s+from|paid\s+from|paid\s+to|transaction\s+id|tr\.?\s*id|upi\s+ref|ref\s*no\.?|ref\s*#|powered\s+by|notes?).*"""))) {
             return false
         }
         // Reject bank and payment provider names (e.g. "NSDL Payments Bank", "ICICI Bank", "State Bank of India", "Axis Bank")
