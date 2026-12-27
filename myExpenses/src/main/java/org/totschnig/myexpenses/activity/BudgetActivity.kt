@@ -556,7 +556,7 @@ class BudgetActivity : DistributionBaseActivity<BudgetViewModel2>(), OnDialogRes
             else -> false
         }
 
-    private fun templateForAllocatedOnlyKey(budgetId: Long) = "allocatedOnly_$budgetId"
+    private fun templateForAllocatedOnlyKey(budgetId: Long) = "allocatedOnly_v2_$budgetId"
 
     private val dismissCallback = object : Snackbar.Callback() {
         override fun onDismissed(

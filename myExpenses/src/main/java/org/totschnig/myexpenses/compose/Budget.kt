@@ -112,15 +112,17 @@ fun Budget(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item(key = "summary_card") {
-                BudgetSummaryCard(
-                    category = category,
-                    currency = currency,
-                    onBudgetEdit = doEdit,
-                    onShowTransactions = doShow,
-                    hasRolloverNext = hasRolloverNext,
-                    editRollOver = editRollOver
-                )
+            if (category.children.size != 1) {
+                item(key = "summary_card") {
+                    BudgetSummaryCard(
+                        category = category,
+                        currency = currency,
+                        onBudgetEdit = doEdit,
+                        onShowTransactions = doShow,
+                        hasRolloverNext = hasRolloverNext,
+                        editRollOver = editRollOver
+                    )
+                }
             }
 
             if (currentSort != null && onChangeSort != null) {
@@ -138,13 +140,23 @@ fun Budget(
                 items = category.children,
                 key = { it.id }
             ) { model ->
+                val effectiveModel = if (
+                    category.children.size == 1 &&
+                    model.budget.budget == 0L &&
+                    model.budget.rollOverPrevious == 0L &&
+                    category.budget.totalAllocated > 0L
+                ) {
+                    model.copy(budget = category.budget)
+                } else model
+                val editTarget = if (effectiveModel !== model) category else model
+                val editParent = if (effectiveModel !== model) null else category
                 BudgetCategoryCard(
                     modifier = Modifier.testTag(TEST_TAG_ROW),
-                    category = model,
-                    parent = category,
+                    category = effectiveModel,
+                    parent = editParent,
                     expansionMode = expansionMode,
                     currency = currency,
-                    onBudgetEdit = onBudgetEdit,
+                    onBudgetEdit = { _, _ -> onBudgetEdit(editTarget, editParent) },
                     onShowTransactions = onShowTransactions,
                     hasRolloverNext = hasRolloverNext,
                     editRollOver = editRollOver

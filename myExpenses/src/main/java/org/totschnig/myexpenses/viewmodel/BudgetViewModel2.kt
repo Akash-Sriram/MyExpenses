@@ -545,7 +545,7 @@ private fun Category.pruneBudgetTree(
     if (isRoot) {
         return copy(children = prunedChildren)
     }
-    val hasOwnActivity = budget != BudgetAllocation.EMPTY || sum != 0L
+    val hasOwnActivity = budget.budget != 0L || budget.rollOverPrevious != 0L || sum != 0L
     if (allocatedOnly) {
         val keepWhenEmpty = filteredCategoryIds.isNotEmpty() && id in filteredCategoryIds && prunedChildren.isEmpty()
         return if (hasOwnActivity || prunedChildren.isNotEmpty() || keepWhenEmpty) {
