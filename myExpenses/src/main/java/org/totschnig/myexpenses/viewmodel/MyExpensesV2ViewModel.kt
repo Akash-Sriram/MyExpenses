@@ -1769,50 +1769,11 @@ open class MyExpensesV2ViewModel(
 
     suspend fun resolvePayeeId(name: String, upiId: String? = null): Long? = withContext(Dispatchers.IO) {
         val cleanName = org.totschnig.myexpenses.util.upi.UpiReceiptParser.cleanPayee(name)
-        if (cleanName.isBlank() && upiId.isNullOrBlank()) return@withContext null
+        val cleanUpi = upiId?.trim()?.takeIf { it.isNotEmpty() }
+        if (cleanName.isBlank() && cleanUpi == null) return@withContext null
 
         try {
-            // 1. Direct case-insensitive match on cleanName
-            if (cleanName.isNotBlank()) {
-                contentResolver.query(
-                    TransactionProvider.PAYEES_URI,
-                    arrayOf(KEY_ROWID),
-                    "$KEY_PAYEE_NAME = ? COLLATE NOCASE",
-                    arrayOf(cleanName),
-                    null
-                )?.use { cursor ->
-                    if (cursor.moveToFirst()) return@withContext cursor.getLong(0)
-                }
-
-                // 2. Space-normalized match (e.g. "Hunger Box" vs "Hungerbox")
-                val noSpaces = cleanName.replace(" ", "")
-                contentResolver.query(
-                    TransactionProvider.PAYEES_URI,
-                    arrayOf(KEY_ROWID),
-                    "REPLACE($KEY_PAYEE_NAME, ' ', '') = ? COLLATE NOCASE",
-                    arrayOf(noSpaces),
-                    null
-                )?.use { cursor ->
-                    if (cursor.moveToFirst()) return@withContext cursor.getLong(0)
-                }
-
-                // 3. Prefix match if cleanName could be a prefix of an existing payee
-                val prefix = cleanName.replace(Regex("""(?i)\s+(?:and|&)\s*$"""), "").trim()
-                if (prefix.length >= 4) {
-                    contentResolver.query(
-                        TransactionProvider.PAYEES_URI,
-                        arrayOf(KEY_ROWID),
-                        "$KEY_PAYEE_NAME LIKE ? COLLATE NOCASE",
-                        arrayOf("$prefix%"),
-                        "$KEY_ROWID DESC"
-                    )?.use { cursor ->
-                        if (cursor.moveToFirst()) return@withContext cursor.getLong(0)
-                    }
-                }
-            }
-
-            // 4. Match on UPI ID / IBAN if provided
-            val cleanUpi = upiId?.trim()?.takeIf { it.isNotEmpty() }
+            // 1. Exact UPI ID / IBAN match first (disambiguates payees with similar names like multiple "Divya"s)
             if (cleanUpi != null) {
                 contentResolver.query(
                     TransactionProvider.PAYEES_URI,
@@ -1822,6 +1783,49 @@ open class MyExpensesV2ViewModel(
                     null
                 )?.use { cursor ->
                     if (cursor.moveToFirst()) return@withContext cursor.getLong(0)
+                }
+            }
+
+            fun findCompatiblePayee(selection: String, selectionArgs: Array<String>, sortOrder: String? = null): Long? {
+                contentResolver.query(
+                    TransactionProvider.PAYEES_URI,
+                    arrayOf(KEY_ROWID, KEY_IBAN),
+                    selection,
+                    selectionArgs,
+                    sortOrder
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val existingIban = cursor.getStringOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
+                        if (cleanUpi == null || existingIban == null || existingIban.equals(cleanUpi, ignoreCase = true)) {
+                            return cursor.getLong(0)
+                        }
+                    }
+                }
+                return null
+            }
+
+            if (cleanName.isNotBlank()) {
+                // 2. Direct case-insensitive match on cleanName
+                findCompatiblePayee(
+                    "$KEY_PAYEE_NAME = ? COLLATE NOCASE",
+                    arrayOf(cleanName)
+                )?.let { return@withContext it }
+
+                // 3. Space-normalized match (e.g. "Hunger Box" vs "Hungerbox")
+                val noSpaces = cleanName.replace(" ", "")
+                findCompatiblePayee(
+                    "REPLACE($KEY_PAYEE_NAME, ' ', '') = ? COLLATE NOCASE",
+                    arrayOf(noSpaces)
+                )?.let { return@withContext it }
+
+                // 4. Prefix match if cleanName could be a prefix of an existing payee
+                val prefix = cleanName.replace(Regex("""(?i)\s+(?:and|&)\s*$"""), "").trim()
+                if (prefix.length >= 4) {
+                    findCompatiblePayee(
+                        "$KEY_PAYEE_NAME LIKE ? COLLATE NOCASE",
+                        arrayOf("$prefix%"),
+                        "$KEY_ROWID DESC"
+                    )?.let { return@withContext it }
                 }
             }
 

@@ -86,6 +86,7 @@ object AppUpdateManager {
      * Checks if at least 24 hours have elapsed since the last update check.
      */
     fun shouldCheckAutomatically(context: Context): Boolean {
+        if (BuildConfig.DEBUG) return false
         val prefs = context.getSharedPreferences("app_update_prefs", Context.MODE_PRIVATE)
         val lastCheck = prefs.getLong(PREF_KEY_LAST_UPDATE_CHECK, 0L)
         return (System.currentTimeMillis() - lastCheck) >= UPDATE_CHECK_INTERVAL_MILLIS
@@ -107,6 +108,7 @@ object AppUpdateManager {
         context: Context,
         client: OkHttpClient = defaultHttpClient
     ): Result<ReleaseInfo?> = withContext(Dispatchers.IO) {
+        if (BuildConfig.DEBUG) return@withContext Result.success(null)
         try {
             val repo = BuildConfig.GITHUB_REPO
             val url = "https://api.github.com/repos/$repo/releases/latest"

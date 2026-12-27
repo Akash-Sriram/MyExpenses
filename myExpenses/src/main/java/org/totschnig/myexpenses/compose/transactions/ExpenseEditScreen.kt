@@ -438,6 +438,9 @@ fun ExpenseEditScreen(
     }
 
     // Payee & UPI ID
+    var selectedPayeeId by rememberSaveable {
+        mutableStateOf(initialData?.party?.id)
+    }
     var payeeText by rememberSaveable {
         mutableStateOf(initialData?.party?.name ?: "")
     }
@@ -664,6 +667,7 @@ fun ExpenseEditScreen(
             selectedCategoryId = initialData.categoryId
             selectedCategoryPath = initialData.categoryPath
             selectedCategoryIcon = initialData.categoryIcon
+            selectedPayeeId = initialData.party?.id
             payeeText = initialData.party?.name ?: ""
             upiId = initialData.party?.iban ?: ""
             date = initialData.date.toLocalDate()
@@ -774,10 +778,20 @@ fun ExpenseEditScreen(
             valueDate = date,
             type = if (selectedType == TransactionTypeOption.INCOME) FLAG_INCOME else if (isTransfer) FLAG_NEUTRAL else FLAG_EXPENSE,
             party = if (payeeText.isNotBlank()) {
+                val trimmedPayee = payeeText.trim()
+                val trimmedUpi = upiId.trim().takeIf { it.isNotEmpty() }
+                val matchedExistingName = selectedPayeeId?.let { id ->
+                    allPayees.find { it.id == id }?.name ?: initialData?.party?.name
+                }?.trim()
+                val resolvedId = if (matchedExistingName != null && trimmedPayee.equals(matchedExistingName, ignoreCase = true)) {
+                    selectedPayeeId
+                } else {
+                    null
+                }
                 DisplayParty(
-                    id = initialData?.party?.id,
-                    name = payeeText.trim(),
-                    iban = upiId.trim().takeIf { it.isNotEmpty() }
+                    id = resolvedId,
+                    name = trimmedPayee,
+                    iban = trimmedUpi
                 )
             } else null,
             categoryId = if (!isTransfer) selectedCategoryId else null,
@@ -1546,6 +1560,7 @@ fun ExpenseEditScreen(
                                             value = payeeText,
                                             onValueChange = {
                                                 payeeText = it
+                                                selectedPayeeId = null
                                                 payeeMenuExpanded = it.isNotBlank()
                                             },
                                             textStyle = MaterialTheme.typography.bodyMedium.copy(
@@ -1562,6 +1577,7 @@ fun ExpenseEditScreen(
                                     IconButton(
                                         onClick = {
                                             payeeText = ""
+                                            selectedPayeeId = null
                                             payeeMenuExpanded = false
                                         },
                                         modifier = Modifier.size(28.dp)
@@ -1610,6 +1626,7 @@ fun ExpenseEditScreen(
                                             )
                                         },
                                         onClick = {
+                                            selectedPayeeId = party.id
                                             payeeText = party.name
                                             if (!party.iban.isNullOrBlank()) {
                                                 upiId = party.iban
