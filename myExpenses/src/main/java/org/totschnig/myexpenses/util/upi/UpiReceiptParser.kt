@@ -1412,9 +1412,10 @@ object UpiReceiptParser {
             }
         }
 
-        // Must not match transaction ID / UTR or date
+        // Must not match transaction ID / UTR, date, or standalone amount
         if (candidate.matches(Regex("""(?i)^\d{10,24}$"""))) return false
         if (candidate.matches(Regex("""(?i)^\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4}$"""))) return false
+        if (candidate.matches(Regex("""(?i)^[₹\u20B9\u0969\s]*(?:rs\.?|inr)?\s*[0-9]{1,3}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?$|^[₹\u20B9\u0969\s]*(?:rs\.?|inr)?\s*[0-9]+(?:\.[0-9]{1,2})?$"""))) return false
 
         // Reject if it matches common UI button noise
         if (IGNORE_PAYEE_WORDS.any { lower == it }) return false

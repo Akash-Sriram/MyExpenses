@@ -80,7 +80,9 @@ object IMobileReceiptRule : ReceiptParserRule {
                 for (idx in (toIdx - 1) downTo 0) {
                     val cand = lines[idx].trim()
                     if (cand.isEmpty()) continue
-                    if (cand.contains("Paid successfully", ignoreCase = true)) break
+                    if (cand.contains("Paid successfully", ignoreCase = true) ||
+                        cand.contains("Payment successful", ignoreCase = true) ||
+                        cand.matches(Regex("""(?i)^[₹\u20B9\u0969\s]*(?:rs\.?|inr)?\s*[0-9,]+(?:\.[0-9]{1,2})?$"""))) break
                     val cleaned = UpiReceiptParser.cleanComment(cand)
                     if (UpiReceiptParser.isValidUserComment(cleaned, payee)) {
                         comment = cleaned
