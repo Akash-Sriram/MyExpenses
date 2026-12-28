@@ -78,6 +78,7 @@ import org.totschnig.myexpenses.reconcile.BillPdfHelper
 import org.totschnig.myexpenses.reconcile.BillPdfResult
 import org.totschnig.myexpenses.viewmodel.data.AccountMinimal
 import java.time.LocalDate
+import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun AddCreditCardStatementDialog(
@@ -191,7 +192,7 @@ fun AddCreditCardStatementDialog(
                 ) {
                     Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (pdfUriString != null) "Replace Statement PDF" else "Attach & Scan Statement PDF")
+                    Text(if (pdfUriString != null) "Replace Statement PDF" else "Attach & Scan Statement PDF", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
                 scanStatusMessage?.let { msg ->
@@ -240,7 +241,7 @@ fun AddCreditCardStatementDialog(
                 ) {
                     Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Due Date: ${formatFullDate(dueDateMillis)}")
+                    Text("Due Date: ${formatFullDate(dueDateMillis)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
                 OutlinedButton(
@@ -249,7 +250,7 @@ fun AddCreditCardStatementDialog(
                 ) {
                     Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Statement Date: ${formatFullDate(statementDateMillis)}")
+                    Text("Statement Date: ${formatFullDate(statementDateMillis)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         },
@@ -270,11 +271,11 @@ fun AddCreditCardStatementDialog(
                     )
                 }
             ) {
-                Text("Save Due")
+                Text("Save Due", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     )
 
@@ -386,7 +387,7 @@ fun PayCreditCardBillDialog(
                     ) {
                         Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Link Existing Payment")
+                        Text("Link Existing Payment", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -396,7 +397,7 @@ fun PayCreditCardBillDialog(
                 ) {
                     Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Scan Payment Screenshot")
+                    Text("Scan Payment Screenshot", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
                 screenshotStatus?.let { msg ->
@@ -438,7 +439,7 @@ fun PayCreditCardBillDialog(
                 ) {
                     Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Paid Date: ${formatFullDate(paidDateMillis)}")
+                    Text("Paid Date: ${formatFullDate(paidDateMillis)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         },
@@ -457,11 +458,11 @@ fun PayCreditCardBillDialog(
                     }
                 }
             ) {
-                Text("Pay & Mark Settled")
+                Text("Pay & Mark Settled", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     )
 
@@ -570,7 +571,7 @@ fun CreditCardStatementDetailSheet(
                     ) {
                         Icon(Icons.Default.Payment, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Pay Bill")
+                        Text("Pay Bill", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     FilledTonalButton(
                         onClick = onLinkTransfer,
@@ -579,7 +580,7 @@ fun CreditCardStatementDetailSheet(
                     ) {
                         Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Link Txn")
+                        Text("Link Txn", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -646,10 +647,10 @@ fun CreditCardStatementDetailSheet(
                 Button(
                     onClick = { confirmDelete = false; onDelete() },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("Delete") }
+                ) { Text("Delete", maxLines = 1, overflow = TextOverflow.Ellipsis) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
+                TextButton(onClick = { confirmDelete = false }) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         )
     }

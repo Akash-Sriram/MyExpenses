@@ -179,13 +179,13 @@ class TransactionListComposeDialogFragment : ComposeBaseDialogFragment(),
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                    label = { Text("By Payee (${payeeGroups.size})") }
+                    label = { Text("By Payee (${payeeGroups.size})", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 )
                 SegmentedButton(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                    label = { Text("Transactions (${data.size})") }
+                    label = { Text("Transactions (${data.size})", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 )
             }
 

@@ -16,6 +16,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.totschnig.myexpenses.R
+import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun EmptyState(
@@ -35,11 +36,11 @@ fun EmptyState(
             text = stringResource(id = R.string.no_accounts)
         )
         Button(onClick = onCreateAccount) {
-            Text(text = stringResource(id = R.string.menu_create_account))
+            Text(text = stringResource(id = R.string.menu_create_account), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         onNavigateToSettings?.let {
             Button(onClick = it) {
-                Text(text = stringResource(R.string.settings_label))
+                Text(text = stringResource(R.string.settings_label), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

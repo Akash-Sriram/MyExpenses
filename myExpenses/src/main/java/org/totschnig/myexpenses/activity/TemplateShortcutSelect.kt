@@ -25,6 +25,7 @@ import org.totschnig.myexpenses.db2.entities.Template
 import org.totschnig.myexpenses.util.ShortcutHelper.buildTemplateShortcut
 import org.totschnig.myexpenses.viewmodel.TemplateInfo
 import org.totschnig.myexpenses.viewmodel.TemplateShortcutSelectViewModel
+import androidx.compose.ui.text.style.TextOverflow
 
 class TemplateShortcutSelect : AppCompatActivity() {
     private val viewModel: TemplateShortcutSelectViewModel by viewModels()
@@ -113,7 +114,9 @@ fun SelectionScreen(
                         android.R.string.cancel
                     else
                         R.string.add_shortcut
-                )
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

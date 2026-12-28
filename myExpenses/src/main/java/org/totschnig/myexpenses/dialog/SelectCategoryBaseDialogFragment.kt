@@ -21,6 +21,7 @@ import org.totschnig.myexpenses.compose.rememberMutableStateListOf
 import org.totschnig.myexpenses.viewmodel.LoadingState
 import org.totschnig.myexpenses.viewmodel.ManageCategoriesViewModel
 import org.totschnig.myexpenses.viewmodel.data.Category
+import androidx.compose.ui.text.style.TextOverflow
 
 abstract class SelectCategoryBaseDialogFragment : ComposeBaseDialogFragment3() {
     val viewModel: ManageCategoriesViewModel by activityViewModels()
@@ -66,7 +67,7 @@ abstract class SelectCategoryBaseDialogFragment : ComposeBaseDialogFragment3() {
 
         ButtonRow(modifier = Modifier.padding(horizontal = super.horizontalPadding)) {
             TextButton(onClick = { dismiss() }) {
-                Text(stringResource(id = android.R.string.cancel))
+                Text(stringResource(id = android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             TextButton(
                 onClick = {
@@ -75,7 +76,7 @@ abstract class SelectCategoryBaseDialogFragment : ComposeBaseDialogFragment3() {
                 },
                 enabled = selectionState.value != null
             ) {
-                Text(actionButtonLabel(selectionState.value))
+                Text(actionButtonLabel(selectionState.value), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

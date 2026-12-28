@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -62,7 +63,7 @@ fun ButtonRow2(
                 enabled = negativeButton.enabled,
                 onClick = negativeButton.onClick
             ) {
-                Text(stringResource(id = negativeButton.text))
+                Text(stringResource(id = negativeButton.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
 
@@ -74,7 +75,7 @@ fun ButtonRow2(
                 enabled = positiveButton.enabled,
                 onClick = positiveButton.onClick
             ) {
-                Text(stringResource(id = positiveButton.text))
+                Text(stringResource(id = positiveButton.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -169,10 +170,10 @@ fun DialogFrame2(
 private fun ButtonRowDemo() {
     ButtonRow(modifier = Modifier.width(150.dp)) {
         TextButton(onClick = { }) {
-            Text("Cancel")
+            Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         TextButton(onClick = {}) {
-            Text("Load")
+            Text("Load", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

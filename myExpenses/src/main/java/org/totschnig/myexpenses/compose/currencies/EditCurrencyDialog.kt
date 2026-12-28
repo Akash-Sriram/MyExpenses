@@ -40,6 +40,7 @@ import org.totschnig.myexpenses.util.Utils
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.pow
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -243,10 +244,10 @@ fun EditCurrencyDialog(
                     commodityType,
                     withUpdate
                 )
-            }) { Text(stringResource(android.R.string.ok)) }
+            }) { Text(stringResource(android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     )
 }

@@ -38,6 +38,7 @@ import org.totschnig.myexpenses.provider.filter.AmountCriterion.Companion.create
 import org.totschnig.myexpenses.provider.filter.KEY_CRITERION
 import org.totschnig.myexpenses.provider.filter.Operation
 import org.totschnig.myexpenses.provider.filter.criterion
+import androidx.compose.ui.text.style.TextOverflow
 
 class AmountFilterDialog : ComposeBaseDialogFragment3() {
 
@@ -168,7 +169,7 @@ class AmountFilterDialog : ComposeBaseDialogFragment3() {
             // Action Buttons
             ButtonRow {
                 TextButton(onClick = { dismiss() }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.width(8.dp))
                 TextButton(onClick = {
@@ -201,7 +202,7 @@ class AmountFilterDialog : ComposeBaseDialogFragment3() {
                     )
                     dismiss()
                 }) {
-                    Text(stringResource(android.R.string.ok), fontWeight = FontWeight.Bold)
+                    Text(stringResource(android.R.string.ok), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

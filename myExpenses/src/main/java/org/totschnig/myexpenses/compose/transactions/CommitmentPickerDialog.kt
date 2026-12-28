@@ -176,7 +176,7 @@ fun CommitmentPickerDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text("Close", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     )

@@ -439,7 +439,9 @@ fun CalculatorKeypad(
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = if (isOp || isAction || isConfirm) FontWeight.Bold else FontWeight.Medium
                                     ),
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

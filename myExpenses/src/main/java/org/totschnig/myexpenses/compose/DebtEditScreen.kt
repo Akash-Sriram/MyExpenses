@@ -79,6 +79,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -187,12 +188,12 @@ fun DebtEditScreen(
                     showDiscardDialog = false
                     onClose()
                 }) {
-                    Text(stringResource(R.string.response_yes), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.response_yes), color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiscardDialog = false }) {
-                    Text(stringResource(R.string.response_no))
+                    Text(stringResource(R.string.response_no), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         )
@@ -212,12 +213,12 @@ fun DebtEditScreen(
                     }
                     showDatePicker = false
                 }) {
-                    Text(stringResource(android.R.string.ok))
+                    Text(stringResource(android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         ) {

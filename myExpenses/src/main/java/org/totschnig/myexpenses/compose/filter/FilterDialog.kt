@@ -286,7 +286,9 @@ fun FilterDialog(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = stringResource(R.string.clear_all_filters),
-                                    style = MaterialTheme.typography.labelMedium
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -980,7 +982,7 @@ fun FilterDialog(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(20.dp)
                         ) {
-                            Text(stringResource(android.R.string.cancel))
+                            Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
 
                         Button(
@@ -1005,7 +1007,9 @@ fun FilterDialog(
                                 text = if (criteriaSet.value.isNotEmpty())
                                     "${stringResource(R.string.apply)} (${criteriaSet.value.size})"
                                 else
-                                    stringResource(R.string.apply)
+                                    stringResource(R.string.apply),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1017,12 +1021,12 @@ fun FilterDialog(
                     onDismissRequest = { confirmDiscard = false },
                     confirmButton = {
                         TextButton(onClick = onDismissRequest) {
-                            Text(stringResource(R.string.response_yes))
+                            Text(stringResource(R.string.response_yes), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { confirmDiscard = false }) {
-                            Text(stringResource(R.string.response_no))
+                            Text(stringResource(R.string.response_no), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     },
                     text = {
@@ -1040,12 +1044,12 @@ fun FilterDialog(
                             confirmClear = false
                             criteriaSet.value = emptySet()
                         }) {
-                            Text(stringResource(android.R.string.ok))
+                            Text(stringResource(android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { confirmClear = false }) {
-                            Text(stringResource(android.R.string.cancel))
+                            Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     },
                     text = {

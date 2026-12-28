@@ -16,6 +16,7 @@ import org.totschnig.myexpenses.compose.LocalDateFormatter
 import org.totschnig.myexpenses.provider.KEY_TRANSACTIONID
 import org.totschnig.myexpenses.util.epoch2LocalDate
 import org.totschnig.myexpenses.viewmodel.PlanInstanceInfo
+import androidx.compose.ui.text.style.TextOverflow
 
 class OrphanedTransactionDialog : ComposeBaseDialogFragment() {
 
@@ -48,26 +49,26 @@ class OrphanedTransactionDialog : ComposeBaseDialogFragment() {
                     host.dispatchEditInstance(transactionId)
                     dismiss()
                 }) {
-                    Text(getString(R.string.menu_edit_plan_instance))
+                    Text(getString(R.string.menu_edit_plan_instance), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 TextButton(onClick = {
                     host.dispatchDeleteInstance(transactionId)
                     dismiss()
                 }) {
-                    Text(getString(R.string.menu_delete))
+                    Text(getString(R.string.menu_delete), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 relinkCandidate?.let {
                     TextButton(onClick = {
                         host.dispatchRelinkInstance(relinkCandidate, false)
                         dismiss()
                     }) {
-                        Text(stringResource(id = R.string.button_relink_keep_date))
+                        Text(stringResource(id = R.string.button_relink_keep_date), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     TextButton(onClick = {
                         host.dispatchRelinkInstance(relinkCandidate, true)
                         dismiss()
                     }) {
-                        Text(stringResource(id = R.string.button_relink_update_date))
+                        Text(stringResource(id = R.string.button_relink_update_date), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

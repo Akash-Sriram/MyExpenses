@@ -134,6 +134,7 @@ import org.totschnig.myexpenses.viewmodel.data.getIndicatorPrefixForLabel
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
+import androidx.compose.ui.text.style.TextOverflow
 
 class TransactionDetailFragment : ComposeBaseDialogFragment3() {
     private val viewModel: TransactionDetailViewModel by viewModels()
@@ -330,7 +331,7 @@ class TransactionDetailFragment : ComposeBaseDialogFragment3() {
         }
         ButtonRow(modifier = Modifier.padding(horizontal = super.horizontalPadding)) {
             TextButton(onClick = { dismiss() }) {
-                Text(stringResource(id = android.R.string.ok))
+                Text(stringResource(id = android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             loadResult.value?.transaction
                 ?.takeIf { !(it.crStatus == CrStatus.VOID || it.isSealed || it.isArchive) }
@@ -364,7 +365,7 @@ class TransactionDetailFragment : ComposeBaseDialogFragment3() {
                             }
                         }
                     }) {
-                        Text(stringResource(id = R.string.menu_edit))
+                        Text(stringResource(id = R.string.menu_edit), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
         }

@@ -298,12 +298,12 @@ fun StatementReconciliationDialog(
                     },
                     enabled = passwordInput.isNotBlank()
                 ) {
-                    Text("Unlock & Import")
+                    Text("Unlock & Import", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { isPasswordDialogOpen = false }) {
-                    Text("Cancel")
+                    Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         )
@@ -542,7 +542,7 @@ private fun QuickBalanceCheckContent(
                         ) {
                             Icon(Icons.Default.Sms, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Enable Bank SMS Scan")
+                            Text("Enable Bank SMS Scan", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     } else if (isScanningSms) {
                         Row(
@@ -651,7 +651,7 @@ private fun QuickBalanceCheckContent(
                             ) {
                                 Icon(Icons.Default.FindInPage, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Reconcile via Statement Document")
+                                Text("Reconcile via Statement Document", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
 
@@ -877,7 +877,7 @@ private fun StatementDocumentImportContent(
                         ) {
                             Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Choose Statement File (PDF / CSV)")
+                            Text("Choose Statement File (PDF / CSV)", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
 
@@ -1028,7 +1028,9 @@ private fun StatementDocumentImportContent(
                                 Text(
                                     text = "Add All (${report.unmatchedCount})",
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -1235,7 +1237,7 @@ private fun StatementItemRow(
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(13.dp))
                                 Spacer(Modifier.width(3.dp))
-                                Text("Add", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text("Add", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

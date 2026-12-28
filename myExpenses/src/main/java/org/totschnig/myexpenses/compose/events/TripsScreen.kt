@@ -83,6 +83,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -188,7 +189,7 @@ fun TripsScreen(
                                 Button(onClick = { showCreateDialog = true }) {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Create Your First Trip")
+                                    Text("Create Your First Trip", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -497,7 +498,7 @@ fun TripStatementView(
                                 onClick = onToggleStatus,
                                 shape = RoundedCornerShape(8.dp)
                             ) {
-                                Text(if (trip.status == "ACTIVE") "Active" else "Completed", fontSize = 12.sp)
+                                Text(if (trip.status == "ACTIVE") "Active" else "Completed", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
 
@@ -649,12 +650,12 @@ fun TripStatementView(
                         onDelete()
                     }
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text("Delete", color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("Cancel")
+                    Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         )
@@ -798,7 +799,7 @@ fun CreateTripDialog(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Start: ${startDate.format(DateTimeFormatter.ofPattern("MMM dd"))}", fontSize = 12.sp)
+                        Text("Start: ${startDate.format(DateTimeFormatter.ofPattern("MMM dd"))}", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
 
                     OutlinedButton(
@@ -806,7 +807,7 @@ fun CreateTripDialog(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("End: ${endDate.format(DateTimeFormatter.ofPattern("MMM dd"))}", fontSize = 12.sp)
+                        Text("End: ${endDate.format(DateTimeFormatter.ofPattern("MMM dd"))}", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -833,12 +834,12 @@ fun CreateTripDialog(
                 },
                 enabled = name.isNotBlank()
             ) {
-                Text("Create Trip")
+                Text("Create Trip", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     )
@@ -855,7 +856,7 @@ fun CreateTripDialog(
                         showStartDatePicker = false
                     }
                 ) {
-                    Text("OK")
+                    Text("OK", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         ) {
@@ -875,7 +876,7 @@ fun CreateTripDialog(
                         showEndDatePicker = false
                     }
                 ) {
-                    Text("OK")
+                    Text("OK", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         ) {

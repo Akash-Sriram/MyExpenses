@@ -27,6 +27,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun PdfPasswordDialog(
@@ -75,12 +76,12 @@ fun PdfPasswordDialog(
                 enabled = password.isNotEmpty(),
                 onClick = { onUnlock(password) }
             ) {
-                Text("Unlock")
+                Text("Unlock", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     )

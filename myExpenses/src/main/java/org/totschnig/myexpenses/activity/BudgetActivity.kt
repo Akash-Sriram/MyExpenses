@@ -90,6 +90,7 @@ import org.totschnig.myexpenses.viewmodel.data.Category
 import timber.log.Timber
 import java.math.BigDecimal
 import kotlin.math.pow
+import androidx.compose.ui.text.style.TextOverflow
 
 
 class BudgetActivity : DistributionBaseActivity<BudgetViewModel2>(), OnDialogResultListener {
@@ -149,7 +150,7 @@ class BudgetActivity : DistributionBaseActivity<BudgetViewModel2>(), OnDialogRes
                         },
                         dismissButton = {
                             Button(onClick = { showImportConfirmation.value = false }) {
-                                Text(stringResource(id = android.R.string.cancel))
+                                Text(stringResource(id = android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         },
                         confirmButton = {
@@ -157,7 +158,7 @@ class BudgetActivity : DistributionBaseActivity<BudgetViewModel2>(), OnDialogRes
                                 showImportConfirmation.value = false
                                 viewModel.importBudget()
                             }) {
-                                Text(stringResource(R.string.menu_import))
+                                Text(stringResource(R.string.menu_import), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         },
                         text = {

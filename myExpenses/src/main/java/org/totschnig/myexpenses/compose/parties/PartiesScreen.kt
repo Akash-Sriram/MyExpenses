@@ -74,6 +74,7 @@ import org.totschnig.myexpenses.activity.Action
 import org.totschnig.myexpenses.model.Money
 import org.totschnig.myexpenses.viewmodel.data.DisplayDebt
 import org.totschnig.myexpenses.viewmodel.data.Party
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -168,7 +169,7 @@ fun PartiesScreen(
                         partyToEdit = null
                     }
                 }) {
-                    Text(if (editing == null) stringResource(R.string.menu_add) else stringResource(R.string.menu_save))
+                    Text(if (editing == null) stringResource(R.string.menu_add) else stringResource(R.string.menu_save), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             dismissButton = {
@@ -176,7 +177,7 @@ fun PartiesScreen(
                     isCreatingNewParty = false
                     partyToEdit = null
                 }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         )
@@ -195,12 +196,12 @@ fun PartiesScreen(
                     onDeleteParty(party)
                     partyToDelete = null
                 }) {
-                    Text(stringResource(R.string.menu_delete), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.menu_delete), color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { partyToDelete = null }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         )
@@ -219,12 +220,12 @@ fun PartiesScreen(
                     onCleanupUnused()
                     showCleanupDialog = false
                 }) {
-                    Text("Cleanup", color = MaterialTheme.colorScheme.primary)
+                    Text("Cleanup", color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showCleanupDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         )

@@ -62,6 +62,7 @@ import java.io.InputStreamReader
 import java.math.BigDecimal
 import java.time.ZoneId
 import java.math.RoundingMode
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -148,7 +149,9 @@ fun ImportTradesDialog(
                     ) {
                         Text(
                             selectedUri?.lastPathSegment
-                                ?: stringResource(R.string.import_source_file)
+                                ?: stringResource(R.string.import_source_file),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -222,14 +225,14 @@ fun ImportTradesDialog(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = selectedUri != null
                         ) {
-                            Text(stringResource(R.string.menu_parse))
+                            Text(stringResource(R.string.menu_parse), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
 
                         TextButton(
                             onClick = onDismiss,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(stringResource(android.R.string.cancel))
+                            Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 } else {
@@ -301,7 +304,7 @@ fun ImportTradesDialog(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !isImporting
                         ) {
-                            Text(stringResource(R.string.menu_import))
+                            Text(stringResource(R.string.menu_import), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
 
                         OutlinedButton(
@@ -311,7 +314,7 @@ fun ImportTradesDialog(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !isImporting
                         ) {
-                            Text(stringResource(R.string.menu_back))
+                            Text(stringResource(R.string.menu_back), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

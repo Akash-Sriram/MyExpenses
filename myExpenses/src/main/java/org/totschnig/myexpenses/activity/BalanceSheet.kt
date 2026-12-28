@@ -125,6 +125,7 @@ import java.util.Currency
 import kotlin.math.abs
 import kotlin.math.absoluteValue
 import kotlin.math.roundToLong
+import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun BalanceSheetOptions(
@@ -489,12 +490,12 @@ fun ColumnScope.BalanceSheetViewInner(
                         onSetDate(epochMillis2LocalDate(it))
                     }
                 }) {
-                    Text(stringResource(R.string.confirm))
+                    Text(stringResource(R.string.confirm), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         ) {

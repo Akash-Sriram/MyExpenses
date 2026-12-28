@@ -315,7 +315,7 @@ fun ModernRestoreBottomSheet(
                                         shape = RoundedCornerShape(8.dp),
                                         contentPadding = ButtonDefaults.TextButtonContentPadding
                                     ) {
-                                        Text("Restore")
+                                        Text("Restore", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -342,14 +342,16 @@ fun ModernRestoreBottomSheet(
                         Text(
                             text = "Browse Storage / Google Drive...",
                             style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
                     TextButton(onClick = onDismissRequest) {
-                        Text("Cancel")
+                        Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -423,7 +425,7 @@ fun ModernRestoreBottomSheet(
                                 .height(48.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("Back")
+                            Text("Back", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
 
                         Button(
@@ -438,7 +440,7 @@ fun ModernRestoreBottomSheet(
                                 .height(48.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("Unlock & Restore")
+                            Text("Unlock & Restore", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -561,7 +563,9 @@ fun ModernRestoreBottomSheet(
                             text = "Open App Now",
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -611,7 +615,7 @@ fun ModernRestoreBottomSheet(
                                 .height(48.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("Try Another")
+                            Text("Try Another", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
 
                         Button(
@@ -621,7 +625,7 @@ fun ModernRestoreBottomSheet(
                                 .height(48.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("Close")
+                            Text("Close", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

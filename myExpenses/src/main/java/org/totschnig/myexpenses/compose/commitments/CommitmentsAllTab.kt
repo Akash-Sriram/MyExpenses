@@ -285,7 +285,7 @@ fun CommitmentsAllTab(
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                         modifier = Modifier.height(30.dp)
                                     ) {
-                                        Text("Pay", style = MaterialTheme.typography.labelMedium)
+                                        Text("Pay", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -400,7 +400,7 @@ fun CommitmentsAllTab(
                             Button(onClick = onAddCommitment) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Add Commitment")
+                                Text("Add Commitment", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -523,7 +523,7 @@ private fun LoanSummaryCard(
                         modifier = Modifier.height(30.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                     ) {
-                        Text("Pay EMI", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                        Text("Pay EMI", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

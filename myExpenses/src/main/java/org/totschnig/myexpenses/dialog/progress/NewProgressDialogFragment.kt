@@ -30,6 +30,7 @@ import org.totschnig.myexpenses.viewmodel.CloseAction
 import org.totschnig.myexpenses.viewmodel.CompletedAction
 import org.totschnig.myexpenses.viewmodel.ModalProgressViewModel
 import org.totschnig.myexpenses.viewmodel.TargetAction
+import androidx.compose.ui.text.style.TextOverflow
 
 class NewProgressDialogFragment : ComposeBaseDialogFragment3() {
 
@@ -70,7 +71,7 @@ class NewProgressDialogFragment : ComposeBaseDialogFragment3() {
                         dismiss()
                     }
                 ) {
-                    Text(stringResource(R.string.menu_close))
+                    Text(stringResource(R.string.menu_close), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 actions.forEach {
                     if (it is TargetAction) {
@@ -85,7 +86,7 @@ class NewProgressDialogFragment : ComposeBaseDialogFragment3() {
                                     }
                                 }
                             ) {
-                                Text(stringResource(it.label))
+                                Text(stringResource(it.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             it.takeIf { !it.bulk && it.targets.size > 1 }?.let { action ->
                                 HierarchicalMenu(

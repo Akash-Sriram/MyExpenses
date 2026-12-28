@@ -101,6 +101,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import androidx.compose.ui.text.style.TextOverflow
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -366,12 +367,12 @@ fun TradeScreen(
                             }
                             showDatePicker = false
                         }) {
-                            Text(stringResource(android.R.string.ok))
+                            Text(stringResource(android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { showDatePicker = false }) {
-                            Text(stringResource(android.R.string.cancel))
+                            Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 ) {
@@ -395,14 +396,14 @@ fun TradeScreen(
                                 horizontalArrangement = Arrangement.End
                             ) {
                                 TextButton(onClick = { showTimePicker = false }) {
-                                    Text(stringResource(android.R.string.cancel))
+                                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 TextButton(onClick = {
                                     dateMillis = date.withHour(timePickerState.hour)
                                         .withMinute(timePickerState.minute).toEpochMillis()
                                     showTimePicker = false
                                 }) {
-                                    Text(stringResource(android.R.string.ok))
+                                    Text(stringResource(android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -487,7 +488,7 @@ fun TradeScreen(
                                     modifier = Modifier.weight(1f),
                                     enabled = canSave
                                 ) {
-                                    Text(stringResource(R.string.menu_save_and_new))
+                                    Text(stringResource(R.string.menu_save_and_new), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                             Button(
@@ -495,7 +496,7 @@ fun TradeScreen(
                                 modifier = Modifier.weight(1f),
                                 enabled = canSave
                             ) {
-                                Text(stringResource(R.string.menu_save))
+                                Text(stringResource(R.string.menu_save), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -860,7 +861,7 @@ fun TradeScreen(
                     onDismissRequest = { errorMessage = null },
                     confirmButton = {
                         TextButton(onClick = { errorMessage = null }) {
-                            Text(stringResource(android.R.string.ok))
+                            Text(stringResource(android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     },
                     text = { Text(stringResource(it)) }

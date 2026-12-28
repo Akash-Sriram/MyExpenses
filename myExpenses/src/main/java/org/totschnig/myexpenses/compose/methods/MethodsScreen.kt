@@ -75,6 +75,7 @@ import org.totschnig.myexpenses.model2.PAYMENT_METHOD_EXPENSE
 import org.totschnig.myexpenses.model2.PAYMENT_METHOD_INCOME
 import org.totschnig.myexpenses.model2.PAYMENT_METHOD_NEUTRAL
 import org.totschnig.myexpenses.viewmodel.DisplayPaymentMethod
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,18 +124,18 @@ fun MethodsScreen(
                         onDeleteMethod(method)
                         methodToDelete = null
                     }) {
-                        Text(stringResource(R.string.menu_delete), color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.menu_delete), color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 } else {
                     TextButton(onClick = { methodToDelete = null }) {
-                        Text(stringResource(android.R.string.ok))
+                        Text(stringResource(android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             },
             dismissButton = {
                 if (!hasMappedData) {
                     TextButton(onClick = { methodToDelete = null }) {
-                        Text(stringResource(android.R.string.cancel))
+                        Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

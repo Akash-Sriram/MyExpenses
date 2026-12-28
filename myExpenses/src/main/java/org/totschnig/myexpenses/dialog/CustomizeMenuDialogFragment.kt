@@ -56,6 +56,7 @@ import org.totschnig.myexpenses.preference.persistMenu
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import androidx.compose.ui.text.style.TextOverflow
 
 class CustomizeMenuDialogFragment : ComposeBaseDialogFragment3() {
 
@@ -136,7 +137,7 @@ class CustomizeMenuDialogFragment : ComposeBaseDialogFragment3() {
                         selected = navigationMode == item,
                         onClick = { scope.launch { navigationModeAccessor.set(item) } },
                         shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
-                        label = { Text(item.label) }
+                        label = { Text(item.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     )
                 }
             }
@@ -148,7 +149,7 @@ class CustomizeMenuDialogFragment : ComposeBaseDialogFragment3() {
             MenuConfigurator(activeItems, inactiveItems, Modifier.weight(1f))
             ButtonRow {
                 TextButton(onClick = { dismiss() }) {
-                    Text(stringResource(id = android.R.string.cancel))
+                    Text(stringResource(id = android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 TextButton(onClick = {
                     inactiveItems.clear()
@@ -156,7 +157,7 @@ class CustomizeMenuDialogFragment : ComposeBaseDialogFragment3() {
                     activeItems.addAll(MenuItem.getDefaultConfiguration(menuContext))
                     inactiveItems.addAll(all - activeItems)
                 }) {
-                    Text(stringResource(id = R.string.menu_reset_plan_instance))
+                    Text(stringResource(id = R.string.menu_reset_plan_instance), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 val scope = rememberCoroutineScope()
                 TextButton(onClick = {
@@ -165,7 +166,7 @@ class CustomizeMenuDialogFragment : ComposeBaseDialogFragment3() {
                         dismiss()
                     }
                 }) {
-                    Text(stringResource(id = R.string.confirm))
+                    Text(stringResource(id = R.string.confirm), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

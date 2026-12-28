@@ -39,6 +39,7 @@ import org.totschnig.myexpenses.service.BudgetWidgetUpdateWorker
 import org.totschnig.myexpenses.viewmodel.BudgetViewModel
 import org.totschnig.myexpenses.viewmodel.data.Budget
 import org.totschnig.myexpenses.widget.BudgetWidget
+import androidx.compose.ui.text.style.TextOverflow
 
 
 class BudgetWidgetConfigure : BaseWidgetConfigure() {
@@ -129,7 +130,9 @@ class BudgetWidgetConfigure : BaseWidgetConfigure() {
                                         android.R.string.cancel
                                     else
                                         R.string.add_widget
-                                )
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }

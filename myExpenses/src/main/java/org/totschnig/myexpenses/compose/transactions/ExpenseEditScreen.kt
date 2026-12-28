@@ -855,12 +855,12 @@ fun ExpenseEditScreen(
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text(stringResource(R.string.discard))
+                    Text(stringResource(R.string.discard), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiscardDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         )
@@ -930,7 +930,7 @@ fun ExpenseEditScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showTripDialog = false }) {
-                    Text("Close")
+                    Text("Close", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         )
@@ -1037,7 +1037,7 @@ fun ExpenseEditScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showRefundLinkDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         )
@@ -1097,7 +1097,7 @@ fun ExpenseEditScreen(
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.menu_save))
+                        Text(stringResource(R.string.menu_save), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -2743,12 +2743,12 @@ fun ExpenseEditScreen(
                     }
                     showDatePicker = false
                 }) {
-                    Text(stringResource(android.R.string.ok))
+                    Text(stringResource(android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         ) {
@@ -2777,13 +2777,13 @@ fun ExpenseEditScreen(
                         horizontalArrangement = Arrangement.End
                     ) {
                         TextButton(onClick = { showTimePicker = false }) {
-                            Text(stringResource(android.R.string.cancel))
+                            Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         TextButton(onClick = {
                             time = LocalTime.of(timePickerState.hour, timePickerState.minute)
                             showTimePicker = false
                         }) {
-                            Text(stringResource(android.R.string.ok))
+                            Text(stringResource(android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -2956,7 +2956,7 @@ fun CategoryPickerDialog(
                     TextButton(onClick = onOpenManageCategories) {
                         Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Manage")
+                        Text("Manage", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

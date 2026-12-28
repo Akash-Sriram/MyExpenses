@@ -442,13 +442,15 @@ fun TemplatesScreen(
                     Text(
                         stringResource(R.string.menu_delete),
                         color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { templateToDelete = null }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         )
@@ -709,7 +711,9 @@ fun TemplateCard(
                             "Edit & Run"
                         },
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -726,7 +730,9 @@ fun TemplateCard(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Customize",
-                        style = MaterialTheme.typography.labelLarge
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

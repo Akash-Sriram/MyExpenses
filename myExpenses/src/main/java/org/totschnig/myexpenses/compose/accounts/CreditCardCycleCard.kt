@@ -46,6 +46,7 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.max
 import kotlin.math.min
+import androidx.compose.ui.text.style.TextOverflow
 
 /**
  * Credit Card Billing Cycle, Due Date Countdown, and 30% Utilization Monitor Card.
@@ -295,7 +296,7 @@ fun CreditCardCycleCard(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text("Update Statement", style = MaterialTheme.typography.labelMedium)
+                            Text("Update Statement", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     if (onRecordPayment != null) {
@@ -304,7 +305,7 @@ fun CreditCardCycleCard(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text("Pay Bill", style = MaterialTheme.typography.labelMedium)
+                            Text("Pay Bill", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

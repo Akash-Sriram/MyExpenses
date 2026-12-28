@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import org.totschnig.myexpenses.R
 import org.totschnig.myexpenses.db2.FLAG_NEUTRAL
 import org.totschnig.myexpenses.viewmodel.ManageCategoriesViewModel
+import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun CategoryEdit(
@@ -104,7 +105,7 @@ fun CategoryEdit(
         Button(onClick = { showIconSelection.value = true }) {
             icon.value?.let {
                 Icon(it)
-            } ?: Text(stringResource(id = R.string.select))
+            } ?: Text(stringResource(id = R.string.select), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
     IconSelectorDialog(showIconSelection, icon)

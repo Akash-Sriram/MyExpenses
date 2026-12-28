@@ -68,6 +68,7 @@ import org.totschnig.myexpenses.model2.PAYMENT_METHOD_INCOME
 import org.totschnig.myexpenses.model2.PAYMENT_METHOD_NEUTRAL
 
 import org.totschnig.myexpenses.viewmodel.UserAccountItem
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -154,7 +155,9 @@ fun MethodEditScreen(
                         Text(
                             text = stringResource(R.string.menu_save),
                             fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 },
@@ -444,7 +447,7 @@ fun MethodEditScreen(
                             }
                             if (selectedAccountIds.isNotEmpty()) {
                                 TextButton(onClick = { selectedAccountIds.clear() }) {
-                                    Text("Clear All", style = MaterialTheme.typography.labelSmall)
+                                    Text("Clear All", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }

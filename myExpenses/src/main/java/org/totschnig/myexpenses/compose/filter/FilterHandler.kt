@@ -51,6 +51,7 @@ import org.totschnig.myexpenses.provider.filter.TagCriterion
 import org.totschnig.myexpenses.provider.filter.TransferCriterion
 import org.totschnig.myexpenses.viewmodel.data.PageAccount
 import kotlin.reflect.KClass
+import androidx.compose.ui.text.style.TextOverflow
 
 interface FilterHandlerScope {
     fun handleAmountEdit(amountCriterion: AmountCriterion?)
@@ -227,7 +228,7 @@ fun FilterHandler(
                     onResult(currentEdit.value, CommentCriterion(search?.takeIf { it.isNotBlank() }))
                     showCommentFilterPrompt = null
                 }) {
-                    Text(stringResource(id = android.R.string.ok))
+                    Text(stringResource(id = android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             text = {

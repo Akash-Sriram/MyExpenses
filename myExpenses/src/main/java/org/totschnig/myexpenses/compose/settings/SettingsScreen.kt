@@ -197,7 +197,7 @@ fun SettingsScreen(
                                     modifier = Modifier.size(SegmentedButtonDefaults.IconSize)
                                 )
                             },
-                            label = { Text("System") }
+                            label = { Text("System", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         )
                         SegmentedButton(
                             selected = theme == "light",
@@ -210,7 +210,7 @@ fun SettingsScreen(
                                     modifier = Modifier.size(SegmentedButtonDefaults.IconSize)
                                 )
                             },
-                            label = { Text("Light") }
+                            label = { Text("Light", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         )
                         SegmentedButton(
                             selected = theme == "dark",
@@ -223,7 +223,7 @@ fun SettingsScreen(
                                     modifier = Modifier.size(SegmentedButtonDefaults.IconSize)
                                 )
                             },
-                            label = { Text("Dark") }
+                            label = { Text("Dark", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         )
                     }
                 }
@@ -410,7 +410,7 @@ fun SettingsScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Choose Folder", style = MaterialTheme.typography.labelMedium)
+                                    Text("Choose Folder", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
 
                                 if (backupLocation?.isDefault == false) {
@@ -419,7 +419,7 @@ fun SettingsScreen(
                                         shape = RoundedCornerShape(8.dp),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                     ) {
-                                        Text("Reset", style = MaterialTheme.typography.labelMedium)
+                                        Text("Reset", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }

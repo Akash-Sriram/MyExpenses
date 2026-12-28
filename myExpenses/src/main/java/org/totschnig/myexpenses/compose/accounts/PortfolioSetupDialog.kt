@@ -54,6 +54,7 @@ import org.totschnig.myexpenses.util.calculateRawExchangeRate
 import org.totschnig.myexpenses.util.calculateRealExchangeRate
 import org.totschnig.myexpenses.viewmodel.data.FullAccount
 import java.math.BigDecimal
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -271,7 +272,7 @@ fun PortfolioSetupDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text(stringResource(android.R.string.cancel))
+                        Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Button(
                         onClick = {
@@ -291,7 +292,7 @@ fun PortfolioSetupDialog(
                         },
                         enabled = label.isNotBlank() && (!isFx || dynamicExchangeRates || isExchangeRateValid)
                     ) {
-                        Text(stringResource(android.R.string.ok))
+                        Text(stringResource(android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

@@ -215,7 +215,7 @@ class ManageBudgets : ProtectedFragmentActivity() {
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(stringResource(R.string.menu_create_budget))
+                                Text(stringResource(R.string.menu_create_budget), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     } else {
@@ -339,7 +339,7 @@ private fun BudgetImportDialog(
                     onDismiss()
                 }
             }) {
-                Text(stringResource(if (selectedBudgets.isNotEmpty()) R.string.menu_import else R.string.menu_close))
+                Text(stringResource(if (selectedBudgets.isNotEmpty()) R.string.menu_import else R.string.menu_close), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         dismissButton = {
@@ -348,7 +348,7 @@ private fun BudgetImportDialog(
                     selectedBudgets.clear()
                     onDismiss()
                 }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         },

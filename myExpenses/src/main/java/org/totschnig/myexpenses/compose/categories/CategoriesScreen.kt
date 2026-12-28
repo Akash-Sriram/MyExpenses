@@ -97,6 +97,7 @@ import org.totschnig.myexpenses.db2.FLAG_TRANSFER
 import org.totschnig.myexpenses.model.sort.Sort
 import org.totschnig.myexpenses.viewmodel.LoadingState
 import org.totschnig.myexpenses.viewmodel.data.Category
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -443,7 +444,7 @@ fun CategoriesScreen(
                             )
                             if (!categoryTreeState.hasUnfiltered) {
                                 TextButton(onClick = onSetupDefaults) {
-                                    Text(stringResource(R.string.menu_categories_setup_default))
+                                    Text(stringResource(R.string.menu_categories_setup_default), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }

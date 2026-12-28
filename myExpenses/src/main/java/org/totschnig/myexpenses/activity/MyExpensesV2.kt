@@ -97,6 +97,7 @@ import org.totschnig.myexpenses.viewmodel.data.toAccount
 import timber.log.Timber
 import java.math.RoundingMode
 import javax.inject.Inject
+import androidx.compose.ui.text.style.TextOverflow
 
 enum class StartScreen {
     LastVisited, Accounts, Transactions, BalanceSheet
@@ -195,13 +196,13 @@ open class MyExpensesV2 : BaseMyExpenses<MyExpensesV2ViewModel>(),
                                         null
                                     )
                                 }) {
-                                    Text(stringResource(R.string.safe_mode))
+                                    Text(stringResource(R.string.safe_mode), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
                             }
 
                             Button(onClick = { dispatchCommand(R.id.QUIT_COMMAND, null) }) {
-                                Text(stringResource(R.string.button_label_close))
+                                Text(stringResource(R.string.button_label_close), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
 
@@ -392,7 +393,7 @@ open class MyExpensesV2 : BaseMyExpenses<MyExpensesV2ViewModel>(),
                                 confirmButton = {},
                                 dismissButton = {
                                     TextButton(onClick = { viewModel.clearTransactionToLinkRefund() }) {
-                                        Text(stringResource(android.R.string.cancel))
+                                        Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             )
@@ -678,7 +679,7 @@ open class MyExpensesV2 : BaseMyExpenses<MyExpensesV2ViewModel>(),
                                         )
                                         showSortDialog.value = false
                                     }) {
-                                        Text(stringResource(id = android.R.string.ok))
+                                        Text(stringResource(id = android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 },
                                 text = {

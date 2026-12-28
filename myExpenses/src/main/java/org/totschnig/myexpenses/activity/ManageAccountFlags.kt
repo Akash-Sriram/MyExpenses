@@ -459,7 +459,7 @@ private fun AddEditAccountFlagDialog(
         Button(onClick = { showIconSelection.value = true }) {
             icon.value?.let {
                 org.totschnig.myexpenses.compose.Icon(it)
-            } ?: Text(stringResource(id = R.string.select))
+            } ?: Text(stringResource(id = R.string.select), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconSelectorDialog(showIconSelection, icon)
     }

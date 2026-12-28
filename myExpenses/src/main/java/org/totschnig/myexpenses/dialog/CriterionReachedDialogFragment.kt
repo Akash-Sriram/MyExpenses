@@ -95,6 +95,7 @@ import java.math.BigDecimal
 import java.text.NumberFormat
 import kotlin.math.absoluteValue
 import kotlin.math.sign
+import androidx.compose.ui.text.style.TextOverflow
 
 interface OnCriterionDialogDismissedListener {
     fun onCriterionDialogDismissed()
@@ -552,11 +553,11 @@ fun Buttons(
     ButtonRow {
         if (onEdit != null) {
             TextButton(onClick = onEdit) {
-                Text(stringResource(id = R.string.menu_edit))
+                Text(stringResource(id = R.string.menu_edit), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         TextButton(onClick = onDismiss) {
-            Text(stringResource(id = R.string.menu_close))
+            Text(stringResource(id = R.string.menu_close), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

@@ -94,7 +94,7 @@ fun PayCommitmentDialog(
                 ) {
                     Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Paid Date: ${formatFullDate(paidDateMillis)}")
+                    Text("Paid Date: ${formatFullDate(paidDateMillis)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
                 Row(
@@ -145,11 +145,11 @@ fun PayCommitmentDialog(
                     )
                 }
             ) {
-                Text("Confirm Paid")
+                Text("Confirm Paid", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     )
 
@@ -364,7 +364,7 @@ fun LinkTransactionDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text("Close", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     )
 }

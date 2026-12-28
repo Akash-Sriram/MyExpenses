@@ -226,7 +226,7 @@ class SetupSyncDialogFragment : ComposeBaseDialogFragment(), SimpleDialog.OnDial
                     SetupProgress.NOT_STARTED -> {
                         ButtonRow(modifier = Modifier.padding(top = 8.dp)) {
                             TextButton(onClick = { dismiss() }) {
-                                Text(stringResource(id = android.R.string.cancel))
+                                Text(stringResource(id = android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (viewModel.dialogState.values.any { it != null }) {
                                 TextButton(onClick = {
@@ -259,7 +259,7 @@ class SetupSyncDialogFragment : ComposeBaseDialogFragment(), SimpleDialog.OnDial
                                         }
                                     }
                                 }) {
-                                    Text(stringResource(id = R.string.menu_sync_link))
+                                    Text(stringResource(id = R.string.menu_sync_link), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -276,7 +276,7 @@ class SetupSyncDialogFragment : ComposeBaseDialogFragment(), SimpleDialog.OnDial
                                 .fillMaxWidth()
                                 .wrapContentWidth(align = Alignment.End),
                             onClick = { dismiss() }) {
-                            Text(stringResource(id = android.R.string.ok))
+                            Text(stringResource(id = android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

@@ -45,6 +45,7 @@ import org.totschnig.myexpenses.activity.BaseActivity
 import org.totschnig.myexpenses.compose.ButtonRow
 import org.totschnig.myexpenses.fragment.PartiesList.Companion.DIALOG_MERGE_PARTY
 import org.totschnig.myexpenses.viewmodel.MergeStrategy
+import androidx.compose.ui.text.style.TextOverflow
 
 class MergePartiesDialogFragment : ComposeBaseDialogFragment3() {
     @OptIn(ExperimentalMaterial3Api::class)
@@ -127,7 +128,7 @@ class MergePartiesDialogFragment : ComposeBaseDialogFragment3() {
             }) {
                 Icon(imageVector = Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(id = R.string.menu_help))
+                Text(stringResource(id = R.string.menu_help), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             TextButton(onClick = {
                 setFragmentResult(
@@ -139,7 +140,7 @@ class MergePartiesDialogFragment : ComposeBaseDialogFragment3() {
                 )
                 dismiss()
             }) {
-                Text(stringResource(id = R.string.menu_merge))
+                Text(stringResource(id = R.string.menu_merge), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

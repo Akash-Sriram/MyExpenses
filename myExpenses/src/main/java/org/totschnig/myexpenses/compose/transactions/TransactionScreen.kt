@@ -1046,7 +1046,9 @@ private fun BalanceHeader(
                                             Spacer(Modifier.width(8.dp))
                                             Text(
                                                 "Verify Balance & Reconcile Statement",
-                                                style = MaterialTheme.typography.labelMedium
+                                                style = MaterialTheme.typography.labelMedium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }

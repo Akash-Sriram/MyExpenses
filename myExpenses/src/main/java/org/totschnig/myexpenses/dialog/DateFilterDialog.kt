@@ -48,6 +48,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import androidx.compose.ui.text.style.TextOverflow
 
 class DateFilterDialog : ComposeBaseDialogFragment3() {
 
@@ -92,12 +93,12 @@ class DateFilterDialog : ComposeBaseDialogFragment3() {
                         }
                         activeDatePickerTarget = null
                     }) {
-                        Text(stringResource(android.R.string.ok))
+                        Text(stringResource(android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { activeDatePickerTarget = null }) {
-                        Text(stringResource(android.R.string.cancel))
+                        Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             ) {
@@ -152,7 +153,7 @@ class DateFilterDialog : ComposeBaseDialogFragment3() {
             // Action Buttons
             ButtonRow {
                 TextButton(onClick = { dismiss() }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.width(8.dp))
                 TextButton(onClick = {
@@ -165,7 +166,7 @@ class DateFilterDialog : ComposeBaseDialogFragment3() {
                     parentFragmentManager.confirmFilter(requestKey, criterion)
                     dismiss()
                 }) {
-                    Text(stringResource(android.R.string.ok), fontWeight = FontWeight.Bold)
+                    Text(stringResource(android.R.string.ok), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

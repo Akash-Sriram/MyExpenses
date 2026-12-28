@@ -61,6 +61,7 @@ import org.totschnig.myexpenses.model.PREDEFINED_NAME_BANK
 import org.totschnig.myexpenses.model.PREDEFINED_NAME_CASH
 import org.totschnig.myexpenses.model.PREDEFINED_NAME_CCARD
 import org.totschnig.myexpenses.model2.Account
+import androidx.compose.ui.text.style.TextOverflow
 
 private val PRESET_COLORS = listOf(
     Color(0xFF0D5EAF), // Deep Blue (HDFC / SBI)
@@ -348,7 +349,7 @@ private fun StepOneAccountSetup(
                 .height(52.dp),
             shape = RoundedCornerShape(14.dp)
         ) {
-            Text("Get Started", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text("Get Started", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(modifier = Modifier.width(8.dp))
             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(20.dp))
         }
@@ -379,7 +380,7 @@ private fun StepOneAccountSetup(
         ) {
             Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Restore from Existing Backup", fontSize = 14.sp)
+            Text("Restore from Existing Backup", fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

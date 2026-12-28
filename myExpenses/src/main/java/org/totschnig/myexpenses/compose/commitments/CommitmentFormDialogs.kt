@@ -53,6 +53,7 @@ import org.totschnig.myexpenses.model2.Party
 import org.totschnig.myexpenses.viewmodel.CategoryDisplay
 import org.totschnig.myexpenses.viewmodel.data.AccountMinimal
 import java.time.LocalDate
+import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun AddEditCommitmentDialog(
@@ -190,7 +191,7 @@ fun AddEditCommitmentDialog(
                     ) {
                         Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Next Due: ${formatFullDate(nextDueDateMillis)}")
+                        Text("Next Due: ${formatFullDate(nextDueDateMillis)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -308,11 +309,11 @@ fun AddEditCommitmentDialog(
                     onSave(saved)
                 }
             ) {
-                Text(if (isEditing) "Save" else "Add")
+                Text(if (isEditing) "Save" else "Add", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     )
 
@@ -471,7 +472,7 @@ fun AddLoanDialog(
                 ) {
                     Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("First EMI Date: ${formatFullDate(startDateMillis)}")
+                    Text("First EMI Date: ${formatFullDate(startDateMillis)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
                 LabeledDropdownField(
@@ -511,11 +512,11 @@ fun AddLoanDialog(
                     )
                 }
             ) {
-                Text("Add Loan")
+                Text("Add Loan", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     )
 

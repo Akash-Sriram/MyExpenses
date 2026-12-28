@@ -63,6 +63,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun PendingRefundsCard(
@@ -216,7 +217,7 @@ fun PendingRefundsCard(
                                         vertical = 4.dp
                                     )
                                 ) {
-                                    Text("Settle", fontSize = 12.sp)
+                                    Text("Settle", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
 
                                 IconButton(
@@ -279,7 +280,9 @@ fun PendingRefundsCard(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             "Record Refund (+${currencyFormatter.formatMoney(claim.expectedAmount)})",
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -294,7 +297,7 @@ fun PendingRefundsCard(
                     ) {
                         Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Link Existing Income Transaction")
+                        Text("Link Existing Income Transaction", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
 
                     TextButton(
@@ -305,14 +308,14 @@ fun PendingRefundsCard(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Mark Settled (No Transaction)")
+                        Text("Mark Settled (No Transaction)", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             },
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { claimToSettle = null }) {
-                    Text("Cancel")
+                    Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         )
@@ -383,7 +386,7 @@ fun PendingRefundsCard(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { claimToLinkExisting = null }) {
-                    Text("Cancel")
+                    Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         )
@@ -405,12 +408,12 @@ fun PendingRefundsCard(
                         claimToCancel = null
                     }
                 ) {
-                    Text("Stop Tracking", color = MaterialTheme.colorScheme.error)
+                    Text("Stop Tracking", color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { claimToCancel = null }) {
-                    Text("Keep Tracking")
+                    Text("Keep Tracking", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         )

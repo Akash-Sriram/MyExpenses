@@ -281,7 +281,9 @@ private fun MonthNavigator(
                             text = "Jump to Today",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -949,7 +951,9 @@ private fun MonthlyBudgetCard(
                         text = "Edit Limit",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -1088,7 +1092,7 @@ private fun EditBudgetLimitDialog(
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                         ) {
-                            Text("₹${quickAmount / 1000}k", style = MaterialTheme.typography.labelSmall)
+                            Text("₹${quickAmount / 1000}k", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -1101,12 +1105,12 @@ private fun EditBudgetLimitDialog(
                     onConfirm(parsed * 100L)
                 }
             ) {
-                Text("Save")
+                Text("Save", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     )

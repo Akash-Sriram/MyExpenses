@@ -90,6 +90,7 @@ import org.totschnig.myexpenses.model2.Account
 import org.totschnig.myexpenses.viewmodel.data.Currency
 import org.totschnig.myexpenses.viewmodel.data.Tag
 import java.math.BigDecimal
+import androidx.compose.ui.text.style.TextOverflow
 
 private val CURATED_PALETTE = intArrayOf(
     android.graphics.Color.rgb(0, 150, 136),    // Teal
@@ -256,12 +257,12 @@ fun AccountEditScreen(
                     showDiscardDialog = false
                     onClose()
                 }) {
-                    Text(stringResource(R.string.response_yes), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.response_yes), color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiscardDialog = false }) {
-                    Text(stringResource(R.string.response_no))
+                    Text(stringResource(R.string.response_no), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         )
@@ -575,7 +576,7 @@ fun AccountEditScreen(
                     TextButton(onClick = onColorPaletteRequested) {
                         Icon(Icons.Default.ColorLens, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Custom Color")
+                        Text("Custom Color", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Row(

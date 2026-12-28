@@ -39,6 +39,7 @@ import org.totschnig.myexpenses.compose.ButtonRow
 import org.totschnig.myexpenses.provider.KEY_CLEARED_TOTAL
 import org.totschnig.myexpenses.provider.KEY_LABEL
 import org.totschnig.myexpenses.provider.KEY_RECONCILED_TOTAL
+import androidx.compose.ui.text.style.TextOverflow
 
 class BalanceDialogFragment : ComposeBaseDialogFragment3() {
 
@@ -166,7 +167,7 @@ class BalanceDialogFragment : ComposeBaseDialogFragment3() {
 
             ButtonRow {
                 TextButton(onClick = { dismiss() }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 TextButton(
@@ -184,7 +185,9 @@ class BalanceDialogFragment : ComposeBaseDialogFragment3() {
                 ) {
                     Text(
                         text = stringResource(android.R.string.ok),
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

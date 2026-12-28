@@ -18,6 +18,7 @@ import org.totschnig.myexpenses.compose.ChoiceMode
 import org.totschnig.myexpenses.compose.ExpansionMode
 import org.totschnig.myexpenses.compose.rememberMutableStateListOf
 import org.totschnig.myexpenses.viewmodel.data.Category as DataCategory
+import androidx.compose.ui.text.style.TextOverflow
 
 class SetupCategoriesConfirmDialogFragment : ComposeBaseDialogFragment3() {
 
@@ -41,7 +42,7 @@ class SetupCategoriesConfirmDialogFragment : ComposeBaseDialogFragment3() {
         )
         ButtonRow(modifier = Modifier.padding(horizontal = super.horizontalPadding)) {
             TextButton(onClick = { dismiss() }) {
-                Text(stringResource(id = android.R.string.cancel))
+                Text(stringResource(id = android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             TextButton(
                 onClick = {
@@ -49,7 +50,7 @@ class SetupCategoriesConfirmDialogFragment : ComposeBaseDialogFragment3() {
                     dismiss()
                 },
             ) {
-                Text(getString(R.string.menu_import))
+                Text(getString(R.string.menu_import), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

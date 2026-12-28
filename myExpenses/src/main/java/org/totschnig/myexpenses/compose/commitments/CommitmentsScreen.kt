@@ -55,6 +55,7 @@ import org.totschnig.myexpenses.domain.commitment.RecurringCommitment
 import org.totschnig.myexpenses.domain.loan.EmiInstallment
 import org.totschnig.myexpenses.domain.loan.Loan
 import org.totschnig.myexpenses.viewmodel.LoanViewModel
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -336,7 +337,7 @@ fun CommitmentsScreen(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showAddChooser = false }) { Text("Cancel") }
+                TextButton(onClick = { showAddChooser = false }) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         )
     }

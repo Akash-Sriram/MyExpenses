@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import org.totschnig.myexpenses.R
 import org.totschnig.myexpenses.activity.Action
 import org.totschnig.myexpenses.viewmodel.data.Tag
+import androidx.compose.ui.text.style.TextOverflow
 
 private val tagColors = listOf(
     null, // Default / no color
@@ -215,7 +216,7 @@ fun TagsScreen(
                         tagToEdit = null
                     }
                 }) {
-                    Text(stringResource(R.string.menu_save), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.menu_save), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             dismissButton = {
@@ -224,10 +225,10 @@ fun TagsScreen(
                         tagToDelete = tag
                         tagToEdit = null
                     }) {
-                        Text(stringResource(R.string.menu_delete), color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.menu_delete), color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     TextButton(onClick = { tagToEdit = null }) {
-                        Text(stringResource(android.R.string.cancel))
+                        Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -252,12 +253,12 @@ fun TagsScreen(
                     onDeleteTag(tag)
                     tagToDelete = null
                 }) {
-                    Text(stringResource(R.string.menu_delete), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.menu_delete), color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { tagToDelete = null }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         )

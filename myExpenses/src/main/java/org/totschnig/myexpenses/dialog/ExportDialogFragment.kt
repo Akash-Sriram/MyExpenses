@@ -80,6 +80,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
 import java.time.format.FormatStyle
 import java.util.Locale
+import androidx.compose.ui.text.style.TextOverflow
 
 class ExportDialogFragment : ComposeBaseDialogFragment3() {
 
@@ -499,7 +500,7 @@ class ExportDialogFragment : ComposeBaseDialogFragment3() {
             // Action Buttons
             ButtonRow {
                 TextButton(onClick = { dismiss() }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 TextButton(
@@ -560,7 +561,9 @@ class ExportDialogFragment : ComposeBaseDialogFragment3() {
                 ) {
                     Text(
                         text = stringResource(R.string.menu_export),
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

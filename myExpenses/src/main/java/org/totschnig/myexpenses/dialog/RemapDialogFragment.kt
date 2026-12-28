@@ -29,6 +29,7 @@ import org.totschnig.myexpenses.compose.ButtonRow
 import org.totschnig.myexpenses.dialog.ConfirmationDialogFragment.Companion.KEY_COMMAND_POSITIVE
 import org.totschnig.myexpenses.dialog.ConfirmationDialogFragment.ConfirmationDialogListener
 import org.totschnig.myexpenses.provider.KEY_DATE
+import androidx.compose.ui.text.style.TextOverflow
 
 class RemapDialogFragment : ComposeBaseDialogFragment3() {
 
@@ -103,7 +104,7 @@ class RemapDialogFragment : ComposeBaseDialogFragment3() {
                         dismiss()
                     },
                 ) {
-                    Text(stringResource(id = android.R.string.cancel))
+                    Text(stringResource(id = android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 TextButton(
                     onClick = {
@@ -121,6 +122,8 @@ class RemapDialogFragment : ComposeBaseDialogFragment3() {
                             id = if (shouldClone) R.string.button_label_clone_and_remap
                             else R.string.menu_remap,
                         ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

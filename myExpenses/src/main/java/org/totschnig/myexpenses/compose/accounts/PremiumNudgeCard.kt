@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.totschnig.myexpenses.R
+import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun PremiumNudgeCard(
@@ -68,7 +69,9 @@ fun PremiumNudgeCard(
                 ) {
                     Text(
                         text = stringResource(R.string.menu_contrib).uppercase(),
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

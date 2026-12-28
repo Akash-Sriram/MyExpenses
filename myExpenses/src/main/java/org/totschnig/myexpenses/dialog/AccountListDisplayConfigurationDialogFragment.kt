@@ -53,6 +53,7 @@ import org.totschnig.myexpenses.preference.enumValueOrDefault
 import org.totschnig.myexpenses.provider.KEY_SORT_KEY
 import org.totschnig.myexpenses.provider.triggerAccountListRefresh
 import org.totschnig.myexpenses.viewmodel.ContentResolvingAndroidViewModel
+import androidx.compose.ui.text.style.TextOverflow
 
 class AccountListDisplayConfigurationDialogFragment : ComposeBaseDialogFragment3() {
 
@@ -144,7 +145,7 @@ class AccountListDisplayConfigurationDialogFragment : ComposeBaseDialogFragment3
                 }
             }
             ) {
-                Text(stringResource(id = android.R.string.ok))
+                Text(stringResource(id = android.R.string.ok), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

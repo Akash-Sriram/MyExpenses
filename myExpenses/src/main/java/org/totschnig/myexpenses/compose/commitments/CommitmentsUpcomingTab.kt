@@ -486,7 +486,7 @@ private fun SuggestedMatchBanner(
                 onClick = onLink,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
             ) {
-                Text("Link", fontWeight = FontWeight.SemiBold)
+                Text("Link", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
                 Icon(
@@ -714,7 +714,7 @@ private fun UpcomingCommitmentRowCard(
                             }
                         )
                     ) {
-                        Text("Pay", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                        Text("Pay", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

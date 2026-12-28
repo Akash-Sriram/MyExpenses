@@ -208,7 +208,7 @@ fun CommitmentDetailSheet(
                     ) {
                         Icon(Icons.Default.Payment, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Pay")
+                        Text("Pay", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     FilledTonalButton(
                         onClick = onLinkTransaction,
@@ -217,7 +217,7 @@ fun CommitmentDetailSheet(
                     ) {
                         Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Link Txn")
+                        Text("Link Txn", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 } else {
                     Button(
@@ -226,7 +226,7 @@ fun CommitmentDetailSheet(
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Resume")
+                        Text("Resume", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -383,11 +383,11 @@ fun CommitmentDetailSheet(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Delete")
+                    Text("Delete", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
+                TextButton(onClick = { confirmDelete = false }) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         )
     }
@@ -614,7 +614,7 @@ fun LoanDetailSheet(
                                     onClick = { onPayInstallment(inst) },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                                 ) {
-                                    Text("Pay", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                                    Text("Pay", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -630,10 +630,10 @@ fun LoanDetailSheet(
             title = { Text("Close Loan?") },
             text = { Text("Mark '${loan.label}' as closed? Future pending EMIs will stop appearing in Upcoming.") },
             confirmButton = {
-                Button(onClick = { confirmClose = false; onCloseLoan() }) { Text("Close Loan") }
+                Button(onClick = { confirmClose = false; onCloseLoan() }) { Text("Close Loan", maxLines = 1, overflow = TextOverflow.Ellipsis) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClose = false }) { Text("Cancel") }
+                TextButton(onClick = { confirmClose = false }) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         )
     }
@@ -647,10 +647,10 @@ fun LoanDetailSheet(
                 Button(
                     onClick = { confirmDelete = false; onDeleteLoan() },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("Delete") }
+                ) { Text("Delete", maxLines = 1, overflow = TextOverflow.Ellipsis) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
+                TextButton(onClick = { confirmDelete = false }) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         )
     }

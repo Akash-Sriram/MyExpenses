@@ -34,6 +34,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 val DateRangePickerState.range: Pair<LocalDate, LocalDate>?
@@ -122,7 +123,7 @@ fun DialogFragment.DateRangePickerScaffold(
                 CircularProgressIndicator(modifier = Modifier.padding(bottom = 8.dp))
             } else {
                 TextButton(onClick = { dismiss() }) {
-                    Text(stringResource(id = android.R.string.cancel))
+                    Text(stringResource(id = android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 TextButton(
                     enabled = enabled ?: (state.selectedStartDateMillis != null && state.selectedEndDateMillis != null),
@@ -133,7 +134,7 @@ fun DialogFragment.DateRangePickerScaffold(
                             dismiss()
                         }
                     }) {
-                    Text(confirmButtonText)
+                    Text(confirmButtonText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

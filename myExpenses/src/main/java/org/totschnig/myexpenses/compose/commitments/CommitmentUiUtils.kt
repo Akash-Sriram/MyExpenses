@@ -258,10 +258,10 @@ fun CommitmentDatePickerDialog(
                         onDismiss()
                     }
                 }
-            ) { Text("OK") }
+            ) { Text("OK", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     ) {
         DatePicker(state = state)
