@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Translucent wallet card fill -->
+    <path
+        android:fillColor="#24FFFFFF"
+        android:pathData="M35,33 H73 A7,7 0 0 1 80,40 V68 A7,7 0 0 1 73,75 H35 A7,7 0 0 1 28,68 V40 A7,7 0 0 1 35,33 Z" />
+    <!-- Crisp white wallet card border -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:strokeLineJoin="round"
+        android:pathData="M35,33 H73 A7,7 0 0 1 80,40 V68 A7,7 0 0 1 73,75 H35 A7,7 0 0 1 28,68 V40 A7,7 0 0 1 35,33 Z" />
+    <!-- Rupee symbol (₹) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M45,43 H63 M45,49.5 H63 M51,43 C58,43 58,55.5 46,55.5 L59,67" />
+</vector>
