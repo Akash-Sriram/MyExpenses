@@ -219,7 +219,7 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
             val resolvedParty = transaction.party?.let { party ->
                 val rootId = party.id?.let { id ->
                     repository.getRootPartyId(id) ?: id
-                } ?: repository.requireRootParty(party.name)
+                } ?: repository.requireRootParty(party.name, party.iban)
 
                 if (rootId != null) {
                     val finalPartyId = if (!party.iban.isNullOrBlank()) {
@@ -721,15 +721,15 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
                 }
             }
 
-            // 5. Fallback: find or create root party with cleanName if available
+            // 5. Fallback: find or create root party with cleanName and cleanUpi if available
             if (cleanName.isNotBlank()) {
-                repository.requireRootParty(cleanName)
+                repository.requireRootParty(cleanName, cleanUpi)
             } else {
                 null
             }
         } catch (e: Exception) {
             Timber.e(e, "Error resolving payee id for %s", name)
-            if (cleanName.isNotBlank()) repository.requireRootParty(cleanName) else null
+            if (cleanName.isNotBlank()) repository.requireRootParty(cleanName, cleanUpi) else null
         }
     }
 

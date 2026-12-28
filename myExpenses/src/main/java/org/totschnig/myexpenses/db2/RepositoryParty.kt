@@ -93,20 +93,48 @@ fun ContentResolver.findParty(party: String, iban: String? = null): Long? {
     return null
 }
 
-fun ContentResolver.requireRootParty(name: String): Long? {
+fun ContentResolver.requireRootParty(name: String, iban: String? = null): Long? {
     val rawTrimmed = name.replace(Regex("""[\r\n]+"""), " ").replace(Regex("""\s+"""), " ").trim()
     if (rawTrimmed.isEmpty()) return null
     val clean = org.totschnig.myexpenses.util.upi.UpiReceiptParser.cleanPayee(rawTrimmed).ifBlank { rawTrimmed }
+    val cleanIban = iban?.trim()?.takeIf { it.isNotEmpty() }
+
+    // 0. If UPI ID / IBAN is provided, exact IBAN match takes priority
+    if (cleanIban != null) {
+        val ibanMatchId = query(
+            PAYEES_URI,
+            arrayOf(KEY_ROWID, KEY_PARENTID),
+            "$KEY_IBAN = ? COLLATE NOCASE",
+            arrayOf(cleanIban),
+            null
+        )?.use {
+            if (it.moveToFirst()) {
+                val parentCol = it.getColumnIndex(KEY_PARENTID)
+                if (parentCol != -1 && !it.isNull(parentCol)) it.getLong(parentCol) else it.getLong(0)
+            } else null
+        }
+        if (ibanMatchId != null) return ibanMatchId
+    }
 
     // 1. Look for root party (parent_id IS NULL) with clean name or raw name (case-insensitive)
     for (candidate in listOf(clean, rawTrimmed).distinct()) {
         val rootId = query(
             PAYEES_URI,
-            arrayOf(KEY_ROWID),
+            arrayOf(KEY_ROWID, KEY_IBAN),
             "$KEY_PAYEE_NAME = ? COLLATE NOCASE AND $KEY_PARENTID IS NULL",
             arrayOf(candidate),
             null
-        )?.use { if (it.moveToFirst()) it.getLong(0) else null }
+        )?.use {
+            var matched: Long? = null
+            while (it.moveToNext()) {
+                val existingIban = if (it.isNull(1)) null else it.getString(1)?.trim()?.takeIf { s -> s.isNotEmpty() }
+                if (cleanIban == null || existingIban == null || existingIban.equals(cleanIban, ignoreCase = true)) {
+                    matched = it.getLong(0)
+                    break
+                }
+            }
+            matched
+        }
 
         if (rootId != null) return rootId
 
@@ -114,34 +142,57 @@ fun ContentResolver.requireRootParty(name: String): Long? {
         val noSpaces = candidate.replace(" ", "")
         val noSpaceId = query(
             PAYEES_URI,
-            arrayOf(KEY_ROWID),
+            arrayOf(KEY_ROWID, KEY_IBAN),
             "REPLACE($KEY_PAYEE_NAME, ' ', '') = ? COLLATE NOCASE AND $KEY_PARENTID IS NULL",
             arrayOf(noSpaces),
             null
-        )?.use { if (it.moveToFirst()) it.getLong(0) else null }
+        )?.use {
+            var matched: Long? = null
+            while (it.moveToNext()) {
+                val existingIban = if (it.isNull(1)) null else it.getString(1)?.trim()?.takeIf { s -> s.isNotEmpty() }
+                if (cleanIban == null || existingIban == null || existingIban.equals(cleanIban, ignoreCase = true)) {
+                    matched = it.getLong(0)
+                    break
+                }
+            }
+            matched
+        }
 
         if (noSpaceId != null) return noSpaceId
     }
 
-    // 2. Prefix / containment match against existing root parties (e.g. "Zepto" matches "ZEPTO MARKETPLACE PRIVATE LIMITED")
+    // 2. Prefix match only for long/multi-word truncated merchant names (e.g. "TAMILNADU MUTTON" -> "TAMILNADU MUTTON AND CHICKEN")
+    // Never let a short existing name (e.g. "Babu" or "Divya") swallow a fuller name (e.g. "Babu Enterprises" or "Divya M")
     val prefix = clean.replace(Regex("""(?i)\s+(?:and|&)\s*$"""), "").trim()
-    if (prefix.length >= 3) {
+    if (prefix.length >= 8 && prefix.contains(" ")) {
         val prefixId = query(
             PAYEES_URI,
-            arrayOf(KEY_ROWID),
-            "($KEY_PAYEE_NAME LIKE ? OR ? LIKE $KEY_PAYEE_NAME || '%') AND $KEY_PARENTID IS NULL",
-            arrayOf("$prefix%", rawTrimmed),
+            arrayOf(KEY_ROWID, KEY_IBAN),
+            "$KEY_PAYEE_NAME LIKE ? COLLATE NOCASE AND $KEY_PARENTID IS NULL",
+            arrayOf("$prefix %"),
             "$KEY_ROWID ASC"
-        )?.use { if (it.moveToFirst()) it.getLong(0) else null }
+        )?.use {
+            var matched: Long? = null
+            while (it.moveToNext()) {
+                val existingIban = if (it.isNull(1)) null else it.getString(1)?.trim()?.takeIf { s -> s.isNotEmpty() }
+                if (cleanIban == null || existingIban == null || existingIban.equals(cleanIban, ignoreCase = true)) {
+                    matched = it.getLong(0)
+                    break
+                }
+            }
+            matched
+        }
         if (prefixId != null) return prefixId
     }
 
-    // 3. If no root party, check if any party exists with this name (case-insensitive)
-    val anyId = findParty(clean) ?: findParty(rawTrimmed)
-    if (anyId != null) return anyId
+    // 3. If no root party, check if any party exists with this exact name (case-insensitive)
+    if (cleanIban == null) {
+        val anyId = findParty(clean) ?: findParty(rawTrimmed)
+        if (anyId != null) return anyId
+    }
 
     // 4. Create a new root party using the CLEAN name
-    return Party.create(name = clean)?.let { createParty(it) }?.id
+    return Party.create(name = clean, iban = cleanIban)?.let { createParty(it) }?.id
 }
 
 fun ContentResolver.requireBranchParty(rootId: Long, name: String, iban: String?): Long {
@@ -223,8 +274,8 @@ fun ContentResolver.getRootPartyId(partyId: Long): Long? = query(
     } else partyId
 }
 
-fun Repository.requireRootParty(name: String): Long? =
-    contentResolver.requireRootParty(name)
+fun Repository.requireRootParty(name: String, iban: String? = null): Long? =
+    contentResolver.requireRootParty(name, iban)
 
 fun Repository.requireBranchParty(rootId: Long, name: String, iban: String?): Long =
     contentResolver.requireBranchParty(rootId, name, iban)
