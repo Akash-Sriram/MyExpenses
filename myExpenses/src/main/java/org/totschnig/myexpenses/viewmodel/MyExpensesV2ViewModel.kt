@@ -1105,17 +1105,41 @@ open class MyExpensesV2ViewModel(
     fun saveTransaction(data: TransactionEditData) {
         viewModelScope.launch(coroutineDispatcher) {
             val resolvedParty = data.party?.let { party ->
+                val trimmedName = party.name.trim()
+                val hadExplicitId = party.id != null && party.id != 0L
                 val rootId = party.id?.takeIf { it != 0L }?.let { id ->
                     repository.getRootPartyId(id) ?: id
-                } ?: repository.requireRootParty(party.name)
+                } ?: repository.requireRootParty(trimmedName, party.iban)
 
                 if (rootId != null) {
                     val finalPartyId = if (!party.iban.isNullOrBlank()) {
-                        repository.requireBranchParty(rootId, party.name, party.iban)
+                        repository.requireBranchParty(rootId, trimmedName, party.iban)
                     } else {
                         rootId
                     }
-                    val finalName = getPayeeName(finalPartyId) ?: party.name
+                    val dbName = getPayeeName(finalPartyId)
+                    val shouldUpdateName = trimmedName.isNotEmpty() && (
+                        dbName.isNullOrBlank() ||
+                        (!hadExplicitId && !dbName.equals(trimmedName, ignoreCase = true)) ||
+                        (trimmedName.length > dbName.length && trimmedName.startsWith(dbName, ignoreCase = true))
+                    )
+                    val finalName = if (shouldUpdateName) {
+                        val updated = runCatching {
+                            val values = android.content.ContentValues().apply {
+                                put(KEY_PAYEE_NAME, trimmedName)
+                                put(org.totschnig.myexpenses.provider.KEY_PAYEE_NAME_NORMALIZED, org.totschnig.myexpenses.util.Utils.normalize(trimmedName))
+                            }
+                            contentResolver.update(
+                                android.content.ContentUris.withAppendedId(TransactionProvider.PAYEES_URI, finalPartyId),
+                                values,
+                                null,
+                                null
+                            ) > 0
+                        }.getOrDefault(false)
+                        if (updated) trimmedName else (dbName ?: trimmedName)
+                    } else {
+                        dbName ?: trimmedName
+                    }
                     DisplayParty(finalPartyId, finalName, party.shortName, party.iban)
                 } else {
                     party
