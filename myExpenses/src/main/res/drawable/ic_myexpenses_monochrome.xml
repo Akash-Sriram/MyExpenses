@@ -4,17 +4,27 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Monochrome wallet outline + cash/card + ₹ + coins -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="3.4"
+        android:strokeWidth="2.8"
         android:strokeLineJoin="round"
-        android:pathData="M35,33 H73 A7,7 0 0 1 80,40 V68 A7,7 0 0 1 73,75 H35 A7,7 0 0 1 28,68 V40 A7,7 0 0 1 35,33 Z" />
+        android:pathData="M27,44 C27,44 29,46 33,46 H71 A5,5 0 0 1 76,51 V69 A6,6 0 0 1 70,75 H33 A6,6 0 0 1 27,69 V44 Z" />
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="3.4"
+        android:strokeWidth="2.2"
+        android:strokeLineJoin="round"
+        android:pathData="M33,45 L30,33 L49,28 L53,45 M51,45 L55,30 L72,34 L69,46" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.0"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M45,43 H63 M45,49.5 H63 M51,43 C58,43 58,55.5 46,55.5 L59,67" />
+        android:pathData="M45,52 H58 M45,56.8 H58 M49.5,52 C54.5,52 54.5,61 45.5,61 L55,69.5" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M59,73 A5.2,5.2 0 1 0 69.4,73 A5.2,5.2 0 1 0 59,73 Z" />
 </vector>
