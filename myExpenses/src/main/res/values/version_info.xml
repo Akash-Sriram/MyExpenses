@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="versions">
+        <item>909;1.0.23;Updated Settings About logo and mipmap-anydpi to the new 3D wallet vector icon, and unlocked dynamic git-tag versioning</item>
         <item>908;1.0.22;Enforced single-line ellipsized text across all Compose buttons app-wide, fixed short payee names (e.g. Babu, Divya) swallowing fuller names on scan and manual edit, updated Settings About logo and mipmap-anydpi to the new 3D wallet vector icon, and unlocked dynamic git-tag versioning</item>
         <item>907;1.0.21;Added green-dominant 3D open-wallet vector app icon with Cash, Card, Rupee, and Coins (and distinct Debug background), fixed edited payee name overwrite, prioritized UPI ID matching, normalized OCR paytmqr typos, and disabled update checks in Debug</item>
         <item>906;1.0.20;Added By Payee grouping and spend-share breakdown in Budgets and Distribution Insights with expandable dated transactions</item>
