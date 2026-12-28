@@ -48,10 +48,10 @@ class AppUpdateDialogFragment : BaseDialogFragment() {
 
         _binding = DialogAppUpdateBinding.inflate(LayoutInflater.from(requireContext()))
 
-        binding.updateVersionTitle.text = if (releaseName.isNotBlank() && releaseName != tagName) {
-            "$releaseName ($tagName)"
-        } else {
-            "Version $tagName"
+        binding.updateVersionTitle.text = when {
+            releaseName.isNotBlank() && releaseName.contains(tagName, ignoreCase = true) -> releaseName
+            releaseName.isNotBlank() && releaseName != tagName -> "$releaseName ($tagName)"
+            else -> "Version $tagName"
         }
 
         binding.updateChangelogText.text = formatChangelog(body)

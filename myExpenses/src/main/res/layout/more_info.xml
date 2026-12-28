@@ -36,7 +36,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="@string/check_for_updates" />
+            android:text="@string/check_for_updates"
+            android:maxLines="1"
+            android:ellipsize="end" />
         <!-- Licence -->
         <TextView
             style="@style/headingStyle.WithMargin.Caps"

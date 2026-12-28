@@ -34,12 +34,16 @@
             <Button
                 android:id="@+id/expense"
                 style="@style/Widget.Material3.Button.OutlinedButton.Dense"
-                android:text="@string/expense" />
+                android:text="@string/expense"
+                android:maxLines="1"
+                android:ellipsize="end" />
 
             <Button
                 android:id="@+id/income"
                 style="@style/Widget.Material3.Button.OutlinedButton.Dense"
-                android:text="@string/income" />
+                android:text="@string/income"
+                android:maxLines="1"
+                android:ellipsize="end" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
         <TableLayout

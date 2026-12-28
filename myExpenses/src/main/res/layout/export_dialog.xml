@@ -104,13 +104,17 @@
                             android:id="@+id/csv"
                             style="@style/Widget.Material3.Button.OutlinedButton.Dense"
                             android:text="CSV"
-                            tools:ignore="HardcodedText" />
+                            tools:ignore="HardcodedText"
+                            android:maxLines="1"
+                            android:ellipsize="end" />
 
                         <Button
                             android:id="@+id/json"
                             style="@style/Widget.Material3.Button.OutlinedButton.Dense"
                             android:text="JSON"
-                            tools:ignore="HardcodedText" />
+                            tools:ignore="HardcodedText"
+                            android:maxLines="1"
+                            android:ellipsize="end" />
                     </com.google.android.material.button.MaterialButtonToggleGroup>
                 </HorizontalScrollView>
 
@@ -142,19 +146,25 @@
                             android:id="@+id/delimiter_comma"
                             style="@style/Widget.Material3.Button.OutlinedButton.Dense"
                             android:text=","
-                            tools:ignore="HardcodedText" />
+                            tools:ignore="HardcodedText"
+                            android:maxLines="1"
+                            android:ellipsize="end" />
 
                         <Button
                             android:id="@+id/delimiter_semicolon"
                             style="@style/Widget.Material3.Button.OutlinedButton.Dense"
                             android:text=";"
-                            tools:ignore="HardcodedText" />
+                            tools:ignore="HardcodedText"
+                            android:maxLines="1"
+                            android:ellipsize="end" />
 
                         <Button
                             android:id="@+id/delimiter_tab"
                             style="@style/Widget.Material3.Button.OutlinedButton.Dense"
                             android:text="@string/delimiter_tab"
-                            tools:ignore="HardcodedText" />
+                            tools:ignore="HardcodedText"
+                            android:maxLines="1"
+                            android:ellipsize="end" />
                     </com.google.android.material.button.MaterialButtonToggleGroup>
                 </HorizontalScrollView>
             </TableRow>
@@ -248,13 +258,17 @@
                         android:id="@+id/dot"
                         style="@style/Widget.Material3.Button.OutlinedButton.Dense"
                         android:text="."
-                        tools:ignore="HardcodedText" />
+                        tools:ignore="HardcodedText"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
 
                     <Button
                         android:id="@+id/comma"
                         style="@style/Widget.Material3.Button.OutlinedButton.Dense"
                         android:text=","
-                        tools:ignore="HardcodedText" />
+                        tools:ignore="HardcodedText"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
             </TableRow>
 
@@ -279,20 +293,26 @@
                             android:id="@+id/utf8"
                             style="@style/Widget.Material3.Button.OutlinedButton.Dense"
                             android:text="UTF-8"
-                            tools:ignore="HardcodedText" />
+                            tools:ignore="HardcodedText"
+                            android:maxLines="1"
+                            android:ellipsize="end" />
 
                         <Button
                             android:id="@+id/utf8_bom"
                             style="@style/Widget.Material3.Button.OutlinedButton.Dense"
                             android:text="UTF-8 (BOM, Windows, Excel)"
                             android:visibility="gone"
-                            tools:ignore="HardcodedText" />
+                            tools:ignore="HardcodedText"
+                            android:maxLines="1"
+                            android:ellipsize="end" />
 
                         <Button
                             android:id="@+id/iso88591"
                             style="@style/Widget.Material3.Button.OutlinedButton.Dense"
                             android:text="ISO-8859-1"
-                            tools:ignore="HardcodedText" />
+                            tools:ignore="HardcodedText"
+                            android:maxLines="1"
+                            android:ellipsize="end" />
 
                     </com.google.android.material.button.MaterialButtonToggleGroup>
                 </HorizontalScrollView>
@@ -328,14 +348,18 @@
                 style="@style/Widget.Material3.Button.OutlinedButton.ToggleGroupVertical"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/export_handle_deleted_create_helper" />
+                android:text="@string/export_handle_deleted_create_helper"
+                android:maxLines="1"
+                android:ellipsize="end" />
 
             <Button
                 android:id="@+id/update_balance"
                 style="@style/Widget.Material3.Button.OutlinedButton.ToggleGroupVertical"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/export_handle_deleted_update_balance" />
+                android:text="@string/export_handle_deleted_update_balance"
+                android:maxLines="1"
+                android:ellipsize="end" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
         <CheckBox
