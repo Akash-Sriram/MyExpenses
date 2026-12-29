@@ -1,0 +1,25 @@
+name: Publish Android 12 APK
+
+on:
+  push:
+    branches: [android12]
+    paths: ['.github/workflows/publish-android12.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the tested APK and publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52602070935 -R "$GITHUB_REPOSITORY" -n MyExpenses-debug -D apk
+          gh release create android12-v1.0.25 apk/*.apk \
+            -R "$GITHUB_REPOSITORY" \
+            --target 34128cc403c91421cea3e339ed543a5ba1c44f81 \
+            --title "MyExpenses 1.0.25 for Android 12" \
+            --notes "Debug build with Android 12 (API 31) support. For 64-bit ARM phones."
