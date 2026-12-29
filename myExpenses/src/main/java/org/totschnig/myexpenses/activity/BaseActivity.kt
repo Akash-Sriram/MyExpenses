@@ -1172,10 +1172,12 @@ abstract class BaseActivity : AppCompatActivity(), MessageDialogFragment.Message
     }
 
     fun requestNotificationPermission(requestCode: Int) {
-        requestPermission(
-            requestCode,
-            PermissionGroup.NOTIFICATION
-        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requestPermission(
+                requestCode,
+                PermissionGroup.NOTIFICATION
+            )
+        }
     }
 
     fun checkNotificationPermissionForAutoBackup() {
@@ -1362,6 +1364,7 @@ abstract class BaseActivity : AppCompatActivity(), MessageDialogFragment.Message
 
     val canUseContentColor: Boolean by lazy {
         when {
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> false
             !prefHandler.getBoolean(PrefKey.CONTENT_BASED_COLORS, true) -> false
             else -> uiConfigIsSafe
         }

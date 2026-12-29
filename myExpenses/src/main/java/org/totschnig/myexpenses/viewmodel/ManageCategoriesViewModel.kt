@@ -1,5 +1,6 @@
 package org.totschnig.myexpenses.viewmodel
 
+import androidx.core.os.BundleCompat
 import android.app.Application
 import android.database.Cursor
 import android.database.sqlite.SQLiteConstraintException
@@ -7,7 +8,6 @@ import android.net.Uri
 import android.os.Parcelable
 import androidx.annotation.StringRes
 import androidx.compose.runtime.mutableStateOf
-import androidx.core.os.BundleCompat
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.asFlow
@@ -400,7 +400,9 @@ class ManageCategoriesViewModel(application: Application, savedStateHandle: Save
                     TransactionProvider.METHOD_SETUP_CATEGORIES,
                     null,
                     null
-                )?.getSerializable(TransactionProvider.KEY_RESULT, Pair::class.java) as? Pair<Int, Int> ?: (0 to 0)
+                )?.let {
+                    BundleCompat.getSerializable(it, TransactionProvider.KEY_RESULT, Pair::class.java)
+                } as? Pair<Int, Int> ?: (0 to 0)
             }
         }
     }

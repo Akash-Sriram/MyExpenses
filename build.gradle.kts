@@ -33,7 +33,7 @@ extra["resConfig"] = listOf("en")
 extra["versionCode"] = resolvedVersionCode
 extra["versionName"] = resolvedVersionName
 extra["compileSdkVersion"] = 37
-extra["minSdkVersion"] = 35
+extra["minSdkVersion"] = 31
 extra["targetSdkVersion"] = 35
 
 allprojects {

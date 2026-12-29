@@ -1,5 +1,6 @@
 package org.totschnig.myexpenses.viewmodel
 
+import androidx.core.os.BundleCompat
 import android.app.Application
 import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
@@ -107,13 +108,14 @@ class PriceCalculationViewModel(application: Application, val savedStateHandle: 
     ): Pair<Int, Int> =
         withContext(coroutineContext()) {
             @Suppress("UNCHECKED_CAST")
-            contentResolver.call(
+            val result = contentResolver.call(
                 TransactionProvider.DUAL_URI,
                 TransactionProvider.METHOD_RECALCULATE_EQUIVALENT_AMOUNTS, null,
                 Bundle(1).apply {
                     putString(KEY_CURRENCY, newHomeCurrency)
                     accountId?.let { putLong(KEY_ACCOUNTID, it) }
                 }
-            )!!.getSerializable(TransactionProvider.KEY_RESULT, Pair::class.java) as Pair<Int, Int>
+            )!!
+            BundleCompat.getSerializable(result, TransactionProvider.KEY_RESULT, Pair::class.java) as Pair<Int, Int>
         }
 }

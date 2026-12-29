@@ -1,5 +1,6 @@
 package org.totschnig.myexpenses.util
 
+import android.os.Build
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -87,6 +88,9 @@ object PermissionHelper {
          * @return true if all of our [androidPermissions] are granted
          */
         fun hasPermission(context: Context): Boolean {
+            if (this == NOTIFICATION && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                return true
+            }
             return androidPermissions.all {
                 ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
             }
