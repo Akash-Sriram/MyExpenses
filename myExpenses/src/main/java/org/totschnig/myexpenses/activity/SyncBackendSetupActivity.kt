@@ -84,7 +84,9 @@ abstract class SyncBackendSetupActivity : RestoreActivity(),
         }
 
     private fun startSetupCheckPrerequisites() {
-        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !NotificationManagerCompat.from(this).areNotificationsEnabled()
+        ) {
             requestNotificationPermission(PermissionHelper.PERMISSIONS_REQUEST_NOTIFICATIONS_SYNC)
         } else {
             startSetupDo()

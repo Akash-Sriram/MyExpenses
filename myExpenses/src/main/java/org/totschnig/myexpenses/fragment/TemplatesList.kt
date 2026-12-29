@@ -14,6 +14,7 @@
  */
 package org.totschnig.myexpenses.fragment
 
+import androidx.core.os.BundleCompat
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ContentUris
@@ -868,8 +869,8 @@ class TemplatesList : SortableListFragment(),
                     longArrayOf(extras.getLong(KEY_TRANSACTIONID))
                 )
 
-                DIALOG_TAG_CONFIRM_RESET -> viewModel.reset(extras.getParcelable(KEY_INSTANCE, PlanInstanceInfo::class.java)!!)
-                DIALOG_TAG_CONFIRM_CANCEL -> viewModel.cancel(extras.getParcelable(KEY_INSTANCE, PlanInstanceInfo::class.java)!!)
+                DIALOG_TAG_CONFIRM_RESET -> viewModel.reset(BundleCompat.getParcelable(extras, KEY_INSTANCE, PlanInstanceInfo::class.java)!!)
+                DIALOG_TAG_CONFIRM_CANCEL -> viewModel.cancel(BundleCompat.getParcelable(extras, KEY_INSTANCE, PlanInstanceInfo::class.java)!!)
             }
         }
         return true

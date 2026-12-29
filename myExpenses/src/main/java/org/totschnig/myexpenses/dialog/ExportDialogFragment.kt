@@ -1,5 +1,6 @@
 package org.totschnig.myexpenses.dialog
 
+import androidx.core.os.BundleCompat
 import android.os.Bundle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -98,7 +99,7 @@ class ExportDialogFragment : ComposeBaseDialogFragment3() {
     @OptIn(ExperimentalLayoutApi::class)
     @Composable
     override fun ColumnScope.MainContent() {
-        val accountInfo = requireArguments().getSerializable(KEY_DATA, AccountInfo::class.java)!!
+        val accountInfo = BundleCompat.getSerializable(requireArguments(), KEY_DATA, AccountInfo::class.java)!!
 
         val now = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.US).format(LocalDateTime.now())
         val defaultFileName = when (accountInfo.id) {
