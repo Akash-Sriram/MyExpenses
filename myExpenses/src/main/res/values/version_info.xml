@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="versions">
+        <item>912;1.0.26;Supported converting between Transfer and Expense/Income when editing existing transactions, and hid screen content on pause when app lock is enabled</item>
         <item>911;1.0.25;Fixed saving OCR-scanned and manually edited fuller payee names (e.g. Babu Enterprises, Divya M) when an existing UPI ID is already stored under a shorter name</item>
         <item>910;1.0.24;Enforced single-line XML buttons across dialogs and forms, deduplicated App Update dialog title, and prevented scanned receipt amounts from leaking into transaction notes</item>
         <item>909;1.0.23;Updated Settings About logo and mipmap-anydpi to the new 3D wallet vector icon, and unlocked dynamic git-tag versioning</item>
