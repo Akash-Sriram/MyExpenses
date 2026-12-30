@@ -207,6 +207,15 @@ fun Repository.createTransaction(repositoryTransaction: RepositoryTransaction): 
 fun Repository.updateTransaction(repositoryTransaction: RepositoryTransaction): Array<ContentProviderResult> {
     val targetAccountId = repositoryTransaction.isDualSplitCandidate()
     val existingSiblingParentId = findSiblingParentId(repositoryTransaction.id)
+    val existingTransferPeerId = contentResolver.query(
+        ContentUris.withAppendedId(TRANSACTIONS_URI, repositoryTransaction.id),
+        arrayOf(KEY_TRANSFER_PEER),
+        null,
+        null,
+        null
+    )?.use {
+        if (it.moveToFirst()) it.getLongOrNull(KEY_TRANSFER_PEER) else null
+    }
 
     return when {
         targetAccountId != null -> {
@@ -239,10 +248,68 @@ fun Repository.updateTransaction(repositoryTransaction: RepositoryTransaction): 
             }), operations)
         }
 
-        repositoryTransaction.isTransfer -> updateTransfer(
+        repositoryTransaction.isTransfer && existingTransferPeerId != null -> updateTransfer(
             repositoryTransaction.data,
             repositoryTransaction.transferPeer!!
         )
+
+        repositoryTransaction.isTransfer && existingTransferPeerId == null -> {
+            // Promotion: was Expense/Income, now Transfer. Update source and insert linked peer.
+            val destination = repositoryTransaction.transferPeer!!
+            val operations = ArrayList<ContentProviderOperation>().apply {
+                add(
+                    ContentProviderOperation.newUpdate(
+                        ContentUris.withAppendedId(TRANSACTIONS_URI, repositoryTransaction.id)
+                    )
+                        .withValues(repositoryTransaction.data.asContentValues(false))
+                        .build()
+                )
+                add(
+                    ContentProviderOperation.newInsert(TRANSACTIONS_URI)
+                        .withValues(
+                            destination.asContentValues().apply {
+                                put(KEY_TRANSFER_PEER, repositoryTransaction.id)
+                            }
+                        )
+                        .build()
+                )
+            }
+            contentResolver.applyBatch(AUTHORITY, operations)
+        }
+
+        !repositoryTransaction.isTransfer && existingTransferPeerId != null -> {
+            // Demotion: was Transfer, now Expense/Income/Split. Unlink & delete old peer first.
+            val sourceUri = ContentUris.withAppendedId(TRANSACTIONS_URI, repositoryTransaction.id)
+            val peerUri = ContentUris.withAppendedId(TRANSACTIONS_URI, existingTransferPeerId)
+            val operations = ArrayList<ContentProviderOperation>().apply {
+                add(
+                    ContentProviderOperation.newUpdate(sourceUri)
+                        .withValue(KEY_TRANSFER_PEER, null)
+                        .withValue(KEY_TRANSFER_ACCOUNT, null)
+                        .build()
+                )
+                add(
+                    ContentProviderOperation.newUpdate(peerUri)
+                        .withValue(KEY_TRANSFER_PEER, null)
+                        .withValue(KEY_TRANSFER_ACCOUNT, null)
+                        .build()
+                )
+                add(ContentProviderOperation.newDelete(peerUri).build())
+                if (!repositoryTransaction.isSplit) {
+                    add(
+                        ContentProviderOperation.newUpdate(sourceUri)
+                            .withValues(repositoryTransaction.data.asContentValues(false))
+                            .build()
+                    )
+                }
+            }
+            val result = contentResolver.applyBatch(AUTHORITY, operations)
+            if (repositoryTransaction.isSplit) {
+                updateSplitTransaction(repositoryTransaction)
+            } else {
+                result
+            }
+        }
 
         repositoryTransaction.isSplit -> updateSplitTransaction(repositoryTransaction)
 

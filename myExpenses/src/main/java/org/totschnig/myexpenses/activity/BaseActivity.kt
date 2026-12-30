@@ -606,13 +606,17 @@ abstract class BaseActivity : AppCompatActivity(), MessageDialogFragment.Message
             recreate()
         } else {
             confirmCredentialResult?.also {
-                if (!it) {
+                if (it) {
+                    showWindow()
+                } else {
                     moveTaskToBack(true)
                 }
                 confirmCredentialResult = null
             } ?: run {
                 if (requireApplication().shouldLock(this)) {
                     confirmCredentials()
+                } else if (!requireApplication().isLocked) {
+                    showWindow()
                 }
             }
         }
@@ -734,6 +738,9 @@ abstract class BaseActivity : AppCompatActivity(), MessageDialogFragment.Message
     override fun onPause() {
         super.onPause()
         val app = requireApplication()
+        if (prefHandler.isProtected) {
+            hideWindow()
+        }
         if (app.isLocked && pwDialog != null) {
             pwDialog!!.dismiss()
         } else {

@@ -342,7 +342,7 @@ class TransactionEditViewModel(application: Application, savedStateHandle: Saved
                 val newAttachmentUris =
                     (attachmentUris.value - originalUris.toSet()).map(::prepareUriForSave)
                 repository.addAttachments(result.id, newAttachmentUris)
-                result.transferPeer?.let {
+                result.transferPeer?.takeIf { it > 0L }?.let {
                     repository.addAttachments(it, newAttachmentUris)
                 }
                 repositoryCommitment.refresh()
