@@ -5,6 +5,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,13 +29,10 @@ import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Loupe
-import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -640,6 +638,8 @@ fun HeaderRenderer(
     updateShowSumDetails: (Boolean) -> Unit = {},
 ) {
 
+    val canOpenDistribution = onHeaderEvent != null && account.grouping != Grouping.NONE
+
     Surface(
         modifier = Modifier
             .headerSemantics(headerId)
@@ -648,8 +648,18 @@ fun HeaderRenderer(
                     onHeaderSize(layoutCoordinates.size.height)
                 }
             }
-            .conditional(toggle != null) {
-                clickable { toggle?.invoke() }
+            .conditional(toggle != null || canOpenDistribution) {
+                combinedClickable(
+                    onClick = { toggle?.invoke() },
+                    onLongClick = if (canOpenDistribution) {
+                        {
+                            onHeaderEvent?.invoke(
+                                HeaderEvent.Distribution,
+                                headerRow
+                            )
+                        }
+                    } else null
+                )
             },
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 2.dp, // Adds a subtle primary-themed tint
@@ -665,6 +675,14 @@ fun HeaderRenderer(
                     dateInfo,
                     headerRow.weekStart
                 )
+                toggle?.let {
+                    ExpansionHandle(
+                        modifier = Modifier.align(Alignment.TopEnd),
+                        contentDescription = displayTitle,
+                        isExpanded = isExpanded,
+                        toggle = it
+                    )
+                }
                 if (!hideBalances && budget?.second != null && budget.second != 0L) {
                     val progress = (-headerRow.expenseSum.amountMinor * 100F / budget.second)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -699,37 +717,6 @@ fun HeaderRenderer(
                         alignStart = false,
                         hideBalances = hideBalances
                     )
-                }
-                if (toggle != null || (onHeaderEvent != null && account.grouping != Grouping.NONE)) {
-                    Row(
-                        modifier = Modifier.align(Alignment.TopEnd),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (onHeaderEvent != null && account.grouping != Grouping.NONE) {
-                            IconButton(
-                                onClick = {
-                                    onHeaderEvent(
-                                        HeaderEvent.Distribution,
-                                        headerRow
-                                    )
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PieChart,
-                                    contentDescription = stringResource(R.string.menu_distribution),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                        toggle?.let {
-                            ExpansionHandle(
-                                contentDescription = displayTitle,
-                                isExpanded = isExpanded,
-                                toggle = it
-                            )
-                        }
-                    }
                 }
             }
             HorizontalDivider(
