@@ -64,7 +64,8 @@ class DistributionViewModel(application: Application, savedStateHandle: SavedSta
     fun initWithAccount(
         extras: Bundle,
         defaultGrouping: Grouping,
-        whereFilter: Criterion?
+        whereFilter: Criterion?,
+        initialGroupingInfo: org.totschnig.myexpenses.util.GroupingInfo? = null,
     ) {
         viewModelScope.launch(coroutineContext()) {
             account(extras).collect {
@@ -74,10 +75,14 @@ class DistributionViewModel(application: Application, savedStateHandle: SavedSta
         viewModelScope.launch {
             val account = accountInfo.filterNotNull().first()
             if (groupingInfo == null) {
-                val prefGrouping = dataStore.data.map {
-                    enumValueOrDefault(it[getGroupingPrefKey(account)], defaultGrouping)
-                }.first()
-                setGrouping(prefGrouping)
+                if (initialGroupingInfo != null) {
+                    groupingInfo = initialGroupingInfo
+                } else {
+                    val prefGrouping = dataStore.data.map {
+                        enumValueOrDefault(it[getGroupingPrefKey(account)], defaultGrouping)
+                    }.first()
+                    setGrouping(prefGrouping)
+                }
             }
         }
         _whereFilter.update { whereFilter }

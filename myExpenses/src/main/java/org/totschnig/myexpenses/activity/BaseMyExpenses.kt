@@ -883,7 +883,16 @@ abstract class BaseMyExpenses<T : MyExpensesViewModel> : LaunchActivity(),
         when (feature) {
             ContribFeature.DISTRIBUTION -> {
                 recordUsage(feature)
-                startActivity(Intent(this, InsightsActivity::class.java))
+                currentAccount?.let {
+                    startActivity(Intent(this, DistributionActivity::class.java).apply {
+                        forwardCurrentConfiguration(it)
+                        (tag as? org.totschnig.myexpenses.util.GroupingInfo)?.let { info ->
+                            putExtra(KEY_GROUPING, info.grouping)
+                            putExtra(KEY_YEAR, info.year)
+                            putExtra(KEY_SECOND_GROUP, info.second)
+                        }
+                    })
+                }
             }
 
             ContribFeature.HISTORY -> {
