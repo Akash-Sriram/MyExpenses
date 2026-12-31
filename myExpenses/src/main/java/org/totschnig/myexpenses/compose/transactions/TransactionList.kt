@@ -5,6 +5,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -637,7 +638,7 @@ fun HeaderRenderer(
     updateShowSumDetails: (Boolean) -> Unit = {},
 ) {
 
-    val showMenu = remember { mutableStateOf(false) }
+    val canOpenDistribution = onHeaderEvent != null && account.grouping != Grouping.NONE
 
     Surface(
         modifier = Modifier
@@ -647,8 +648,18 @@ fun HeaderRenderer(
                     onHeaderSize(layoutCoordinates.size.height)
                 }
             }
-            .conditional(onHeaderEvent != null && account.grouping != Grouping.NONE) {
-                clickable { showMenu.value = true }
+            .conditional(toggle != null || canOpenDistribution) {
+                combinedClickable(
+                    onClick = { toggle?.invoke() },
+                    onLongClick = if (canOpenDistribution) {
+                        {
+                            onHeaderEvent?.invoke(
+                                HeaderEvent.Distribution,
+                                headerRow
+                            )
+                        }
+                    } else null
+                )
             },
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 2.dp, // Adds a subtle primary-themed tint
@@ -669,7 +680,7 @@ fun HeaderRenderer(
                         modifier = Modifier.align(Alignment.TopEnd),
                         contentDescription = displayTitle,
                         isExpanded = isExpanded,
-                        toggle = toggle
+                        toggle = it
                     )
                 }
                 if (!hideBalances && budget?.second != null && budget.second != 0L) {
@@ -705,26 +716,6 @@ fun HeaderRenderer(
                         updateShowSumDetails,
                         alignStart = false,
                         hideBalances = hideBalances
-                    )
-                }
-                onHeaderEvent?.let {
-                    HierarchicalMenu(
-                        expanded = showMenu,
-                        menu = buildList {
-                            add(
-                                MenuEntry(
-                                    label = R.string.menu_distribution,
-                                    command = "distribution",
-                                    icon = Icons.Default.Search,
-                                    action = {
-                                        onHeaderEvent(
-                                            HeaderEvent.Distribution,
-                                            headerRow
-                                        )
-                                    }
-                                )
-                            )
-                        }
                     )
                 }
             }

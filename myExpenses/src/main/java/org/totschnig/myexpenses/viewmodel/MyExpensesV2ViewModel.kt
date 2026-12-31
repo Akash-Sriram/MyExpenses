@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
@@ -1727,6 +1728,16 @@ open class MyExpensesV2ViewModel(
                     // Expenses have negative minor amount in MyExpenses data model, income is positive
                     val amount = Money(currency, if (receipt.isExpense) -amountMinor else amountMinor)
 
+                    val transferTargetAccount = if (receipt.isTransfer && !receipt.targetAccountHint.isNullOrBlank()) {
+                        val hint = receipt.targetAccountHint.trim()
+                        val ccDetailMatch = repositoryCreditCard.getAllCreditCardDetails().first().find {
+                            it.cardLast4?.equals(hint, ignoreCase = true) == true
+                        }
+                        allAccounts.find { it.id == ccDetailMatch?.accountId && it.id != targetAccount?.id }
+                            ?: allAccounts.find { it.label.contains(hint, ignoreCase = true) && it.id != targetAccount?.id }
+                    } else null
+                    val isMatchedTransfer = receipt.isTransfer && transferTargetAccount != null
+
                     val date = receipt.dateTime ?: java.time.LocalDateTime.now()
                     val valueDate = date.toLocalDate()
 
@@ -1736,17 +1747,22 @@ open class MyExpensesV2ViewModel(
                         accountId = targetAccount?.id ?: 0L,
                         date = date,
                         valueDate = valueDate,
-                        type = if (receipt.isExpense) FLAG_EXPENSE else FLAG_INCOME,
-                        party = party,
-                        categoryId = autoFillCategory?.catId,
-                        categoryPath = autoFillCategory?.path,
-                        categoryIcon = autoFillCategory?.icon,
+                        type = if (isMatchedTransfer) FLAG_NEUTRAL else if (receipt.isExpense) FLAG_EXPENSE else FLAG_INCOME,
+                        party = if (isMatchedTransfer) null else party,
+                        categoryId = if (isMatchedTransfer) null else autoFillCategory?.catId,
+                        categoryPath = if (isMatchedTransfer) null else autoFillCategory?.path,
+                        categoryIcon = if (isMatchedTransfer) null else autoFillCategory?.icon,
                         methodId = methodId,
                         methodLabel = methodLabel,
                         comment = receipt.comment,
                         referenceNumber = receipt.referenceNumber,
                         pictureUri = uri,
-                        attachments = listOf(uri)
+                        attachments = listOf(uri),
+                        transferEditData = if (isMatchedTransfer) {
+                            org.totschnig.myexpenses.viewmodel.data.TransferEditData(
+                                transferAccountId = transferTargetAccount!!.id
+                            )
+                        } else null
                     )
 
                     withContext(Dispatchers.Main) {

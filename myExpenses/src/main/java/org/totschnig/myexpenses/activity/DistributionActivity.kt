@@ -177,10 +177,19 @@ class DistributionActivity : DistributionBaseActivity<DistributionViewModel>(),
 
         val whereFilter = IntentCompat.getParcelableExtra(intent, KEY_FILTER, Criterion::class.java)
         if (savedInstanceState == null) {
+            val defaultGrouping = IntentCompat.getSerializableExtra(intent, KEY_GROUPING, Grouping::class.java) ?: Grouping.NONE
+            val initialGroupingInfo = if (defaultGrouping != Grouping.NONE && intent.hasExtra(org.totschnig.myexpenses.provider.KEY_YEAR)) {
+                org.totschnig.myexpenses.util.GroupingInfo(
+                    grouping = defaultGrouping,
+                    year = intent.getIntExtra(org.totschnig.myexpenses.provider.KEY_YEAR, 0),
+                    second = intent.getIntExtra(org.totschnig.myexpenses.provider.KEY_SECOND_GROUP, 0)
+                )
+            } else null
             viewModel.initWithAccount(
                 intent.extras!!,
-                IntentCompat.getSerializableExtra(intent, KEY_GROUPING, Grouping::class.java) ?: Grouping.NONE,
-                whereFilter
+                defaultGrouping,
+                whereFilter,
+                initialGroupingInfo
             )
         }
 

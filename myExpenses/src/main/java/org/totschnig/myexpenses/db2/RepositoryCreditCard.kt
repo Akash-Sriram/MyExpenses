@@ -259,6 +259,9 @@ class RepositoryCreditCard @Inject constructor(
             if (attachmentUri != null) {
                 runCatching {
                     repository.addAttachments(transferResult.id, listOf(attachmentUri))
+                    transferResult.transferPeer?.id?.let { peerId ->
+                        repository.addAttachments(peerId, listOf(attachmentUri))
+                    }
                 }
             }
 
