@@ -1729,7 +1729,7 @@ open class MyExpensesV2ViewModel(
 
                     val transferTargetAccount = if (receipt.isTransfer && !receipt.targetAccountHint.isNullOrBlank()) {
                         val hint = receipt.targetAccountHint.trim()
-                        val ccDetailMatch = repositoryCreditCard.getAllCreditCardDetails().find {
+                        val ccDetailMatch = repositoryCreditCard.getAllCreditCardDetails().first().find {
                             it.cardLast4?.equals(hint, ignoreCase = true) == true
                         }
                         allAccounts.find { it.id == ccDetailMatch?.accountId && it.id != targetAccount?.id }
