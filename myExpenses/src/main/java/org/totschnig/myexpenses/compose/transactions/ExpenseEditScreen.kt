@@ -2043,7 +2043,7 @@ fun ExpenseEditScreen(
                     val showUpiRow = !isCreditCardAccount &&
                         selectedType != TransactionTypeOption.TRANSFER &&
                         (isUpiMethod || upiId.isNotBlank())
-                    val showReferenceRow = selectedType != TransactionTypeOption.TRANSFER &&
+                    val showReferenceRow =
                         (referenceNumber.isNotBlank() || showManualReference || (!isCreditCardAccount && isElectronicOrNumberedMethod))
 
                     val upiBadgeTint = if (isDarkTheme) Color(0xFF4DB6AC) else Color(0xFF00796B)
@@ -2324,8 +2324,8 @@ fun ExpenseEditScreen(
                                 }
                             }
 
-                            // Optional on-demand Reference Number trigger for Cash / None
-                            if (selectedType != TransactionTypeOption.TRANSFER && !showReferenceRow) {
+                            // Optional on-demand Reference Number trigger for Cash / None / Transfer
+                            if (!showReferenceRow) {
                                 FilterChip(
                                     selected = false,
                                     onClick = { showManualReference = true },

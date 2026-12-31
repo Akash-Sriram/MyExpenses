@@ -27,26 +27,35 @@ object IMobileReceiptRule : ReceiptParserRule {
         val dateTime = UpiReceiptParser.extractDateTime(lines, fullText)
         val upiId = UpiReceiptParser.extractUpiId(lines, effectiveUserPhones, fullText)
 
-        // 1. Payee: Look for explicit "To <Payee>" line
+        // 1. Check for Credit Card bill payment (16-digit card number e.g. "4315 8137 1115 5000" or "XXXX XXXX XXXX 5007")
+        val cardRegex = Regex("""(?i)\b(?:[0-9]{4}|[xX*]{4})[\s\-]*(?:[0-9]{4}|[xX*]{4})[\s\-]*(?:[0-9]{4}|[xX*]{4})[\s\-]*([0-9]{4})\b""")
+        val cardLast4 = lines.firstNotNullOfOrNull { line ->
+            cardRegex.find(line)?.groupValues?.get(1)
+        }
+        val isCcBillPayment = cardLast4 != null
+
+        // 2. Payee: Look for explicit "To <Payee>" line (skip for self Credit Card bill payment)
         var payee: String? = null
         val toRegex = Regex("""(?i)^\s*to\s*[:\-]?\s*(.+)""")
-        for (line in lines) {
-            val m = toRegex.find(line)
-            if (m != null) {
-                val candidate = UpiReceiptParser.cleanPayee(m.groupValues[1])
-                if (UpiReceiptParser.isValidPayee(candidate) && !candidate.contains("bank", ignoreCase = true)) {
-                    payee = candidate
-                    break
+        if (!isCcBillPayment) {
+            for (line in lines) {
+                val m = toRegex.find(line)
+                if (m != null) {
+                    val candidate = UpiReceiptParser.cleanPayee(m.groupValues[1])
+                    if (UpiReceiptParser.isValidPayee(candidate) && !candidate.contains("bank", ignoreCase = true)) {
+                        payee = candidate
+                        break
+                    }
                 }
             }
-        }
-        if (payee == null) {
-            payee = UpiReceiptParser.extractPayee(lines, upiId, fullText)
+            if (payee == null) {
+                payee = UpiReceiptParser.extractPayee(lines, upiId, fullText)
+            }
         }
 
-        // 2. Reference / URN: iMobile uses "URN: ..." or "Ref No.: ..."
+        // 3. Reference / URN: iMobile uses "URN: ...", "Ref No.: ...", or standalone "FLY8726599" on CC payment receipts
         var utr: String? = null
-        val urnRegex = Regex("""(?i)(?:urn|ref\s*no\.?|reference\s*no\.?|rrn)\s*[:\-#]?\s*([0-9A-Za-z]{10,24})""")
+        val urnRegex = Regex("""(?i)(?:urn|ref\s*no\.?|reference\s*no\.?|rrn)\s*[:\-#]?\s*([0-9A-Za-z]{8,24})""")
         for (line in lines) {
             val m = urnRegex.find(line)
             if (m != null) {
@@ -57,10 +66,16 @@ object IMobileReceiptRule : ReceiptParserRule {
         if (utr == null) {
             utr = UpiReceiptParser.extractUtr(lines, fullText)
         }
+        if (utr == null) {
+            val standaloneRefRegex = Regex("""^[A-Z]{2,6}[0-9]{5,18}$""")
+            utr = lines.asReversed().firstOrNull { line ->
+                standaloneRefRegex.matches(line.trim())
+            }?.trim()
+        }
 
-        // 3. User Note / Comment:
+        // 4. User Note / Comment:
         // iMobile often has a remark pill: "for potluck" or a line between amount and "To <Payee>"
-        var comment: String? = null
+        var comment: String? = if (isCcBillPayment) "Credit Card Bill Payment" else null
         val pillRegex = Regex("""(?i)^\s*for\s+([a-zA-Z0-9\s.,'#\-]{2,50})$""")
         for (line in lines) {
             val m = pillRegex.find(line)
@@ -73,7 +88,7 @@ object IMobileReceiptRule : ReceiptParserRule {
             }
         }
 
-        if (comment == null) {
+        if (comment == null && !isCcBillPayment) {
             // Check line between amount and "To <Payee>"
             val toIdx = lines.indexOfFirst { it.matches(toRegex) }
             if (toIdx > 0) {
@@ -91,11 +106,11 @@ object IMobileReceiptRule : ReceiptParserRule {
                 }
             }
         }
-        if (comment == null) {
+        if (comment == null && !isCcBillPayment) {
             comment = UpiReceiptParser.extractComment(lines, payee, fullText)
         }
 
-        // 4. Debit Account: Default to "ICICI Bank" for iMobile
+        // 5. Debit Account: Default to "ICICI Bank" for iMobile
         val bankHint = "ICICI Bank"
 
         val paymentMethod = UpiReceiptParser.detectPaymentMethod(fullText)
@@ -111,6 +126,8 @@ object IMobileReceiptRule : ReceiptParserRule {
             accountOrBankHint = bankHint,
             paymentMethodHint = paymentMethod,
             isExpense = true,
+            isTransfer = isCcBillPayment,
+            targetAccountHint = cardLast4,
             rawText = fullText
         )
     }

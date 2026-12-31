@@ -186,6 +186,7 @@ object TransactionMapper {
                 transferAccountId = transactionEditData.accountId,
                 categoryId = transactionEditData.categoryId,
                 comment = transactionEditData.comment,
+                referenceNumber = transactionEditData.referenceNumber,
                 transferPeerId = transactionEditData.id,
                 uuid = transactionEditData.uuid,
                 currency = (transferEditData.transferAmount ?: transactionEditData.amount).currencyUnit.code,
