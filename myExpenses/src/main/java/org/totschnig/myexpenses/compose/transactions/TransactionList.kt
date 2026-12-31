@@ -28,10 +28,12 @@ import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Loupe
+import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.RestoreFromTrash
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -637,8 +639,6 @@ fun HeaderRenderer(
     updateShowSumDetails: (Boolean) -> Unit = {},
 ) {
 
-    val showMenu = remember { mutableStateOf(false) }
-
     Surface(
         modifier = Modifier
             .headerSemantics(headerId)
@@ -647,8 +647,8 @@ fun HeaderRenderer(
                     onHeaderSize(layoutCoordinates.size.height)
                 }
             }
-            .conditional(onHeaderEvent != null && account.grouping != Grouping.NONE) {
-                clickable { showMenu.value = true }
+            .conditional(toggle != null) {
+                clickable { toggle?.invoke() }
             },
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 2.dp, // Adds a subtle primary-themed tint
@@ -664,14 +664,6 @@ fun HeaderRenderer(
                     dateInfo,
                     headerRow.weekStart
                 )
-                toggle?.let {
-                    ExpansionHandle(
-                        modifier = Modifier.align(Alignment.TopEnd),
-                        contentDescription = displayTitle,
-                        isExpanded = isExpanded,
-                        toggle = toggle
-                    )
-                }
                 if (!hideBalances && budget?.second != null && budget.second != 0L) {
                     val progress = (-headerRow.expenseSum.amountMinor * 100F / budget.second)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -707,25 +699,36 @@ fun HeaderRenderer(
                         hideBalances = hideBalances
                     )
                 }
-                onHeaderEvent?.let {
-                    HierarchicalMenu(
-                        expanded = showMenu,
-                        menu = buildList {
-                            add(
-                                MenuEntry(
-                                    label = R.string.menu_distribution,
-                                    command = "distribution",
-                                    icon = Icons.Default.Search,
-                                    action = {
-                                        onHeaderEvent(
-                                            HeaderEvent.Distribution,
-                                            headerRow
-                                        )
-                                    }
+                if (toggle != null || (onHeaderEvent != null && account.grouping != Grouping.NONE)) {
+                    Row(
+                        modifier = Modifier.align(Alignment.TopEnd),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (onHeaderEvent != null && account.grouping != Grouping.NONE) {
+                            IconButton(
+                                onClick = {
+                                    onHeaderEvent(
+                                        HeaderEvent.Distribution,
+                                        headerRow
+                                    )
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PieChart,
+                                    contentDescription = stringResource(R.string.menu_distribution),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
                                 )
+                            }
+                        }
+                        toggle?.let {
+                            ExpansionHandle(
+                                contentDescription = displayTitle,
+                                isExpanded = isExpanded,
+                                toggle = it
                             )
                         }
-                    )
+                    }
                 }
             }
             HorizontalDivider(
