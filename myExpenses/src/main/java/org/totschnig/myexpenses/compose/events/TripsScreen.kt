@@ -447,6 +447,16 @@ fun TripStatementView(
             )
         }
     ) { paddingValues ->
+        val (preTrip, byDay) = remember(transactions, trip.startDate) {
+            val pre = transactions.filter { it._date < trip.startDate }
+            val during = transactions.filter { it._date >= trip.startDate }
+            val grouped = during.groupBy {
+                val dt = LocalDateTime.ofInstant(Instant.ofEpochSecond(it._date), ZoneId.systemDefault())
+                dt.format(DateFormatUtils.EEEE_MMM_DD_YYYY)
+            }
+            pre to grouped
+        }
+
         LazyColumn(
             modifier = modifier
                 .fillMaxSize()
@@ -593,9 +603,6 @@ fun TripStatementView(
                     }
                 }
             } else {
-                val preTrip = transactions.filter { it._date < trip.startDate }
-                val tripTransactions = transactions.filter { it._date >= trip.startDate }
-
                 if (preTrip.isNotEmpty()) {
                     item {
                         Text(
@@ -608,13 +615,6 @@ fun TripStatementView(
                     }
                     items(preTrip) { tx ->
                         PassbookRow(transaction = tx, onUnlink = { viewModel.unlinkTransactionFromEvent(tx.id) })
-                    }
-                }
-
-                val byDay = remember(tripTransactions) {
-                    tripTransactions.groupBy {
-                        val dt = LocalDateTime.ofInstant(Instant.ofEpochSecond(it._date), ZoneId.systemDefault())
-                        dt.format(DateFormatUtils.EEEE_MMM_DD_YYYY)
                     }
                 }
 
