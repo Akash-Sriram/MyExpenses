@@ -80,6 +80,33 @@ fun AddEditCommitmentDialog(
     onDismiss: () -> Unit,
     onSave: (RecurringCommitment) -> Unit
 ) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false
+        )
+    ) {
+        AddEditCommitmentContent(
+            initial = initial,
+            accounts = accounts,
+            categories = categories,
+            payees = payees,
+            onDismiss = onDismiss,
+            onSave = onSave
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AddEditCommitmentContent(
+    initial: RecurringCommitment?,
+    accounts: List<AccountMinimal>,
+    categories: List<CategoryDisplay>,
+    payees: List<Party>,
+    onDismiss: () -> Unit,
+    onSave: (RecurringCommitment) -> Unit
+) {
     val isEditing = initial != null
     val key = initial?.id ?: 0L
     var name by rememberSaveable(key) { mutableStateOf(initial?.name ?: "") }
@@ -155,16 +182,10 @@ fun AddEditCommitmentDialog(
         onSave(saved)
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false
-        )
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
@@ -451,7 +472,6 @@ fun AddEditCommitmentDialog(
                     }
                 }
             }
-        }
         }
     }
 

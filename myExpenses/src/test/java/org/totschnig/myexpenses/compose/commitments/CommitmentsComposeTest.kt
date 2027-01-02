@@ -33,7 +33,6 @@ import org.totschnig.myexpenses.viewmodel.data.AccountMinimal
 import java.time.YearMonth
 
 @RunWith(AndroidJUnit4::class)
-@org.robolectric.annotation.Config(qualifiers = "w411dp-h891dp")
 class CommitmentsComposeTest {
 
     @get:Rule
@@ -49,7 +48,7 @@ class CommitmentsComposeTest {
 
         composeRule.setContent {
             MaterialTheme {
-                AddEditCommitmentDialog(
+                AddEditCommitmentContent(
                     initial = null,
                     accounts = listOf(bankAccount),
                     categories = emptyList(),
