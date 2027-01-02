@@ -86,6 +86,7 @@ import org.totschnig.myexpenses.R
 import org.totschnig.myexpenses.activity.getAccountTypeIcon
 import org.totschnig.myexpenses.model.AccountType
 import org.totschnig.myexpenses.model.CurrencyUnit
+import org.totschnig.myexpenses.model.PREDEFINED_NAME_BANK
 import org.totschnig.myexpenses.model.PREDEFINED_NAME_CCARD
 import org.totschnig.myexpenses.model2.Account
 import org.totschnig.myexpenses.viewmodel.data.Currency
