@@ -28,7 +28,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.totschnig.myexpenses.MyApplication
 import org.totschnig.myexpenses.compose.transactions.RenderType
+import org.totschnig.myexpenses.db2.PayeeResolver
 import org.totschnig.myexpenses.db2.Repository
+import org.totschnig.myexpenses.db2.RepositoryBankAccount
 import org.totschnig.myexpenses.db2.RepositoryCreditCard
 import org.totschnig.myexpenses.db2.RepositoryLoan
 import org.totschnig.myexpenses.db2.RepositoryCommitment
@@ -125,6 +127,12 @@ open class ContentResolvingAndroidViewModel(application: Application) :
 
     @Inject
     lateinit var repositoryCreditCard: RepositoryCreditCard
+
+    @Inject
+    lateinit var repositoryBankAccount: RepositoryBankAccount
+
+    @Inject
+    lateinit var payeeResolver: PayeeResolver
 
     @Inject
     lateinit var repositoryCommitment: RepositoryCommitment

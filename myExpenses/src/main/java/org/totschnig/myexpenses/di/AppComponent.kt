@@ -13,7 +13,9 @@ import org.totschnig.myexpenses.activity.ExpenseEdit
 import org.totschnig.myexpenses.activity.MyExpensesV2
 import org.totschnig.myexpenses.activity.PreferenceActivity
 import org.totschnig.myexpenses.activity.ProtectedFragmentActivity
+import org.totschnig.myexpenses.db2.PayeeResolver
 import org.totschnig.myexpenses.db2.Repository
+import org.totschnig.myexpenses.db2.RepositoryBankAccount
 import org.totschnig.myexpenses.db2.RepositoryCreditCard
 import org.totschnig.myexpenses.db2.RepositoryLoan
 import org.totschnig.myexpenses.db2.RepositoryCommitment
@@ -135,6 +137,10 @@ interface AppComponent {
     fun repositoryLoan(): RepositoryLoan
 
     fun repositoryCreditCard(): RepositoryCreditCard
+
+    fun repositoryBankAccount(): RepositoryBankAccount
+
+    fun payeeResolver(): PayeeResolver
 
     fun repositoryCommitment(): RepositoryCommitment
 

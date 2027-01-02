@@ -98,6 +98,49 @@ class AccountEditViewModel(application: Application, savedStateHandle: SavedStat
         repositoryCreditCard.getCreditCardDetails(accountId).collect { emit(it) }
     }
 
+    fun loadBankAccountDetail(accountId: Long): LiveData<org.totschnig.myexpenses.db2.BankAccountDetail?> =
+        liveData(context = coroutineContext()) {
+            repositoryBankAccount.getBankAccountDetail(accountId).collect { emit(it) }
+        }
+
+    suspend fun saveBankAccountDetailNow(
+        accountId: Long,
+        accountLast4: String?,
+        bankSubType: String?
+    ) {
+        repositoryBankAccount.saveBankAccountDetail(
+            org.totschnig.myexpenses.db2.BankAccountDetail(
+                accountId = accountId,
+                accountLast4 = accountLast4,
+                bankSubType = bankSubType
+            )
+        )
+    }
+
+    suspend fun saveCreditCardCycleNow(
+        accountId: Long,
+        limitPaise: Long,
+        statementDay: Int,
+        dueDay: Int,
+        cardLast4: String? = null
+    ) {
+        val existing = repositoryCreditCard.getCreditCardDetails(accountId).firstOrNull()
+        val detail = CreditCardDetail(
+            id = existing?.id ?: 0L,
+            accountId = accountId,
+            creditLimit = limitPaise,
+            statementDayOfMonth = statementDay,
+            dueDayOfMonth = dueDay,
+            totalDueAmount = existing?.totalDueAmount ?: 0L,
+            minimumDueAmount = existing?.minimumDueAmount ?: 0L,
+            unbilledAmount = existing?.unbilledAmount ?: 0L,
+            lastStatementDate = existing?.lastStatementDate,
+            lastDueDate = existing?.lastDueDate,
+            cardLast4 = cardLast4?.trim()?.takeIf { it.length == 4 }
+        )
+        repositoryCreditCard.saveCreditCardDetail(detail)
+    }
+
     fun saveCreditCardCycle(
         accountId: Long,
         limitPaise: Long,
@@ -106,21 +149,7 @@ class AccountEditViewModel(application: Application, savedStateHandle: SavedStat
         cardLast4: String? = null
     ) {
         viewModelScope.launch(coroutineContext()) {
-            val existing = repositoryCreditCard.getCreditCardDetails(accountId).firstOrNull()
-            val detail = CreditCardDetail(
-                id = existing?.id ?: 0L,
-                accountId = accountId,
-                creditLimit = limitPaise,
-                statementDayOfMonth = statementDay,
-                dueDayOfMonth = dueDay,
-                totalDueAmount = existing?.totalDueAmount ?: 0L,
-                minimumDueAmount = existing?.minimumDueAmount ?: 0L,
-                unbilledAmount = existing?.unbilledAmount ?: 0L,
-                lastStatementDate = existing?.lastStatementDate,
-                lastDueDate = existing?.lastDueDate,
-                cardLast4 = cardLast4?.trim()?.takeIf { it.length == 4 }
-            )
-            repositoryCreditCard.saveCreditCardDetail(detail)
+            saveCreditCardCycleNow(accountId, limitPaise, statementDay, dueDay, cardLast4)
         }
     }
 }

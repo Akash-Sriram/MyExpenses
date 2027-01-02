@@ -110,8 +110,11 @@ object IMobileReceiptRule : ReceiptParserRule {
             comment = UpiReceiptParser.extractComment(lines, payee, fullText)
         }
 
-        // 5. Debit Account: Default to "ICICI Bank" for iMobile
-        val bankHint = "ICICI Bank"
+        // 5. Debit Account: Prefer 12-digit Savings/Salary/Current account last-4 if present (e.g. "1898 0151 2407 Savings a/c"), else "ICICI Bank"
+        val bankAccLast4Regex = Regex("""(?i)\b(?:[0-9]{4}|[xX*]{4})[\s\-]*(?:[0-9]{4}|[xX*]{4})[\s\-]*([0-9]{4})\b(?=\s*(?:savings|salary|current|a/c|acct))""")
+        val bankHint = lines.firstNotNullOfOrNull { line ->
+            bankAccLast4Regex.find(line)?.groupValues?.get(1)
+        } ?: "ICICI Bank"
 
         val paymentMethod = UpiReceiptParser.detectPaymentMethod(fullText)
 

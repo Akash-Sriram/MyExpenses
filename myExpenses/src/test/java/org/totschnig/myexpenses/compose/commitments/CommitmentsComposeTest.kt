@@ -48,7 +48,7 @@ class CommitmentsComposeTest {
 
         composeRule.setContent {
             MaterialTheme {
-                AddEditCommitmentDialog(
+                AddEditCommitmentContent(
                     initial = null,
                     accounts = listOf(bankAccount),
                     categories = emptyList(),
@@ -64,14 +64,14 @@ class CommitmentsComposeTest {
         composeRule.onNodeWithText("Add").assertIsNotEnabled()
 
         // Switching to Variable removes the estimated amount input
-        composeRule.onNodeWithText("Variable").performClick()
+        composeRule.onNodeWithText("Variable").performScrollTo().performClick()
         composeRule.onNodeWithText("Amount (₹)").assertDoesNotExist()
 
         // Switching back to Fixed allows entering Name + Amount and saving
-        composeRule.onNodeWithText("Fixed").performClick()
+        composeRule.onNodeWithText("Fixed").performScrollTo().performClick()
         composeRule.onNodeWithText("Amount (₹)").assertExists()
-        composeRule.onNodeWithText("Name").performTextInput("Fiber Net")
-        composeRule.onNodeWithText("Amount (₹)").performTextInput("799")
+        composeRule.onNodeWithText("Name").performScrollTo().performTextInput("Fiber Net")
+        composeRule.onNodeWithText("Amount (₹)").performScrollTo().performTextInput("799")
         composeRule.onNodeWithText("Add").assertIsEnabled().performClick()
 
         assertThat(savedCommitment).isNotNull()

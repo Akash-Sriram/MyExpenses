@@ -138,10 +138,10 @@ class RepositoryCommitment @Inject constructor(
             null
         }
 
-        val effectiveCustomDays = if (commitment.cycle == RecurringCycle.CUSTOM_DAYS) {
-            (commitment.customIntervalDays ?: 30).coerceAtLeast(1)
-        } else {
-            null
+        val effectiveCustomDays = when (commitment.cycle) {
+            RecurringCycle.CUSTOM_DAYS -> (commitment.customIntervalDays ?: 30).coerceAtLeast(1)
+            RecurringCycle.MULTI_YEAR -> (commitment.customIntervalDays ?: 2).coerceAtLeast(1)
+            else -> null
         }
 
         val cv = ContentValues().apply {

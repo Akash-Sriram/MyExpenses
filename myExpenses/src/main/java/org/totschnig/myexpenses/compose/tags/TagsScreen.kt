@@ -285,17 +285,6 @@ fun TagsScreen(
                         )
                     }
                 },
-                actions = {
-                    if (allowSelection) {
-                        IconButton(onClick = onConfirm) {
-                            Icon(
-                                imageVector = Icons.Default.Done,
-                                contentDescription = stringResource(R.string.confirm),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )

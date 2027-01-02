@@ -25,11 +25,17 @@ enum class RecurringCycle(val label: String, val shortLabel: String) {
     QUARTERLY("Quarterly", "Quarterly"),
     HALF_YEARLY("Half-Yearly", "Every 6 mos"),
     YEARLY("Yearly", "Yearly"),
+    MULTI_YEAR("Every N Years", "Multi-year"),
     CUSTOM_DAYS("Custom (Every N Days)", "Custom"),
+    ONE_TIME("One-Time / Expiry Only", "One-time"),
     ON_DEMAND("On-Demand", "On-demand");
 
     fun displayLabel(customIntervalDays: Int?): String = when (this) {
         CUSTOM_DAYS -> "Every ${customIntervalDays?.coerceAtLeast(1) ?: 30} days"
+        MULTI_YEAR -> {
+            val yrs = customIntervalDays?.coerceAtLeast(1) ?: 2
+            if (yrs == 1) "Yearly" else "Every $yrs years"
+        }
         else -> shortLabel
     }
 }
@@ -227,7 +233,7 @@ object CommitmentSchedule {
         anchorDayOfMonth: Int? = null,
         zoneId: ZoneId = ZoneId.systemDefault()
     ): Long? {
-        if (cycle == RecurringCycle.ON_DEMAND) return null
+        if (cycle == RecurringCycle.ON_DEMAND || cycle == RecurringCycle.ONE_TIME) return null
         val baseDate = toLocalDate(baseMillis, zoneId)
         val nextDate = when (cycle) {
             RecurringCycle.WEEKLY -> baseDate.plusWeeks(1)
@@ -236,8 +242,12 @@ object CommitmentSchedule {
             RecurringCycle.QUARTERLY -> applyAnchorDay(baseDate.plusMonths(3), anchorDayOfMonth)
             RecurringCycle.HALF_YEARLY -> applyAnchorDay(baseDate.plusMonths(6), anchorDayOfMonth)
             RecurringCycle.YEARLY -> applyAnchorDay(baseDate.plusYears(1), anchorDayOfMonth)
+            RecurringCycle.MULTI_YEAR -> applyAnchorDay(
+                baseDate.plusYears((customIntervalDays ?: 2).coerceAtLeast(1).toLong()),
+                anchorDayOfMonth
+            )
             RecurringCycle.CUSTOM_DAYS -> baseDate.plusDays((customIntervalDays ?: 30).coerceAtLeast(1).toLong())
-            RecurringCycle.ON_DEMAND -> return null
+            RecurringCycle.ONE_TIME, RecurringCycle.ON_DEMAND -> return null
         }
         return toStartOfDayMillis(nextDate, zoneId)
     }
@@ -255,7 +265,7 @@ object CommitmentSchedule {
         paidDateMillis: Long,
         zoneId: ZoneId = ZoneId.systemDefault()
     ): Long? {
-        if (cycle == RecurringCycle.ON_DEMAND) return null
+        if (cycle == RecurringCycle.ON_DEMAND || cycle == RecurringCycle.ONE_TIME) return null
         if (cycle == RecurringCycle.CUSTOM_DAYS) {
             return advanceDate(paidDateMillis, cycle, customIntervalDays, null, zoneId)
         }
@@ -302,7 +312,9 @@ object CommitmentSchedule {
         }
         if (rawNextDueMillis != null && rawNextDueMillis > 0L) {
             val maxReasonable = toStartOfDayMillis(
-                toLocalDate(fallbackMillis, zoneId).plusYears(2),
+                toLocalDate(fallbackMillis, zoneId).plusYears(
+                    if (cycle == RecurringCycle.MULTI_YEAR || cycle == RecurringCycle.ONE_TIME) 15 else 2
+                ),
                 zoneId
             )
             if (rawNextDueMillis <= maxReasonable) {
@@ -324,7 +336,7 @@ object CommitmentSchedule {
         targetMonth: YearMonth,
         zoneId: ZoneId = ZoneId.systemDefault()
     ): List<Long> {
-        if (cycle == RecurringCycle.ON_DEMAND) return emptyList()
+        if (cycle == RecurringCycle.ON_DEMAND || cycle == RecurringCycle.ONE_TIME) return emptyList()
         val firstDue = toLocalDate(nextDueMillis, zoneId)
         val monthStart = targetMonth.atDay(1)
         val monthEnd = targetMonth.atEndOfMonth()

@@ -84,6 +84,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.totschnig.myexpenses.R
+import org.totschnig.myexpenses.compose.components.SaveFab
 import org.totschnig.myexpenses.model.CurrencyUnit
 import org.totschnig.myexpenses.model.Grouping
 import org.totschnig.myexpenses.provider.filter.SimpleCriterion
@@ -283,32 +284,15 @@ fun BudgetEditScreen(
                         )
                     }
                 },
-                actions = {
-                    IconButton(onClick = ::submitSave) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = stringResource(R.string.menu_save_help_text),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = ::submitSave,
-                icon = { Icon(Icons.Default.Check, null) },
-                text = {
-                    Text(
-                        if (isNewBudget) stringResource(R.string.menu_create_budget)
-                        else stringResource(R.string.menu_save_help_text)
-                    )
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+            SaveFab(
+                label = if (isNewBudget) "Create" else stringResource(R.string.menu_save),
+                onClick = ::submitSave
             )
         }
     ) { paddingValues ->

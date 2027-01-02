@@ -71,6 +71,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.totschnig.myexpenses.R
+import org.totschnig.myexpenses.compose.components.SaveFab
 import org.totschnig.myexpenses.model.CurrencyUnit
 import org.totschnig.myexpenses.viewmodel.data.Currency
 import java.math.BigDecimal
@@ -254,27 +255,15 @@ fun DebtEditScreen(
                         )
                     }
                 },
-                actions = {
-                    IconButton(onClick = ::submitSave) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = stringResource(R.string.menu_save_help_text),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            SaveFab(
+                label = if (isNewDebt) "Record" else stringResource(R.string.menu_save),
                 onClick = ::submitSave,
-                icon = { Icon(Icons.Default.Check, null) },
-                text = {
-                    Text(if (isNewDebt) "Record Debt" else stringResource(R.string.menu_save_help_text))
-                },
                 containerColor = if (isOwesMe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
                 contentColor = if (isOwesMe) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiary
             )
