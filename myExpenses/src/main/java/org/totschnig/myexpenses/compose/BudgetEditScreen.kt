@@ -283,15 +283,6 @@ fun BudgetEditScreen(
                         )
                     }
                 },
-                actions = {
-                    IconButton(onClick = ::submitSave) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = stringResource(R.string.menu_save_help_text),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
@@ -303,8 +294,9 @@ fun BudgetEditScreen(
                 icon = { Icon(Icons.Default.Check, null) },
                 text = {
                     Text(
-                        if (isNewBudget) stringResource(R.string.menu_create_budget)
-                        else stringResource(R.string.menu_save_help_text)
+                        text = if (isNewBudget) "Create" else stringResource(R.string.menu_save),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 },
                 containerColor = MaterialTheme.colorScheme.primary,

@@ -135,11 +135,6 @@ fun TripsScreen(
                                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                                 }
                             },
-                            actions = {
-                                IconButton(onClick = { showCreateDialog = true }) {
-                                    Icon(Icons.Default.Add, contentDescription = "New Trip")
-                                }
-                            },
                             colors = TopAppBarDefaults.topAppBarColors(
                                 containerColor = MaterialTheme.colorScheme.surface
                             )
@@ -189,7 +184,7 @@ fun TripsScreen(
                                 Button(onClick = { showCreateDialog = true }) {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Create Your First Trip", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("New Trip", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }

@@ -308,7 +308,7 @@ fun PendingRefundsCard(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Mark Settled (No Transaction)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Mark Settled", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             },

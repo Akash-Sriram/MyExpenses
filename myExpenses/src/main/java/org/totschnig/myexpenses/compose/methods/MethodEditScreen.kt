@@ -35,6 +35,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -136,34 +137,32 @@ fun MethodEditScreen(
                         )
                     }
                 },
-                actions = {
-                    TextButton(onClick = {
-                        val trimmed = label.trim()
-                        if (trimmed.isEmpty()) {
-                            hasError = true
-                        } else {
-                            onSave(
-                                trimmed,
-                                selectedType,
-                                isNumbered,
-                                selectedIcon,
-                                selectedAccountTypes.toList(),
-                                selectedAccountIds.toList()
-                            )
-                        }
-                    }) {
-                        Text(
-                            text = stringResource(R.string.menu_save),
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = {
+                    val trimmed = label.trim()
+                    if (trimmed.isEmpty()) {
+                        hasError = true
+                    } else {
+                        onSave(
+                            trimmed,
+                            selectedType,
+                            isNumbered,
+                            selectedIcon,
+                            selectedAccountTypes.toList(),
+                            selectedAccountIds.toList()
+                        )
+                    }
+                },
+                icon = { Icon(Icons.Default.Check, contentDescription = null) },
+                text = { Text(stringResource(R.string.menu_save), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
             )
         }
     ) { paddingValues ->
@@ -172,7 +171,7 @@ fun MethodEditScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 84.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             // Live Preview Card

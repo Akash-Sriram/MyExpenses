@@ -309,8 +309,9 @@ fun AccountEditScreen(
                 icon = { Icon(Icons.Default.Check, null) },
                 text = {
                     Text(
-                        if (isNewAccount) stringResource(R.string.menu_create_account)
-                        else stringResource(R.string.menu_save_help_text)
+                        text = if (isNewAccount) "Create" else stringResource(R.string.menu_save),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 },
                 containerColor = MaterialTheme.colorScheme.primary,

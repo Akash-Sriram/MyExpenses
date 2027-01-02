@@ -179,7 +179,7 @@ fun MethodsScreen(
             ExtendedFloatingActionButton(
                 onClick = onNewMethod,
                 icon = { Icon(Icons.Default.Add, null) },
-                text = { Text(stringResource(R.string.menu_create_method)) },
+                text = { Text("New Method", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             )

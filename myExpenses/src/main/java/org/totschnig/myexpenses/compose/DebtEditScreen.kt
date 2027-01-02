@@ -254,15 +254,6 @@ fun DebtEditScreen(
                         )
                     }
                 },
-                actions = {
-                    IconButton(onClick = ::submitSave) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = stringResource(R.string.menu_save_help_text),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
@@ -273,7 +264,11 @@ fun DebtEditScreen(
                 onClick = ::submitSave,
                 icon = { Icon(Icons.Default.Check, null) },
                 text = {
-                    Text(if (isNewDebt) "Record Debt" else stringResource(R.string.menu_save_help_text))
+                    Text(
+                        text = if (isNewDebt) "Record" else stringResource(R.string.menu_save),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 },
                 containerColor = if (isOwesMe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
                 contentColor = if (isOwesMe) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiary

@@ -291,7 +291,7 @@ fun CategoriesScreen(
                 ExtendedFloatingActionButton(
                     onClick = onAddMainCategory,
                     icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.menu_create_main_cat)) },
+                    text = { Text("New Category", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )

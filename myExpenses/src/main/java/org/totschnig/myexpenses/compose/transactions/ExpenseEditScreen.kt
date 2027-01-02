@@ -43,6 +43,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.booleanResource
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.DialogProperties
 import org.totschnig.myexpenses.compose.TEST_TAG_DIALOG
 import org.totschnig.myexpenses.compose.conditional
@@ -105,6 +107,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -1084,36 +1087,32 @@ fun ExpenseEditScreen(
                         Icon(Icons.Default.Close, contentDescription = stringResource(R.string.menu_close))
                     }
                 },
-                actions = {
-                    Button(
-                        onClick = ::handleSave,
-                        enabled = amount > BigDecimal.ZERO && selectedAccount != null && (!isTransfer || !isSelfTransfer),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.padding(end = 8.dp)
-                    ) {
-                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.menu_save), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             )
         },
-        modifier = modifier.fillMaxSize()
+        floatingActionButton = {
+            val canSave = amount > BigDecimal.ZERO && selectedAccount != null && (!isTransfer || !isSelfTransfer)
+            ExtendedFloatingActionButton(
+                onClick = { if (canSave) handleSave() },
+                icon = { Icon(Icons.Default.Check, contentDescription = null) },
+                text = { Text(stringResource(R.string.menu_save), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                containerColor = if (canSave) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = if (canSave) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { if (!canSave) disabled() }
+            )
+        },
+        modifier = modifier
+            .fillMaxSize()
+            .imePadding()
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 84.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
 
