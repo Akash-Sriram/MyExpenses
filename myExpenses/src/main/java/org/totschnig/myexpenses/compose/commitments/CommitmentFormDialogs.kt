@@ -183,8 +183,7 @@ fun AddEditCommitmentDialog(
                     icon = { Icon(Icons.Default.Check, contentDescription = null) },
                     text = { Text(if (isEditing) "Save" else "Add", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     containerColor = if (canSave) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = if (canSave) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.semantics { if (!canSave) disabled() }
+                    contentColor = if (canSave) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         ) { innerPadding ->
