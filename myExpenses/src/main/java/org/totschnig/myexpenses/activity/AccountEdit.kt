@@ -163,6 +163,7 @@ class AccountEdit : ProtectedFragmentActivity(), OnDialogResultListener {
         var currentColor by remember { mutableIntStateOf(account.color) }
         val ccDetail by viewModel.loadCreditCardDetail(account.id).observeAsState()
 
+        var pendingCcCycle: Array<Any?>? = null
         AccountEditScreen(
             isNewAccount = isNew,
             initialLabel = account.label,
@@ -186,7 +187,7 @@ class AccountEdit : ProtectedFragmentActivity(), OnDialogResultListener {
             currencyContextLookup = { code -> currencyContext[code] },
             tags = tags,
             onSaveCreditCardCycle = { limitPaise, sDay, dDay, last4 ->
-                viewModel.saveCreditCardCycle(account.id, limitPaise, sDay, dDay, last4)
+                pendingCcCycle = arrayOf(limitPaise, sDay, dDay, last4)
             },
             onSelectTags = {
                 val intent = Intent(this, ManageTags::class.java).apply {
@@ -250,10 +251,27 @@ class AccountEdit : ProtectedFragmentActivity(), OnDialogResultListener {
                         CrashHandler.report(error)
                         showSnackBar(error.safeMessage)
                     }.onSuccess { (savedId, _) ->
-                        setResult(RESULT_OK, Intent().apply {
-                            putExtra(KEY_ROWID, savedId)
-                        })
-                        finish()
+                        val ccCycle = pendingCcCycle
+                        if (ccCycle != null) {
+                            lifecycleScope.launch {
+                                viewModel.saveCreditCardCycleNow(
+                                    accountId = savedId,
+                                    limitPaise = ccCycle[0] as Long,
+                                    statementDay = ccCycle[1] as Int,
+                                    dueDay = ccCycle[2] as Int,
+                                    cardLast4 = ccCycle[3] as String?
+                                )
+                                setResult(RESULT_OK, Intent().apply {
+                                    putExtra(KEY_ROWID, savedId)
+                                })
+                                finish()
+                            }
+                        } else {
+                            setResult(RESULT_OK, Intent().apply {
+                                putExtra(KEY_ROWID, savedId)
+                            })
+                            finish()
+                        }
                     }
                 }
             },

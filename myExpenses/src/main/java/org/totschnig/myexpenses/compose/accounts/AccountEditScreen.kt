@@ -67,6 +67,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -162,6 +163,15 @@ fun AccountEditScreen(
     var statementDayStr by remember { mutableStateOf(initialStatementDay.toString()) }
     var dueDayStr by remember { mutableStateOf(initialDueDay.toString()) }
     var cardLast4Str by remember { mutableStateOf(initialCardLast4) }
+    var cardFieldsEdited by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialStatementDay, initialDueDay, initialCardLast4) {
+        if (!cardFieldsEdited) {
+            statementDayStr = initialStatementDay.toString()
+            dueDayStr = initialDueDay.toString()
+            cardLast4Str = initialCardLast4
+        }
+    }
     var exchangeRateStr by remember { mutableStateOf(initialExchangeRate) }
     var excludeFromTotals by remember { mutableStateOf(initialExcludeFromTotals) }
     var dynamicExchangeRates by remember { mutableStateOf(initialDynamicExchangeRates) }
@@ -285,15 +295,6 @@ fun AccountEditScreen(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = stringResource(R.string.menu_back)
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = ::submitSave) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = stringResource(R.string.menu_save_help_text),
-                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
                 },
@@ -727,7 +728,10 @@ fun AccountEditScreen(
                         ) {
                             OutlinedTextField(
                                 value = statementDayStr,
-                                onValueChange = { statementDayStr = it.filter { ch -> ch.isDigit() }.take(2) },
+                                onValueChange = {
+                                    cardFieldsEdited = true
+                                    statementDayStr = it.filter { ch -> ch.isDigit() }.take(2)
+                                },
                                 label = { Text("Statement Day") },
                                 suffix = { Text("th") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -736,7 +740,10 @@ fun AccountEditScreen(
                             )
                             OutlinedTextField(
                                 value = dueDayStr,
-                                onValueChange = { dueDayStr = it.filter { ch -> ch.isDigit() }.take(2) },
+                                onValueChange = {
+                                    cardFieldsEdited = true
+                                    dueDayStr = it.filter { ch -> ch.isDigit() }.take(2)
+                                },
                                 label = { Text("Payment Due Day") },
                                 suffix = { Text("th") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -746,7 +753,10 @@ fun AccountEditScreen(
                         }
                         OutlinedTextField(
                             value = cardLast4Str,
-                            onValueChange = { cardLast4Str = it.filter { ch -> ch.isDigit() }.take(4) },
+                            onValueChange = {
+                                cardFieldsEdited = true
+                                cardLast4Str = it.filter { ch -> ch.isDigit() }.take(4)
+                            },
                             label = { Text("Card Last 4 Digits (for Statement PDF)") },
                             placeholder = { Text("e.g. 5007") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
