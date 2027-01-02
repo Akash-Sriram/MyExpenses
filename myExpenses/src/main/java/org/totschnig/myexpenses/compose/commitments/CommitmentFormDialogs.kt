@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,22 +19,31 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -55,6 +66,7 @@ import org.totschnig.myexpenses.viewmodel.data.AccountMinimal
 import java.time.LocalDate
 import androidx.compose.ui.text.style.TextOverflow
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditCommitmentDialog(
     initial: RecurringCommitment?,
@@ -68,8 +80,27 @@ fun AddEditCommitmentDialog(
     val key = initial?.id ?: 0L
     var name by rememberSaveable(key) { mutableStateOf(initial?.name ?: "") }
     var type by rememberSaveable(key) { mutableStateOf(initial?.type ?: RecurringType.BILL) }
-    var cycle by rememberSaveable(key) { mutableStateOf(initial?.cycle ?: RecurringCycle.MONTHLY) }
-    var customDaysText by rememberSaveable(key) { mutableStateOf((initial?.customIntervalDays ?: 28).toString()) }
+    var isRecurring by rememberSaveable(key) {
+        mutableStateOf(initial?.cycle != RecurringCycle.ONE_TIME)
+    }
+    var cycle by rememberSaveable(key) {
+        mutableStateOf(
+            if (initial?.cycle == RecurringCycle.ONE_TIME) RecurringCycle.YEARLY
+            else (initial?.cycle ?: RecurringCycle.MONTHLY)
+        )
+    }
+    var customDaysText by rememberSaveable(key) {
+        mutableStateOf(
+            if (initial?.cycle == RecurringCycle.CUSTOM_DAYS) (initial.customIntervalDays ?: 28).toString()
+            else "28"
+        )
+    }
+    var multiYearText by rememberSaveable(key) {
+        mutableStateOf(
+            if (initial?.cycle == RecurringCycle.MULTI_YEAR) (initial.customIntervalDays ?: 5).toString()
+            else "5"
+        )
+    }
     var amountMode by rememberSaveable(key) { mutableStateOf(initial?.amountMode ?: AmountMode.FIXED) }
     var amountText by rememberSaveable(key) {
         mutableStateOf(minorUnitsToInputString(initial?.amount ?: 0L))
@@ -80,19 +111,6 @@ fun AddEditCommitmentDialog(
         )
     }
     var showDatePicker by rememberSaveable(key) { mutableStateOf(false) }
-    var showMore by rememberSaveable(key) {
-        mutableStateOf(
-            initial != null && (
-                !initial.referenceNumber.isNullOrBlank() ||
-                    initial.linkedAccountId != null ||
-                    initial.categoryId != null ||
-                    initial.payeeId != null ||
-                    initial.autoDebit ||
-                    initial.cancelBeforeRenewal ||
-                    !initial.notes.isNullOrBlank()
-                )
-        )
-    }
 
     var referenceNumber by rememberSaveable(key) { mutableStateOf(initial?.referenceNumber ?: "") }
     var selectedAccountId by rememberSaveable(key) { mutableStateOf(initial?.linkedAccountId) }
@@ -102,126 +120,271 @@ fun AddEditCommitmentDialog(
     var cancelBeforeRenewal by rememberSaveable(key) { mutableStateOf(initial?.cancelBeforeRenewal ?: false) }
     var notes by rememberSaveable(key) { mutableStateOf(initial?.notes ?: "") }
 
-    AlertDialog(
+    val recurringCycles = remember {
+        RecurringCycle.entries.filter { it != RecurringCycle.ONE_TIME }
+    }
+
+    val saveCommitment = {
+        val effectiveCycle = if (isRecurring) cycle else RecurringCycle.ONE_TIME
+        val amountPaise = if (amountMode == AmountMode.FIXED) parseInputToMinorUnits(amountText) else 0L
+        val customInterval = when (effectiveCycle) {
+            RecurringCycle.CUSTOM_DAYS -> (customDaysText.toIntOrNull() ?: 30).coerceAtLeast(1)
+            RecurringCycle.MULTI_YEAR -> (multiYearText.toIntOrNull() ?: 2).coerceAtLeast(1)
+            else -> null
+        }
+        val saved = (initial ?: RecurringCommitment(name = name.trim())).copy(
+            name = name.trim(),
+            type = type,
+            cycle = effectiveCycle,
+            customIntervalDays = customInterval,
+            amountMode = amountMode,
+            amount = amountPaise,
+            nextDueDate = if (effectiveCycle == RecurringCycle.ON_DEMAND) null else nextDueDateMillis,
+            referenceNumber = referenceNumber.trim().takeIf { it.isNotBlank() },
+            linkedAccountId = selectedAccountId,
+            categoryId = selectedCategoryId,
+            payeeId = selectedPayeeId,
+            autoDebit = autoDebit,
+            cancelBeforeRenewal = cancelBeforeRenewal,
+            notes = notes.trim().takeIf { it.isNotBlank() }
+        )
+        onSave(saved)
+    }
+
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isEditing) "Edit Commitment" else "Add Commitment") },
-        text = {
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding(),
+            topBar = {
+                TopAppBar(
+                    title = { Text(if (isEditing) "Edit Commitment" else "Add Commitment") },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Default.Close, contentDescription = "Close")
+                        }
+                    },
+                    actions = {
+                        Button(
+                            enabled = name.isNotBlank(),
+                            onClick = saveCommitment,
+                            modifier = Modifier.padding(end = 8.dp)
+                        ) {
+                            Text(if (isEditing) "Save" else "Add", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                )
+            }
+        ) { innerPadding ->
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Name") },
-                    placeholder = { Text("e.g., Internet, Gym, Insurance") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text("Type", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    RecurringType.entries.forEach { t ->
-                        FilterChip(
-                            selected = type == t,
-                            onClick = { type = t },
-                            label = { Text(t.label, style = MaterialTheme.typography.labelSmall) }
-                        )
-                    }
-                }
-
-                LabeledDropdownField(
-                    label = "Billing Cycle",
-                    selectedLabel = cycle.label,
-                    items = RecurringCycle.entries,
-                    itemLabel = { it.label },
-                    onSelect = { it?.let { cycle = it } }
-                )
-
-                if (cycle == RecurringCycle.CUSTOM_DAYS) {
-                    OutlinedTextField(
-                        value = customDaysText,
-                        onValueChange = { customDaysText = it.filter(Char::isDigit) },
-                        label = { Text("Repeat every (days)") },
-                        placeholder = { Text("e.g., 28, 56, 84, 365") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AmountMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = amountMode == mode,
-                            onClick = { amountMode = mode },
-                            label = { Text(mode.label) }
-                        )
-                    }
-                }
-
-                if (amountMode == AmountMode.FIXED) {
-                    OutlinedTextField(
-                        value = amountText,
-                        onValueChange = { amountText = it },
-                        label = { Text("Amount (₹)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    initial?.lastPaidAmount?.takeIf { it > 0L }?.let { lastPaid ->
+                // Section 1: Details
+                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         Text(
-                            text = "Variable bill • Last paid: ${formatCommitmentAmount(lastPaid)}",
-                            style = MaterialTheme.typography.bodySmall,
+                            "Details",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            label = { Text("Name") },
+                            placeholder = { Text("e.g., Bike Insurance, Internet, Netflix") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            "Type",
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            RecurringType.entries.forEach { t ->
+                                FilterChip(
+                                    selected = type == t,
+                                    onClick = {
+                                        type = t
+                                        if (!isEditing && (t == RecurringType.INSURANCE || t == RecurringType.PREPAID)) {
+                                            cycle = RecurringCycle.YEARLY
+                                        }
+                                    },
+                                    label = { Text(t.label, style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
                     }
                 }
 
-                if (cycle != RecurringCycle.ON_DEMAND) {
-                    OutlinedButton(
-                        onClick = { showDatePicker = true },
-                        modifier = Modifier.fillMaxWidth()
+                // Section 2: Schedule & Renewal / Expiry
+                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Next Due: ${formatFullDate(nextDueDateMillis)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            if (type == RecurringType.INSURANCE) "Policy Expiry & Schedule" else "Schedule",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Recurring", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text(
+                                    if (isRecurring) "Repeats automatically after payment"
+                                    else "One-time / multi-year pack (expiry only)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(checked = isRecurring, onCheckedChange = { isRecurring = it })
+                        }
+
+                        if (isRecurring) {
+                            LabeledDropdownField(
+                                label = "Billing / Renewal Cycle",
+                                selectedLabel = cycle.label,
+                                items = recurringCycles,
+                                itemLabel = { it.label },
+                                onSelect = { it?.let { cycle = it } }
+                            )
+
+                            if (cycle == RecurringCycle.MULTI_YEAR) {
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf(2, 3, 5).forEach { yrs ->
+                                        FilterChip(
+                                            selected = multiYearText == yrs.toString(),
+                                            onClick = { multiYearText = yrs.toString() },
+                                            label = { Text("$yrs Years", style = MaterialTheme.typography.labelSmall) }
+                                        )
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = multiYearText,
+                                    onValueChange = { multiYearText = it.filter(Char::isDigit) },
+                                    label = { Text("Repeat every (years)") },
+                                    placeholder = { Text("e.g., 2, 3, 5") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+
+                            if (cycle == RecurringCycle.CUSTOM_DAYS) {
+                                OutlinedTextField(
+                                    value = customDaysText,
+                                    onValueChange = { customDaysText = it.filter(Char::isDigit) },
+                                    label = { Text("Repeat every (days)") },
+                                    placeholder = { Text("e.g., 28, 56, 84, 365") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+
+                        if (!isRecurring || cycle != RecurringCycle.ON_DEMAND) {
+                            val datePrefix = if (!isRecurring || type == RecurringType.INSURANCE) "Expiry Date" else "Next Due"
+                            OutlinedButton(
+                                onClick = { showDatePicker = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("$datePrefix: ${formatFullDate(nextDueDateMillis)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
                 }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { showMore = !showMore }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "More details (optional)",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Icon(
-                        imageVector = if (showMore) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
+                // Section 3: Amount
+                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            "Amount",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AmountMode.entries.forEach { mode ->
+                                FilterChip(
+                                    selected = amountMode == mode,
+                                    onClick = { amountMode = mode },
+                                    label = { Text(mode.label) }
+                                )
+                            }
+                        }
+
+                        if (amountMode == AmountMode.FIXED) {
+                            OutlinedTextField(
+                                value = amountText,
+                                onValueChange = { amountText = it },
+                                label = { Text("Amount (₹)") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        } else {
+                            initial?.lastPaidAmount?.takeIf { it > 0L }?.let { lastPaid ->
+                                Text(
+                                    text = "Variable amount • Last paid: ${formatCommitmentAmount(lastPaid)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                 }
 
-                AnimatedVisibility(visible = showMore) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Section 4: Linking, Reminders & Notes
+                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            "Linking & Notes (Optional)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
                         OutlinedTextField(
                             value = referenceNumber,
                             onValueChange = { referenceNumber = it },
-                            label = { Text("Reference / Policy / Consumer #") },
+                            label = { Text(if (type == RecurringType.INSURANCE) "Policy / Vehicle #" else "Reference / Policy / Consumer #") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -281,41 +444,8 @@ fun AddEditCommitmentDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                enabled = name.isNotBlank(),
-                onClick = {
-                    val amountPaise = if (amountMode == AmountMode.FIXED) parseInputToMinorUnits(amountText) else 0L
-                    val customDays = if (cycle == RecurringCycle.CUSTOM_DAYS) {
-                        (customDaysText.toIntOrNull() ?: 30).coerceAtLeast(1)
-                    } else null
-                    val saved = (initial ?: RecurringCommitment(name = name.trim())).copy(
-                        name = name.trim(),
-                        type = type,
-                        cycle = cycle,
-                        customIntervalDays = customDays,
-                        amountMode = amountMode,
-                        amount = amountPaise,
-                        nextDueDate = if (cycle == RecurringCycle.ON_DEMAND) null else nextDueDateMillis,
-                        referenceNumber = referenceNumber.trim().takeIf { it.isNotBlank() },
-                        linkedAccountId = selectedAccountId,
-                        categoryId = selectedCategoryId,
-                        payeeId = selectedPayeeId,
-                        autoDebit = autoDebit,
-                        cancelBeforeRenewal = cancelBeforeRenewal,
-                        notes = notes.trim().takeIf { it.isNotBlank() }
-                    )
-                    onSave(saved)
-                }
-            ) {
-                Text(if (isEditing) "Save" else "Add", maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-    )
+    }
 
     if (showDatePicker) {
         CommitmentDatePickerDialog(
