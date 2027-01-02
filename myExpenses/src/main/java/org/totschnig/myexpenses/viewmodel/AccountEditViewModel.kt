@@ -98,6 +98,25 @@ class AccountEditViewModel(application: Application, savedStateHandle: SavedStat
         repositoryCreditCard.getCreditCardDetails(accountId).collect { emit(it) }
     }
 
+    fun loadBankAccountDetail(accountId: Long): LiveData<org.totschnig.myexpenses.db2.BankAccountDetail?> =
+        liveData(context = coroutineContext()) {
+            repositoryCreditCard.getBankAccountDetail(accountId).collect { emit(it) }
+        }
+
+    suspend fun saveBankAccountDetailNow(
+        accountId: Long,
+        accountLast4: String?,
+        bankSubType: String?
+    ) {
+        repositoryCreditCard.saveBankAccountDetail(
+            org.totschnig.myexpenses.db2.BankAccountDetail(
+                accountId = accountId,
+                accountLast4 = accountLast4,
+                bankSubType = bankSubType
+            )
+        )
+    }
+
     suspend fun saveCreditCardCycleNow(
         accountId: Long,
         limitPaise: Long,

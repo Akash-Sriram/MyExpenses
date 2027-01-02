@@ -99,6 +99,16 @@ class RepositoryCreditCard @Inject constructor(
                     if (!hasLast4) {
                         db.execSQL("ALTER TABLE $TABLE_CREDIT_CARD_DETAILS ADD COLUMN $COL_CARD_LAST4 TEXT")
                     }
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS $TABLE_BANK_ACCOUNT_DETAILS (
+                            $KEY_ROWID INTEGER PRIMARY KEY AUTOINCREMENT,
+                            $KEY_ACCOUNTID INTEGER NOT NULL UNIQUE REFERENCES $TABLE_ACCOUNTS($KEY_ROWID) ON DELETE CASCADE,
+                            account_last4 TEXT,
+                            bank_subtype TEXT
+                        );
+                        """.trimIndent()
+                    )
                     schemaEnsured = true
                 }
             }
@@ -636,11 +646,80 @@ class RepositoryCreditCard @Inject constructor(
         cardLast4 = getStringOrNull("card_last4")
     )
 
+    fun getBankAccountDetail(accountId: Long): Flow<BankAccountDetail?> =
+        _creditCardInvalidation.onStart { emit(Unit) }.map {
+            withContext(coroutineDispatcher) {
+                val db = openHelper.readableDatabase
+                ensureSchema(db)
+                db.query(
+                    "SELECT $KEY_ROWID, $KEY_ACCOUNTID, account_last4, bank_subtype FROM $TABLE_BANK_ACCOUNT_DETAILS WHERE $KEY_ACCOUNTID = ?",
+                    arrayOf(accountId.toString())
+                ).useAndMapToOne {
+                    BankAccountDetail(
+                        id = it.getLong(KEY_ROWID),
+                        accountId = it.getLong(KEY_ACCOUNTID),
+                        accountLast4 = it.getStringOrNull("account_last4"),
+                        bankSubType = it.getStringOrNull("bank_subtype")
+                    )
+                }
+            }
+        }.flowOn(coroutineDispatcher)
+
+    fun getAllBankAccountDetails(): Flow<List<BankAccountDetail>> =
+        _creditCardInvalidation.onStart { emit(Unit) }.map {
+            withContext(coroutineDispatcher) {
+                val db = openHelper.readableDatabase
+                ensureSchema(db)
+                db.query(
+                    "SELECT $KEY_ROWID, $KEY_ACCOUNTID, account_last4, bank_subtype FROM $TABLE_BANK_ACCOUNT_DETAILS",
+                    emptyArray()
+                ).useAndMapToList {
+                    BankAccountDetail(
+                        id = it.getLong(KEY_ROWID),
+                        accountId = it.getLong(KEY_ACCOUNTID),
+                        accountLast4 = it.getStringOrNull("account_last4"),
+                        bankSubType = it.getStringOrNull("bank_subtype")
+                    )
+                }
+            }
+        }.flowOn(coroutineDispatcher)
+
+    suspend fun saveBankAccountDetail(detail: BankAccountDetail) = withContext(coroutineDispatcher) {
+        val db = openHelper.writableDatabase
+        ensureSchema(db)
+        val cleanLast4 = detail.accountLast4?.trim()?.takeIf { it.length == 4 }
+        val cleanSubType = detail.bankSubType?.trim()?.takeIf { it.isNotBlank() }
+        val cv = ContentValues().apply {
+            put(KEY_ACCOUNTID, detail.accountId)
+            if (cleanLast4 != null) put("account_last4", cleanLast4) else putNull("account_last4")
+            if (cleanSubType != null) put("bank_subtype", cleanSubType) else putNull("bank_subtype")
+        }
+        val rowsUpdated = db.update(
+            TABLE_BANK_ACCOUNT_DETAILS,
+            SQLiteDatabase.CONFLICT_NONE,
+            cv,
+            "$KEY_ACCOUNTID = ?",
+            arrayOf(detail.accountId.toString())
+        )
+        if (rowsUpdated == 0) {
+            db.insert(TABLE_BANK_ACCOUNT_DETAILS, SQLiteDatabase.CONFLICT_REPLACE, cv)
+        }
+        invalidate()
+    }
+
     companion object {
         const val TABLE_CREDIT_CARD_STATEMENTS = "credit_card_statements"
+        const val TABLE_BANK_ACCOUNT_DETAILS = "bank_account_details"
         const val COL_CARD_LAST4 = "card_last4"
     }
 }
+
+data class BankAccountDetail(
+    val id: Long = 0L,
+    val accountId: Long,
+    val accountLast4: String? = null,
+    val bankSubType: String? = null
+)
 
 data class CreditCardDueInfo(
     val accountId: Long,

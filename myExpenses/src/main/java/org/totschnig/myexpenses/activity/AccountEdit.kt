@@ -164,8 +164,10 @@ class AccountEdit : ProtectedFragmentActivity(), OnDialogResultListener {
 
         var currentColor by remember { mutableIntStateOf(account.color) }
         val ccDetail by viewModel.loadCreditCardDetail(account.id).observeAsState()
+        val bankDetail by viewModel.loadBankAccountDetail(account.id).observeAsState()
 
         var pendingCcCycle: Array<Any?>? = null
+        var pendingBankDetail: Pair<String?, String?>? = null
         AccountEditScreen(
             isNewAccount = isNew,
             initialLabel = account.label,
@@ -180,6 +182,8 @@ class AccountEdit : ProtectedFragmentActivity(), OnDialogResultListener {
             initialStatementDay = ccDetail?.statementDayOfMonth ?: 15,
             initialDueDay = ccDetail?.dueDayOfMonth ?: 5,
             initialCardLast4 = ccDetail?.cardLast4 ?: "",
+            initialBankLast4 = bankDetail?.accountLast4 ?: "",
+            initialBankSubType = bankDetail?.bankSubType ?: "Savings",
             initialExchangeRate = initialExchangeRateStr,
             initialExcludeFromTotals = account.excludeFromTotals,
             initialDynamicExchangeRates = account.dynamicExchangeRates,
@@ -190,6 +194,9 @@ class AccountEdit : ProtectedFragmentActivity(), OnDialogResultListener {
             tags = tags,
             onSaveCreditCardCycle = { limitPaise, sDay, dDay, last4 ->
                 pendingCcCycle = arrayOf(limitPaise, sDay, dDay, last4)
+            },
+            onSaveBankDetail = { last4, subType ->
+                pendingBankDetail = last4 to subType
             },
             onSelectTags = {
                 val intent = Intent(this, ManageTags::class.java).apply {
@@ -254,15 +261,25 @@ class AccountEdit : ProtectedFragmentActivity(), OnDialogResultListener {
                         showSnackBar(error.safeMessage)
                     }.onSuccess { (savedId, _) ->
                         val ccCycle = pendingCcCycle
-                        if (ccCycle != null) {
+                        val bankDet = pendingBankDetail
+                        if (ccCycle != null || bankDet != null) {
                             lifecycleScope.launch {
-                                viewModel.saveCreditCardCycleNow(
-                                    accountId = savedId,
-                                    limitPaise = ccCycle[0] as Long,
-                                    statementDay = ccCycle[1] as Int,
-                                    dueDay = ccCycle[2] as Int,
-                                    cardLast4 = ccCycle[3] as String?
-                                )
+                                if (ccCycle != null) {
+                                    viewModel.saveCreditCardCycleNow(
+                                        accountId = savedId,
+                                        limitPaise = ccCycle[0] as Long,
+                                        statementDay = ccCycle[1] as Int,
+                                        dueDay = ccCycle[2] as Int,
+                                        cardLast4 = ccCycle[3] as String?
+                                    )
+                                }
+                                if (bankDet != null) {
+                                    viewModel.saveBankAccountDetailNow(
+                                        accountId = savedId,
+                                        accountLast4 = bankDet.first,
+                                        bankSubType = bankDet.second
+                                    )
+                                }
                                 setResult(RESULT_OK, Intent().apply {
                                     putExtra(KEY_ROWID, savedId)
                                 })

@@ -1923,6 +1923,13 @@ open class MyExpensesV2ViewModel(
 
     suspend fun findAccountIdForHint(hint: String): Long? = withContext(Dispatchers.IO) {
         try {
+            val cleanHint = hint.trim()
+            if (cleanHint.length == 4 && cleanHint.all { it.isDigit() }) {
+                repositoryCreditCard.getAllBankAccountDetails().first().find {
+                    it.accountLast4?.equals(cleanHint, ignoreCase = true) == true
+                }?.let { return@withContext it.accountId }
+            }
+
             // 1. Direct match on label or description
             contentResolver.query(
                 TransactionProvider.ACCOUNTS_URI,

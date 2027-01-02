@@ -127,6 +127,8 @@ fun AccountEditScreen(
     initialStatementDay: Int = 15,
     initialDueDay: Int = 5,
     initialCardLast4: String = "",
+    initialBankLast4: String = "",
+    initialBankSubType: String = "Savings",
     availableCurrencies: List<Currency>,
     availableAccountTypes: List<AccountType>,
     homeCurrency: CurrencyUnit,
@@ -136,6 +138,7 @@ fun AccountEditScreen(
     onRemoveTag: (Tag) -> Unit,
     onColorPaletteRequested: () -> Unit,
     onSaveCreditCardCycle: ((limitPaise: Long, statementDay: Int, dueDay: Int, cardLast4: String?) -> Unit)? = null,
+    onSaveBankDetail: ((accountLast4: String?, bankSubType: String?) -> Unit)? = null,
     onSave: (
         label: String,
         description: String,
@@ -172,6 +175,16 @@ fun AccountEditScreen(
             cardLast4Str = initialCardLast4
         }
     }
+    var bankLast4Str by remember { mutableStateOf(initialBankLast4) }
+    var bankSubType by remember { mutableStateOf(initialBankSubType) }
+    var bankFieldsEdited by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialBankLast4, initialBankSubType) {
+        if (!bankFieldsEdited) {
+            bankLast4Str = initialBankLast4
+            bankSubType = initialBankSubType
+        }
+    }
     var exchangeRateStr by remember { mutableStateOf(initialExchangeRate) }
     var excludeFromTotals by remember { mutableStateOf(initialExcludeFromTotals) }
     var dynamicExchangeRates by remember { mutableStateOf(initialDynamicExchangeRates) }
@@ -195,7 +208,8 @@ fun AccountEditScreen(
             criterionStr != initialCriterion ||
             isCriterionNegative != initialIsCriterionNegative ||
             excludeFromTotals != initialExcludeFromTotals ||
-            (selectedAccountType.name == PREDEFINED_NAME_CCARD && (statementDayStr != initialStatementDay.toString() || dueDayStr != initialDueDay.toString() || cardLast4Str != initialCardLast4))
+            (selectedAccountType.name == PREDEFINED_NAME_CCARD && (statementDayStr != initialStatementDay.toString() || dueDayStr != initialDueDay.toString() || cardLast4Str != initialCardLast4)) ||
+            (selectedAccountType.name == PREDEFINED_NAME_BANK && (bankLast4Str != initialBankLast4 || bankSubType != initialBankSubType))
 
     fun handleBack() {
         if (isDirty) {
@@ -241,6 +255,8 @@ fun AccountEditScreen(
             val sDay = statementDayStr.toIntOrNull() ?: 15
             val dDay = dueDayStr.toIntOrNull() ?: 5
             onSaveCreditCardCycle?.invoke(limitPaise, sDay, dDay, cardLast4Str.takeIf { it.length == 4 })
+        } else if (selectedAccountType.name == PREDEFINED_NAME_BANK) {
+            onSaveBankDetail?.invoke(bankLast4Str.takeIf { it.length == 4 }, bankSubType)
         }
 
         onSave(
@@ -679,7 +695,11 @@ fun AccountEditScreen(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    val isCcard = selectedAccountType.name == PREDEFINED_NAME_CCARD
+                    val isBank = selectedAccountType.name == PREDEFINED_NAME_BANK
                     val criterionHeader = when {
+                        isCcard -> stringResource(R.string.credit_limit)
+                        isBank && !isCriterionNegative -> "Savings Goal (Optional)"
                         criterionStr.isBlank() -> stringResource(R.string.goal_or_limit)
                         isCriterionNegative -> stringResource(R.string.credit_limit)
                         else -> stringResource(R.string.saving_goal)
@@ -694,20 +714,22 @@ fun AccountEditScreen(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
-                        SingleChoiceSegmentedButtonRow {
-                            SegmentedButton(
-                                selected = !isCriterionNegative,
-                                onClick = { isCriterionNegative = false },
-                                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-                            ) {
-                                Text("🎯 Goal")
-                            }
-                            SegmentedButton(
-                                selected = isCriterionNegative,
-                                onClick = { isCriterionNegative = true },
-                                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-                            ) {
-                                Text("💳 Limit")
+                        if (!isCcard && !(isBank && !isCriterionNegative)) {
+                            SingleChoiceSegmentedButtonRow {
+                                SegmentedButton(
+                                    selected = !isCriterionNegative,
+                                    onClick = { isCriterionNegative = false },
+                                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                                ) {
+                                    Text("🎯 Goal")
+                                }
+                                SegmentedButton(
+                                    selected = isCriterionNegative,
+                                    onClick = { isCriterionNegative = true },
+                                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+                                ) {
+                                    Text("💳 Limit")
+                                }
                             }
                         }
                     }
@@ -715,12 +737,55 @@ fun AccountEditScreen(
                     OutlinedTextField(
                         value = criterionStr,
                         onValueChange = { criterionStr = it },
-                        placeholder = { Text(if (selectedAccountType.name == PREDEFINED_NAME_CCARD) "e.g. 50000" else "Optional threshold") },
+                        placeholder = {
+                            Text(
+                                when {
+                                    isCcard -> "e.g. 50000"
+                                    isBank -> "e.g. 25000 (optional target)"
+                                    else -> "Optional threshold"
+                                }
+                            )
+                        },
                         prefix = { Text(currentCurrencyUnit.symbol + " ") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    if (isBank) {
+                        Text(
+                            text = "Bank Account Type",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf("Savings", "Salary", "Current").forEach { sub ->
+                                FilterChip(
+                                    selected = bankSubType.equals(sub, ignoreCase = true),
+                                    onClick = {
+                                        bankFieldsEdited = true
+                                        bankSubType = sub
+                                    },
+                                    label = { Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = bankLast4Str,
+                            onValueChange = {
+                                bankFieldsEdited = true
+                                bankLast4Str = it.filter { ch -> ch.isDigit() }.take(4)
+                            },
+                            label = { Text("Account Last 4 Digits (Optional)") },
+                            placeholder = { Text("e.g. 2407 (for receipt matching)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
                     if (selectedAccountType.name == PREDEFINED_NAME_CCARD) {
                         Row(
