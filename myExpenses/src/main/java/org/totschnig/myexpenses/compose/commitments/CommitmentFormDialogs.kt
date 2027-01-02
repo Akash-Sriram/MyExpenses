@@ -161,37 +161,40 @@ fun AddEditCommitmentDialog(
             usePlatformDefaultWidth = false
         )
     ) {
-        Scaffold(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding(),
-            topBar = {
-                TopAppBar(
-                    title = { Text(if (isEditing) "Edit Commitment" else "Add Commitment") },
-                    navigationIcon = {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = "Close")
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                topBar = {
+                    TopAppBar(
+                        title = { Text(if (isEditing) "Edit Commitment" else "Add Commitment") },
+                        navigationIcon = {
+                            IconButton(onClick = onDismiss) {
+                                Icon(Icons.Default.Close, contentDescription = "Close")
+                            }
                         }
-                    }
-                )
-            },
-            floatingActionButton = {
-                val canSave = name.isNotBlank()
-                ExtendedFloatingActionButton(
-                    onClick = { if (canSave) saveCommitment() },
-                    icon = { Icon(Icons.Default.Check, contentDescription = null) },
-                    text = { Text(if (isEditing) "Save" else "Add", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    containerColor = if (canSave) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = if (canSave) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 84.dp),
+                    )
+                },
+                floatingActionButton = {
+                    val canSave = name.isNotBlank()
+                    ExtendedFloatingActionButton(
+                        onClick = { if (canSave) saveCommitment() },
+                        icon = { Icon(Icons.Default.Check, contentDescription = null) },
+                        text = { Text(if (isEditing) "Save" else "Add", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        containerColor = if (canSave) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = if (canSave) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 84.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // Section 1: Details
@@ -448,6 +451,7 @@ fun AddEditCommitmentDialog(
                     }
                 }
             }
+        }
         }
     }
 
