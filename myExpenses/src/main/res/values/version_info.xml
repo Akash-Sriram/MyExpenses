@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="versions">
+        <item>915;1.0.29;Centralized TransactionLookupHelper with single-query payment method resolution, added cached thread-safe DateFormatUtils across Trips/Settings/Refunds/Restore/Statement dialogs, memoized TripsScreen day grouping, and extracted CategoryPickerDialog and AttachmentSquareStrip from ExpenseEditScreen</item>
         <item>914;1.0.28;Redesigned Add/Edit Commitment into a full-screen form with Expiry-Only (One-Time) and Multi-Year policy schedules, standardized single-hand bottom-right Save/Add buttons with concise labels app-wide, fixed Credit Card last-4 persistence on Account Edit, added Bank Account subtypes (Savings/Salary/Current) and optional last-4 digits with OCR matching, and refactored shared PayeeResolver, RepositoryBankAccount, and SaveFab</item>
         <item>913;1.0.27;Opened Distribution for the exact period on date-header long-press, enabled Ref # on Transfers, parsed ICICI iMobile CC bill receipt FLY ref IDs and card last-4 auto-targeting, and attached CC payment receipts to both transfer sides</item>
         <item>912;1.0.26;Supported converting between Transfer and Expense/Income when editing existing transactions, and hid screen content on pause when app lock is enabled</item>

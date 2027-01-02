@@ -32,6 +32,7 @@ import org.totschnig.myexpenses.db2.PayeeResolver
 import org.totschnig.myexpenses.db2.Repository
 import org.totschnig.myexpenses.db2.RepositoryBankAccount
 import org.totschnig.myexpenses.db2.RepositoryCreditCard
+import org.totschnig.myexpenses.db2.TransactionLookupHelper
 import org.totschnig.myexpenses.db2.RepositoryLoan
 import org.totschnig.myexpenses.db2.RepositoryCommitment
 import org.totschnig.myexpenses.db2.RepositoryInsights
@@ -133,6 +134,9 @@ open class ContentResolvingAndroidViewModel(application: Application) :
 
     @Inject
     lateinit var payeeResolver: PayeeResolver
+
+    @Inject
+    lateinit var transactionLookupHelper: TransactionLookupHelper
 
     @Inject
     lateinit var repositoryCommitment: RepositoryCommitment

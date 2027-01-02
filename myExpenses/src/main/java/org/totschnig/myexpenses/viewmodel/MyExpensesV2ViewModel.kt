@@ -1716,9 +1716,11 @@ open class MyExpensesV2ViewModel(
                     val autoFillCategory = payeeId?.let { getAutofillCategoryForPayee(it) }
 
                     val hintedMethod = receipt.paymentMethodHint
-                    val methodId = hintedMethod?.let { findMethodIdForLabel(it) }
-                        ?: findMethodIdForLabel("UPI")
-                        ?: findMethodIdForLabel("Electronic payment")
+                    val methodId = transactionLookupHelper.findMethodIdWithFallbacks(
+                        hintedMethod ?: "",
+                        "UPI",
+                        "Electronic payment"
+                    )
                     val methodLabel = if (methodId != null) (hintedMethod ?: "UPI") else null
 
                     val amountMinor = receipt.amount?.let {
@@ -1818,80 +1820,14 @@ open class MyExpensesV2ViewModel(
     suspend fun getPayeeName(payeeId: Long): String? =
         payeeResolver.getPayeeName(payeeId)
 
-    suspend fun findMethodIdForLabel(label: String): Long? = withContext(Dispatchers.IO) {
-        try {
-            contentResolver.query(
-                TransactionProvider.METHODS_URI,
-                arrayOf(KEY_ROWID),
-                "$KEY_LABEL = ? COLLATE NOCASE",
-                arrayOf(label),
-                null
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) cursor.getLong(0) else null
-            }
-        } catch (e: Exception) {
-            null
-        }
-    }
+    suspend fun findMethodIdForLabel(label: String): Long? =
+        transactionLookupHelper.findMethodIdForLabel(label)
 
-    suspend fun findAccountIdForHint(hint: String): Long? = withContext(Dispatchers.IO) {
-        try {
-            val cleanHint = hint.trim()
-            if (cleanHint.length == 4 && cleanHint.all { it.isDigit() }) {
-                repositoryBankAccount.getAllBankAccountDetails().first().find {
-                    it.accountLast4?.equals(cleanHint, ignoreCase = true) == true
-                }?.let { return@withContext it.accountId }
-            }
+    suspend fun findAccountIdForHint(hint: String): Long? =
+        transactionLookupHelper.findAccountIdForHint(hint)
 
-            // 1. Direct match on label or description
-            contentResolver.query(
-                TransactionProvider.ACCOUNTS_URI,
-                arrayOf(KEY_ROWID),
-                "$KEY_LABEL LIKE ? OR $KEY_DESCRIPTION LIKE ?",
-                arrayOf("%$hint%", "%$hint%"),
-                null
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) return@withContext cursor.getLong(0)
-            }
-
-            // 2. Routing sponsors & Card aliases in India
-            val normalizedHint = when {
-                hint.contains("Samsung", ignoreCase = true) || hint.contains("Axis", ignoreCase = true) -> "ICICI"
-                hint.contains("Coral", ignoreCase = true) || hint.contains("Visa", ignoreCase = true) -> "Coral"
-                hint.contains("Amazon", ignoreCase = true) -> "Amazon"
-                else -> hint
-            }
-            contentResolver.query(
-                TransactionProvider.ACCOUNTS_URI,
-                arrayOf(KEY_ROWID),
-                "$KEY_LABEL LIKE ? OR $KEY_DESCRIPTION LIKE ?",
-                arrayOf("%$normalizedHint%", "%$normalizedHint%"),
-                null
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) return@withContext cursor.getLong(0)
-            }
-            null
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    suspend fun findDefaultBaseAccountId(): Long? = withContext(Dispatchers.IO) {
-        try {
-            contentResolver.query(
-                TransactionProvider.ACCOUNTS_URI,
-                arrayOf(KEY_ROWID),
-                "$KEY_LABEL LIKE ? OR $KEY_DESCRIPTION LIKE ?",
-                arrayOf("%ICICI%", "%Salary%"),
-                null
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) return@withContext cursor.getLong(0)
-            }
-            null
-        } catch (e: Exception) {
-            null
-        }
-    }
+    suspend fun findDefaultBaseAccountId(): Long? =
+        transactionLookupHelper.findDefaultBaseAccountId()
 
     fun getAllCategories(type: Byte? = null): List<Category> {
         return try {

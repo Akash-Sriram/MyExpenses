@@ -1092,7 +1092,7 @@ private fun StatementItemRow(
 
     val formattedDate = remember(tx.date) {
         try {
-            tx.date.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy"))
+            tx.date.format(org.totschnig.myexpenses.util.DateFormatUtils.DD_MMM_YYYY)
         } catch (_: Exception) {
             tx.date.toString()
         }
