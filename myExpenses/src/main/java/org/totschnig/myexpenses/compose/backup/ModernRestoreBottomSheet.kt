@@ -261,7 +261,10 @@ fun ModernRestoreBottomSheet(
 
                         snapshots.forEach { snapshot ->
                             val dateStr = remember(snapshot.lastModified) {
-                                SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(snapshot.lastModified))
+                                org.totschnig.myexpenses.util.DateFormatUtils.formatMillis(
+                                    snapshot.lastModified,
+                                    org.totschnig.myexpenses.util.DateFormatUtils.DD_MMM_YYYY_12H
+                                )
                             }
                             val sizeKb = snapshot.sizeBytes / 1024
 

@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.totschnig.myexpenses.compose.LocalCurrencyFormatter
+import org.totschnig.myexpenses.util.DateFormatUtils
 import org.totschnig.myexpenses.model.Money
 import org.totschnig.myexpenses.util.formatMoney
 import org.totschnig.myexpenses.viewmodel.MyExpensesV2ViewModel
@@ -266,11 +267,11 @@ fun TripCard(
     val isActive = trip.status == "ACTIVE"
     val startStr = remember(trip.startDate) {
         val dt = LocalDateTime.ofInstant(Instant.ofEpochSecond(trip.startDate), ZoneId.systemDefault())
-        dt.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+        dt.format(DateFormatUtils.MMM_DD_YYYY)
     }
     val endStr = remember(trip.endDate) {
         val dt = LocalDateTime.ofInstant(Instant.ofEpochSecond(trip.endDate), ZoneId.systemDefault())
-        dt.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+        dt.format(DateFormatUtils.MMM_DD_YYYY)
     }
 
     Card(
@@ -393,11 +394,11 @@ fun TripStatementView(
 
     val startStr = remember(trip.startDate) {
         val dt = LocalDateTime.ofInstant(Instant.ofEpochSecond(trip.startDate), ZoneId.systemDefault())
-        dt.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+        dt.format(DateFormatUtils.MMM_DD_YYYY)
     }
     val endStr = remember(trip.endDate) {
         val dt = LocalDateTime.ofInstant(Instant.ofEpochSecond(trip.endDate), ZoneId.systemDefault())
-        dt.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+        dt.format(DateFormatUtils.MMM_DD_YYYY)
     }
 
     val totalSpentMoney = remember(transactions) {
@@ -610,9 +611,11 @@ fun TripStatementView(
                     }
                 }
 
-                val byDay = tripTransactions.groupBy {
-                    val dt = LocalDateTime.ofInstant(Instant.ofEpochSecond(it._date), ZoneId.systemDefault())
-                    dt.format(DateTimeFormatter.ofPattern("EEEE, MMM dd, yyyy"))
+                val byDay = remember(tripTransactions) {
+                    tripTransactions.groupBy {
+                        val dt = LocalDateTime.ofInstant(Instant.ofEpochSecond(it._date), ZoneId.systemDefault())
+                        dt.format(DateFormatUtils.EEEE_MMM_DD_YYYY)
+                    }
                 }
 
                 byDay.forEach { (dayLabel, dayList) ->
@@ -666,7 +669,7 @@ fun PassbookRow(
     val currencyFormatter = LocalCurrencyFormatter.current
     val timeStr = remember(transaction._date) {
         val dt = LocalDateTime.ofInstant(Instant.ofEpochSecond(transaction._date), ZoneId.systemDefault())
-        dt.format(DateTimeFormatter.ofPattern("h:mm a"))
+        dt.format(DateFormatUtils.H_MM_A)
     }
 
     Card(
@@ -794,7 +797,7 @@ fun CreateTripDialog(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Start: ${startDate.format(DateTimeFormatter.ofPattern("MMM dd"))}", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Start: ${startDate.format(DateFormatUtils.MMM_DD)}", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
 
                     OutlinedButton(
@@ -802,7 +805,7 @@ fun CreateTripDialog(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("End: ${endDate.format(DateTimeFormatter.ofPattern("MMM dd"))}", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("End: ${endDate.format(DateFormatUtils.MMM_DD)}", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 

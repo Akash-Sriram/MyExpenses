@@ -89,6 +89,7 @@ import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.launch
 import org.totschnig.myexpenses.BuildConfig
 import org.totschnig.myexpenses.R
+import org.totschnig.myexpenses.util.DateFormatUtils
 import org.totschnig.myexpenses.activity.Action
 import org.totschnig.myexpenses.activity.ManageAccountFlags
 import org.totschnig.myexpenses.activity.ManageAccountTypes
@@ -868,8 +869,7 @@ private fun SnapshotItemCard(
     onRestore: () -> Unit
 ) {
     val dateStr = remember(snapshot.lastModified) {
-        val dt = Instant.ofEpochMilli(snapshot.lastModified).atZone(ZoneId.systemDefault())
-        DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm", Locale.getDefault()).format(dt)
+        DateFormatUtils.formatMillis(snapshot.lastModified, DateFormatUtils.DD_MMM_YYYY_HH_MM)
     }
 
     Surface(

@@ -180,7 +180,7 @@ fun PendingRefundsCard(
                                         Instant.ofEpochSecond(claim.initiatedDate),
                                         ZoneId.systemDefault()
                                     )
-                                    dt.format(DateTimeFormatter.ofPattern("MMM dd, h:mm a"))
+                                    dt.format(org.totschnig.myexpenses.util.DateFormatUtils.MMM_DD_H_MM_A)
                                 }
                                 Text(
                                     text = "Awaiting since $dateStr",

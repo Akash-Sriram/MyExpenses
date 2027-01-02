@@ -17,6 +17,7 @@ import org.totschnig.myexpenses.db2.PayeeResolver
 import org.totschnig.myexpenses.db2.Repository
 import org.totschnig.myexpenses.db2.RepositoryBankAccount
 import org.totschnig.myexpenses.db2.RepositoryCreditCard
+import org.totschnig.myexpenses.db2.TransactionLookupHelper
 import org.totschnig.myexpenses.db2.RepositoryLoan
 import org.totschnig.myexpenses.db2.RepositoryCommitment
 import org.totschnig.myexpenses.db2.RepositoryInsights
@@ -141,6 +142,8 @@ interface AppComponent {
     fun repositoryBankAccount(): RepositoryBankAccount
 
     fun payeeResolver(): PayeeResolver
+
+    fun transactionLookupHelper(): TransactionLookupHelper
 
     fun repositoryCommitment(): RepositoryCommitment
 
