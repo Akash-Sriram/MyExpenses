@@ -59,10 +59,9 @@ class CommitmentsComposeTest {
             }
         }
 
-        // Fixed mode shows Amount input by default, and Add does not save until Name is entered
+        // Fixed mode shows Amount input by default, and Add is disabled until Name is entered
         composeRule.onNodeWithText("Amount (₹)").assertExists()
-        composeRule.onNodeWithText("Add").performClick()
-        assertThat(savedCommitment).isNull()
+        composeRule.onNodeWithText("Add").assertIsNotEnabled()
 
         // Switching to Variable removes the estimated amount input
         composeRule.onNodeWithText("Variable").performScrollTo().performClick()
