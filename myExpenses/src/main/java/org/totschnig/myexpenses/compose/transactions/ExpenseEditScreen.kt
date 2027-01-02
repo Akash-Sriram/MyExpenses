@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.DialogProperties
 import org.totschnig.myexpenses.compose.TEST_TAG_DIALOG
+import org.totschnig.myexpenses.compose.components.SaveFab
 import org.totschnig.myexpenses.compose.conditional
 
 import androidx.compose.material.icons.Icons
@@ -1094,13 +1095,10 @@ fun ExpenseEditScreen(
         },
         floatingActionButton = {
             val canSave = amount > BigDecimal.ZERO && selectedAccount != null && (!isTransfer || !isSelfTransfer)
-            ExtendedFloatingActionButton(
-                onClick = { if (canSave) handleSave() },
-                icon = { Icon(Icons.Default.Check, contentDescription = null) },
-                text = { Text(stringResource(R.string.menu_save), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                containerColor = if (canSave) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = if (canSave) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.semantics { if (!canSave) disabled() }
+            SaveFab(
+                label = stringResource(R.string.menu_save),
+                onClick = ::handleSave,
+                enabled = canSave
             )
         },
         modifier = modifier

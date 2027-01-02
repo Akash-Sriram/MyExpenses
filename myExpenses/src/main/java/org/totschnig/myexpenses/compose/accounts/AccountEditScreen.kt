@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.totschnig.myexpenses.R
 import org.totschnig.myexpenses.activity.getAccountTypeIcon
+import org.totschnig.myexpenses.compose.components.SaveFab
 import org.totschnig.myexpenses.model.AccountType
 import org.totschnig.myexpenses.model.CurrencyUnit
 import org.totschnig.myexpenses.model.PREDEFINED_NAME_BANK
@@ -321,18 +322,9 @@ fun AccountEditScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = ::submitSave,
-                icon = { Icon(Icons.Default.Check, null) },
-                text = {
-                    Text(
-                        text = if (isNewAccount) "Create" else stringResource(R.string.menu_save),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+            SaveFab(
+                label = if (isNewAccount) "Create" else stringResource(R.string.menu_save),
+                onClick = ::submitSave
             )
         }
     ) { paddingValues ->

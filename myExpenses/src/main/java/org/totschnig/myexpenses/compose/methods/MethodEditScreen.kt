@@ -63,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.totschnig.myexpenses.R
+import org.totschnig.myexpenses.compose.components.SaveFab
 import org.totschnig.myexpenses.model.AccountType
 import org.totschnig.myexpenses.model2.PAYMENT_METHOD_EXPENSE
 import org.totschnig.myexpenses.model2.PAYMENT_METHOD_INCOME
@@ -143,7 +144,8 @@ fun MethodEditScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            SaveFab(
+                label = stringResource(R.string.menu_save),
                 onClick = {
                     val trimmed = label.trim()
                     if (trimmed.isEmpty()) {
@@ -158,11 +160,7 @@ fun MethodEditScreen(
                             selectedAccountIds.toList()
                         )
                     }
-                },
-                icon = { Icon(Icons.Default.Check, contentDescription = null) },
-                text = { Text(stringResource(R.string.menu_save), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                }
             )
         }
     ) { paddingValues ->
